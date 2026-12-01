@@ -175,10 +175,10 @@ export default function ParentPortalPage() {
                 </div>
                 <div className="text-right shrink-0 pl-3">
                   <span className="font-bold text-brand-700 dark:text-brand-300">
-                    {sub.score ?? "—"}/100
+                    {sub.score ?? "—"}/10
                   </span>
                   {sub.stars_earned > 0 && (
-                    <p className="text-xs text-amber-500">{"⭐".repeat(sub.stars_earned)}</p>
+                    <p className="text-xs text-amber-500">{"⭐".repeat(Math.max(0, Math.min(10, Number(sub.stars_earned) || 0)))}</p>
                   )}
                 </div>
               </div>

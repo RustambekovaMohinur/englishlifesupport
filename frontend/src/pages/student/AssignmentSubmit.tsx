@@ -178,7 +178,7 @@ function StudentImagePreviewItem({
   const sizeKb = Math.round(file.size / 1024);
 
   return (
-    <div className="relative rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden aspect-square bg-zinc-100 dark:bg-zinc-850 shadow-xs group">
+    <div className="relative rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden aspect-square bg-zinc-100 dark:bg-zinc-800/80 shadow-xs group">
       {url ? (
         <img
           src={url}
@@ -828,15 +828,15 @@ export default function StudentAssignmentSubmitPage() {
 
             <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700 shrink-0" />
 
-            <div className="min-w-0 flex items-center gap-2">
-              <span className="text-sm font-bold text-zinc-900 dark:text-white truncate max-w-[200px] sm:max-w-xs md:max-w-md">
+            <div className="min-w-0 flex items-center gap-1.5 sm:gap-2">
+              <span className="text-sm font-bold text-zinc-900 dark:text-white min-w-0 truncate">
                 {assignment.title}
               </span>
               <span className="hidden md:inline-flex text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60 shrink-0">
                 Cycle {assignment.cycle_number ?? 1}
               </span>
               <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${skillBadge.glow}`}>
-                {skillBadge.icon} {skillBadge.label.split(" ")[0]}
+                {skillBadge.icon}<span className="hidden sm:inline"> {skillBadge.label.split(" ")[0]}</span>
               </span>
             </div>
           </div>
@@ -972,7 +972,7 @@ export default function StudentAssignmentSubmitPage() {
 
         {/* Section A: Assignment Instructions & Attached Teacher Resources */}
         <section className="card bg-white dark:bg-[#161B22] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs">
-          <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800 pb-3">
             <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
               <span>📋</span> Instructions & Attached Material
             </h2>
@@ -1053,7 +1053,7 @@ export default function StudentAssignmentSubmitPage() {
           {/* Teacher Attached File or Audio Player */}
           {assignment.file_url && (
             <div className="p-4 bg-brand-50/60 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 rounded-xl space-y-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
                     {isAudioFile ? <Volume2 className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
@@ -1078,7 +1078,7 @@ export default function StudentAssignmentSubmitPage() {
 
               {isAudioFile && (
                 <div className="pt-2 border-t border-brand-200/60 dark:border-brand-800/60">
-                  <AuthenticatedAudio url={assignment.file_url} className="w-full h-9" />
+                  <AuthenticatedAudio url={assignment.file_url} className="w-full" />
                 </div>
               )}
             </div>
@@ -1123,7 +1123,7 @@ export default function StudentAssignmentSubmitPage() {
           {/* Vocabulary Word List & Quiz Practice Widget */}
           {assignment.vocab_words && assignment.vocab_words.length > 0 && (
             <div className="space-y-3 border-t border-zinc-100 dark:border-zinc-800 pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                   <span>📖</span> Assignment Vocabulary ({assignment.vocab_words.length} words)
                 </h3>
@@ -1282,7 +1282,7 @@ export default function StudentAssignmentSubmitPage() {
               {/* TAB 1: PHOTOS & FILES */}
               {activeTab === "files" && (
                 <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
                         <UploadCloud className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -1390,7 +1390,7 @@ export default function StudentAssignmentSubmitPage() {
                   {/* Uploaded Photos Grid with Incremental "Add Photo" Card */}
                   {submissionImages.length > 0 && (
                     <div className="space-y-3 pt-2">
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
                           <ImageIcon className="h-4 w-4 text-brand-600 dark:text-brand-400" />
                           Uploaded Photos ({submissionImages.length}/10)
@@ -1480,7 +1480,7 @@ export default function StudentAssignmentSubmitPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="p-3 bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-white dark:from-indigo-950/40 dark:via-purple-950/20 dark:to-zinc-900 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-between gap-3 shadow-2xs">
+                    <div className="p-3 bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-white dark:from-indigo-950/40 dark:via-purple-950/20 dark:to-zinc-900 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="text-xl shrink-0">🎙️</span>
                         <div className="min-w-0">
@@ -1521,7 +1521,7 @@ export default function StudentAssignmentSubmitPage() {
 
                   {/* Or upload pre-recorded audio */}
                   <div className="pt-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-zinc-500 dark:text-zinc-400">
                         Alternatively, upload an existing audio file:
                       </span>
@@ -1644,7 +1644,7 @@ export default function StudentAssignmentSubmitPage() {
                     </div>
                   )}
 
-                  <div className="p-3 bg-zinc-50 dark:bg-zinc-850 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 space-y-1">
+                  <div className="p-3 bg-zinc-50 dark:bg-zinc-800/80 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 space-y-1">
                     <p className="font-semibold text-zinc-700 dark:text-zinc-300">💡 Link Sharing Tip:</p>
                     <p>Ensure your Google Drive or Google Docs sharing is set to <strong>"Anyone with the link can view"</strong> so your teacher can inspect your work without permission errors.</p>
                   </div>
@@ -1654,7 +1654,7 @@ export default function StudentAssignmentSubmitPage() {
               {/* TAB 4: ESSAY / WRITTEN TEXT */}
               {activeTab === "text" && (
                 <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
                         <PenLine className="w-4 h-4 text-violet-600 dark:text-violet-400" />
@@ -1707,7 +1707,7 @@ export default function StudentAssignmentSubmitPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="p-3 bg-gradient-to-r from-purple-50/80 via-indigo-50/60 to-white dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-zinc-900 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex items-center justify-between gap-3 shadow-2xs">
+                    <div className="p-3 bg-gradient-to-r from-purple-50/80 via-indigo-50/60 to-white dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-zinc-900 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="text-xl shrink-0">✍️</span>
                         <div className="min-w-0">
@@ -1795,12 +1795,12 @@ export default function StudentAssignmentSubmitPage() {
               <span>📦</span> Your Submitted Work
             </h3>
             {existingSubmission.text_answer && (
-              <div className="p-3 bg-zinc-50 dark:bg-zinc-850 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs whitespace-pre-wrap">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/80 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs whitespace-pre-wrap">
                 {existingSubmission.text_answer}
               </div>
             )}
             {existingSubmission.file_url && (
-              <div className="flex items-center justify-between p-3 bg-zinc-50 dark:bg-zinc-850 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-zinc-50 dark:bg-zinc-800/80 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs">
                 <span>📎 {existingSubmission.file_original_name || "Submitted File"}</span>
                 <FileDownloadButton
                   url={existingSubmission.file_url}
@@ -1840,7 +1840,7 @@ export default function StudentAssignmentSubmitPage() {
               </div>
             ) : (
               (existingSubmission.text_answer || existingSubmission.file_url) && (
-                <div className="pt-2 flex items-center justify-between p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/40">
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/40">
                   <div className="flex items-center gap-2">
                     <span className="text-base">✨</span>
                     <div>

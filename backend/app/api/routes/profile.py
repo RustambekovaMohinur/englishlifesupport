@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 
 logger = logging.getLogger("app.api.routes.profile")
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -204,9 +205,13 @@ async def update_my_profile(
     # Handle username update if provided
     if body.username is not None:
         new_username = body.username.strip().lower()
-        if new_username and new_username != current_user.username:
-            # Check uniqueness
-            existing = (await db.execute(select(User).where(User.username == new_username, User.id != current_user.id))).scalar_one_or_none()
+        if new_username and new_username != (current_user.username or "").lower():
+            # Check case-insensitive uniqueness
+            existing = (
+                await db.execute(
+                    select(User).where(func.lower(User.username) == new_username.lower(), User.id != current_user.id)
+                )
+            ).scalar_one_or_none()
             if existing:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Bu username allaqachon band. Iltimos, boshqa username tanlang.")
             current_user.username = new_username
@@ -299,7 +304,14 @@ async def update_my_profile(
         elif body.parent_telegram_chat_id is not None:
             profile.parent_telegram_chat_id = body.parent_telegram_chat_id.strip() or None
 
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError as exc:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Bu username allaqachon band. Iltimos, boshqa username tanlang.",
+            ) from exc
         await db.refresh(profile, attribute_names=["group"])
         await db.refresh(current_user)
 
@@ -377,7 +389,14 @@ async def update_my_profile(
     if body.bio is not None:
         profile.bio = body.bio.strip() or None
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu username allaqachon band. Iltimos, boshqa username tanlang.",
+        ) from exc
     await db.refresh(profile)
     await db.refresh(current_user)
 
@@ -531,10 +550,10 @@ async def remove_my_avatar(
         for f in profile_dir.glob("avatar.*"):
             f.unlink(missing_ok=True)
 
-    # Delete avatar metadata and object from B2
+    # Delete avatar metadata and objects from B2
     blob_res = await db.execute(select(FileBlob).where(FileBlob.file_path.like(f"profiles/{current_user.id}/avatar%")))
-    blob = blob_res.scalar_one_or_none()
-    if blob:
+    blobs = blob_res.scalars().all()
+    for blob in blobs:
         if blob.storage_backend == "b2" or blob.storage_key:
             try:
                 from app.services.storage import get_storage_service

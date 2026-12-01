@@ -26,6 +26,8 @@ from app.schemas.group import (
     GroupCreate,
     GroupDetailOut,
     GroupOut,
+    GroupPromoteRequest,
+    GroupPromoteResponse,
     GroupStudentDetail,
     GroupUpdate,
     PublishCycleRequest,
@@ -218,11 +220,49 @@ async def list_groups(
     ]
 
 
+DUPLICATE_GROUP_NAME_MSG = (
+    "Bu nomdagi guruh allaqachon mavjud. Avval eski guruh nomini o'zgartiring yoki boshqa nom tanlang"
+)
+
+
+async def _find_conflicting_group(
+    db: AsyncSession,
+    clean_name: str,
+    owner_id: uuid.UUID | None,
+    exclude_group_id: uuid.UUID | None = None,
+) -> Group | None:
+    """Find an active group with the same normalized name belonging to the same teacher (or legacy unscoped)."""
+    conditions = [
+        func.lower(func.trim(Group.name)) == clean_name.lower(),
+        Group.is_active.is_(True),
+    ]
+    if owner_id is not None:
+        conditions.append(Group.created_by == owner_id)
+    else:
+        conditions.append(Group.created_by.is_(None))
+    if exclude_group_id is not None:
+        conditions.append(Group.id != exclude_group_id)
+    return (await db.execute(select(Group).where(*conditions))).scalars().first()
+
+
 @router.post("", response_model=GroupOut, status_code=status.HTTP_201_CREATED)
 async def create_group(body: GroupCreate, current_user: User = Depends(require_teacher), db: AsyncSession = Depends(get_db)):
+    clean_name = body.name.strip()
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Guruh nomi kamida 2 ta belgidan iborat bo'lishi kerak")
+
+    conflict = await _find_conflicting_group(db, clean_name, current_user.id)
+    if conflict is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DUPLICATE_GROUP_NAME_MSG)
+
+    if body.curriculum_template_id is not None:
+        tpl_exists = (await db.execute(select(CurriculumTemplate.id).where(CurriculumTemplate.id == body.curriculum_template_id))).scalar_one_or_none()
+        if tpl_exists is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tanlangan o'quv dasturi (curriculum template) topilmadi")
+
     clean_tg_id = (body.telegram_group_chat_id.strip() if body.telegram_group_chat_id else None)
     group = Group(
-        name=body.name,
+        name=clean_name,
         english_level=body.english_level,
         schedule=body.schedule,
         default_homework_time=getattr(body, "default_homework_time", None) or "20:00",
@@ -234,11 +274,83 @@ async def create_group(body: GroupCreate, current_user: User = Depends(require_t
     db.add(group)
     try:
         await db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         await db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A group with this name already exists")
+        logger.warning("create_group integrity error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DUPLICATE_GROUP_NAME_MSG)
     await db.refresh(group)
     return await _to_group_out(db, group)
+
+
+@router.post("/promote-levels", response_model=GroupPromoteResponse)
+async def promote_groups_levels(
+    body: GroupPromoteRequest,
+    current_user: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Atomically rename and/or promote multiple groups in a single transaction
+    (e.g. Elementary -> Pre-intermediate -> Intermediate -> Upper-Intermediate -> Advanced).
+    Uses temporary placeholder names first to avoid unique-constraint collisions while
+    keeping every group's UUID (and all students, assignments, vocabulary, and spin prompts) intact.
+    """
+    requested_ids = [item.group_id for item in body.items]
+    if len(set(requested_ids)) != len(requested_ids):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Har bir guruh ro'yxatda faqat bir marta ko'rsatilishi kerak")
+
+    target_groups = (await db.execute(select(Group).where(Group.id.in_(requested_ids)))).scalars().all()
+    groups_by_id = {g.id: g for g in target_groups}
+    if len(groups_by_id) != len(requested_ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ba'zi guruhlar topilmadi")
+
+    # Validate target names do not collide with each other (per teacher) or with untouched active groups
+    seen_targets: set[tuple[str, str]] = set()
+    clean_entries: list[tuple[Group, str, Any]] = []
+    for item in body.items:
+        g = groups_by_id[item.group_id]
+        clean_name = item.name.strip()
+        if len(clean_name) < 2:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Guruh nomi kamida 2 ta belgidan iborat bo'lishi kerak")
+        owner_key = str(g.created_by or "")
+        name_key = (owner_key, clean_name.lower())
+        if name_key in seen_targets:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DUPLICATE_GROUP_NAME_MSG)
+        seen_targets.add(name_key)
+
+        # Check conflict against groups NOT in this batch
+        conflict = await _find_conflicting_group(db, clean_name, g.created_by)
+        if conflict is not None and conflict.id not in groups_by_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DUPLICATE_GROUP_NAME_MSG)
+        clean_entries.append((g, clean_name, item.english_level))
+
+    try:
+        # Phase 1: Assign unique temporary names to avoid intermediate collisions
+        for g, _, _ in clean_entries:
+            g.name = f"__promote_{uuid.uuid4().hex[:16]}__"
+        await db.flush()
+
+        # Phase 2: Assign final names and levels cleanly
+        for g, clean_name, new_level in clean_entries:
+            g.name = clean_name
+            if new_level is not None:
+                g.english_level = new_level
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        logger.warning("promote_groups_levels integrity error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DUPLICATE_GROUP_NAME_MSG)
+
+    updated_out: list[GroupOut] = []
+    for g, _, _ in clean_entries:
+        await db.refresh(g)
+        updated_out.append(await _to_group_out(db, g))
+
+    return GroupPromoteResponse(
+        success=True,
+        updated_count=len(updated_out),
+        groups=updated_out,
+        message=f"{len(updated_out)} ta guruh muvaffaqiyatli yangilandi (barcha talabalar, vazifalar va spin savollari saqlab qolindi).",
+    )
 
 
 @router.get("/{group_id}", response_model=GroupOut)
@@ -254,6 +366,7 @@ async def get_group(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have permission to view this group")
     return await _to_group_out(db, group)
 
+
 @router.patch("/{group_id}", response_model=GroupOut)
 async def update_group(
     group_id: str,
@@ -261,31 +374,90 @@ async def update_group(
     current_user: User = Depends(require_teacher),
     db: AsyncSession = Depends(get_db),
 ):
-    """Partially update a group, including telegram_group_chat_id."""
+    """
+    Update a group safely (name, level, schedule, start_date, curriculum template, telegram_group_chat_id).
+    Supports swap_if_exists=True to atomically swap names with a conflicting cohort without losing UUIDs.
+    """
     group = await _resolve_group(db, group_id)
     if group is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
-    # Permission check
     if not await _check_group_owner(db, group, current_user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have permission to modify this group")
-    # Apply updates
-    if body.name is not None:
-        group.name = body.name
-    if body.english_level is not None:
-        group.english_level = body.english_level
-    if body.schedule is not None:
-        group.schedule = body.schedule
-    if body.default_homework_time is not None:
-        group.default_homework_time = body.default_homework_time
-    if body.is_active is not None:
-        group.is_active = body.is_active
-    if body.telegram_group_chat_id is not None:
-        group.telegram_group_chat_id = body.telegram_group_chat_id.strip() or None
-    if body.start_date is not None:
-        group.start_date = body.start_date
-    if body.curriculum_template_id is not None:
-        group.curriculum_template_id = body.curriculum_template_id
-    await db.commit()
+
+    update_data = body.model_dump(exclude_unset=True)
+    swap_if_exists = bool(update_data.pop("swap_if_exists", False))
+
+    if "curriculum_template_id" in update_data and update_data["curriculum_template_id"] is not None:
+        tpl_exists = (await db.execute(
+            select(CurriculumTemplate.id).where(CurriculumTemplate.id == update_data["curriculum_template_id"])
+        )).scalar_one_or_none()
+        if tpl_exists is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tanlangan o'quv dasturi (curriculum template) topilmadi")
+
+    if "name" in update_data and update_data["name"] is not None:
+        clean_name = update_data["name"].strip()
+        if len(clean_name) < 2:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Guruh nomi kamida 2 ta belgidan iborat bo'lishi kerak")
+
+        if clean_name.lower() != (group.name or "").strip().lower():
+            conflict = await _find_conflicting_group(db, clean_name, group.created_by, exclude_group_id=group.id)
+            if conflict is not None:
+                if swap_if_exists:
+                    old_name = group.name
+                    temp_name = f"__swap_{uuid.uuid4().hex[:16]}__"
+                    conflict.name = temp_name
+                    await db.flush()
+                    group.name = clean_name
+                    await db.flush()
+                    conflict.name = old_name
+                else:
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DUPLICATE_GROUP_NAME_MSG)
+            else:
+                group.name = clean_name
+        else:
+            group.name = clean_name
+
+    if "english_level" in update_data and update_data["english_level"] is not None:
+        group.english_level = update_data["english_level"]
+    if "schedule" in update_data:
+        group.schedule = update_data["schedule"]
+    if "default_homework_time" in update_data and update_data["default_homework_time"] is not None:
+        group.default_homework_time = update_data["default_homework_time"]
+    if "is_active" in update_data and update_data["is_active"] is not None:
+        group.is_active = update_data["is_active"]
+    if "telegram_group_chat_id" in update_data:
+        raw_tg = update_data["telegram_group_chat_id"]
+        group.telegram_group_chat_id = raw_tg.strip() or None if isinstance(raw_tg, str) else None
+    if "start_date" in update_data:
+        group.start_date = update_data["start_date"]
+    if "curriculum_template_id" in update_data:
+        group.curriculum_template_id = update_data["curriculum_template_id"]
+
+    # When start_date is assigned or changed, automatically update lesson unlocking logic (start_date + lesson_offset)
+    if "start_date" in update_data and group.start_date:
+        assigns_res = await db.execute(
+            select(Assignment).where(
+                Assignment.group_id == group.id,
+                Assignment.day_offset.is_not(None),
+            )
+        )
+        for a in assigns_res.scalars().all():
+            new_unlock = as_utc(group.start_date) + timedelta(days=a.day_offset)
+            dl_offset = 1
+            if a.deadline and a.unlock_at:
+                dl_diff = (as_utc(a.deadline) - as_utc(a.unlock_at)).days
+                if dl_diff > 0:
+                    dl_offset = dl_diff
+            a.unlock_at = new_unlock
+            a.deadline = new_unlock + timedelta(days=dl_offset)
+
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        logger.warning("update_group integrity error for group %s: %s", group_id, exc)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DUPLICATE_GROUP_NAME_MSG)
+
     await db.refresh(group)
     return await _to_group_out(db, group)
 
@@ -601,16 +773,13 @@ async def get_group_detail(
             current_cycle=getattr(group, "current_cycle", 1) or 1,
             is_active=group.is_active,
             student_count=0,
+            cycle_completion_percentage=0,
             start_date=group.start_date,
             curriculum_template_id=group.curriculum_template_id,
             curriculum_template_title=None,
-            created_at=group.created_at,
-            total_students=0,
-            active_students=0,
-            total_active_tasks=0,
-            group_cycle_completion_percentage=0,
-            headers=[],
+            assignments=[],
             students=[],
+            created_by=group.created_by,
         )
 
 
@@ -735,51 +904,6 @@ async def start_new_homework_cycle(
 
     group.current_cycle = new_cycle
     await db.commit()
-    await db.refresh(group)
-    return await _to_group_out(db, group)
-
-
-@router.patch("/{group_id}", response_model=GroupOut)
-async def update_group(
-    group_id: uuid.UUID,
-    body: GroupUpdate,
-    current_user: User = Depends(require_teacher),
-    db: AsyncSession = Depends(get_db),
-):
-    group = (await db.execute(select(Group).where(Group.id == group_id))).scalar_one_or_none()
-    if group is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
-
-    if False:  # all teachers can manage all groups
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this group")
-
-    update_data = body.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(group, field, value)
-
-    # When start_date is assigned or changed, automatically update lesson unlocking logic (start_date + lesson_offset)
-    if "start_date" in update_data and group.start_date:
-        assigns_res = await db.execute(
-            select(Assignment).where(
-                Assignment.group_id == group.id,
-                Assignment.day_offset.is_not(None),
-            )
-        )
-        for a in assigns_res.scalars().all():
-            new_unlock = as_utc(group.start_date) + timedelta(days=a.day_offset)
-            dl_offset = 1
-            if a.deadline and a.unlock_at:
-                dl_diff = (a.deadline - a.unlock_at).days
-                if dl_diff > 0:
-                    dl_offset = dl_diff
-            a.unlock_at = new_unlock
-            a.deadline = new_unlock + timedelta(days=dl_offset)
-
-    try:
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A group with this name already exists")
     await db.refresh(group)
     return await _to_group_out(db, group)
 

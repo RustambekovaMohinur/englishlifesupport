@@ -153,8 +153,37 @@ export const getMyCohortMatrix = () =>
   cachedGet<GroupDetailOut>("/groups/my/matrix");
 export const createGroup = (body: { name: string; english_level: string; schedule?: string; default_homework_time?: string; telegram_group_chat_id?: string; start_date?: string | null; curriculum_template_id?: string | null }) =>
   api.post<Group>("/groups", body).then((r) => r.data);
-export const updateGroup = (id: string, body: Partial<{ name: string; english_level: string; schedule: string; default_homework_time?: string; is_active: boolean; telegram_group_chat_id?: string; start_date?: string | null; curriculum_template_id?: string | null }>) =>
-  api.patch<Group>(`/groups/${id}`, body).then((r) => r.data);
+export const updateGroup = (
+  id: string,
+  body: Partial<{
+    name: string;
+    english_level: string;
+    schedule: string;
+    default_homework_time?: string;
+    is_active: boolean;
+    telegram_group_chat_id?: string;
+    start_date?: string | null;
+    curriculum_template_id?: string | null;
+    swap_if_exists?: boolean;
+  }>
+) => api.patch<Group>(`/groups/${id}`, body).then((r) => r.data);
+
+export interface GroupPromoteItemPayload {
+  group_id: string;
+  name: string;
+  english_level?: string;
+}
+
+export interface GroupPromoteResult {
+  success: boolean;
+  updated_count: number;
+  groups: Group[];
+  message: string;
+}
+
+export const promoteGroupLevels = (items: GroupPromoteItemPayload[]) =>
+  api.post<GroupPromoteResult>("/groups/promote-levels", { items }).then((r) => r.data);
+
 export const deleteGroup = (id: string) => api.delete(`/groups/${id}`);
 export interface PublishCyclePayload {
   assignment_ids?: string[];
@@ -175,7 +204,7 @@ export const publishGroupCycle = (group_id: string, body?: PublishCyclePayload) 
   api.post<PublishCycleResult>(`/groups/${group_id}/publish-cycle`, body || {}).then((r) => r.data);
 
 export const startGroupCycle = (group_id: string) =>
-  api.post<{ message: string; group_id: string; previous_cycle: number; current_cycle: number }>(`/groups/${group_id}/start-cycle`).then((r) => r.data);
+  api.post<Group>(`/groups/${group_id}/start-cycle`).then((r) => r.data);
 
 export const updateStudentPlacement = (student_id: string, group_id: string | null) =>
   api.put<StudentOut>(`/teacher/students/${student_id}/placement`, { group_id }).then((r) => r.data);

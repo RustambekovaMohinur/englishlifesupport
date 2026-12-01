@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import toast from "react-hot-toast";
 import {
@@ -49,27 +49,74 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [isRetryingAI, setIsRetryingAI] = useState(false);
 
+  const aiPollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const currentSubmissionIdRef = useRef<string | null>(submissionId);
+
+  useEffect(() => {
+    currentSubmissionIdRef.current = submissionId;
+    if (aiPollIntervalRef.current) {
+      clearInterval(aiPollIntervalRef.current);
+      aiPollIntervalRef.current = null;
+    }
+    return () => {
+      if (aiPollIntervalRef.current) {
+        clearInterval(aiPollIntervalRef.current);
+        aiPollIntervalRef.current = null;
+      }
+    };
+  }, [submissionId]);
+
   async function handleTriggerAI() {
     if (!submission) return;
+    const targetSubmissionId = submission.id;
     setIsRetryingAI(true);
     try {
-      const fb = await triggerAIEvaluation(submission.id);
+      const fb = await triggerAIEvaluation(targetSubmissionId);
+      if (currentSubmissionIdRef.current !== targetSubmissionId) return;
       setSubmission((prev) => (prev ? { ...prev, ai_feedback: fb } : prev));
       toast.success("AI evaluation started!");
 
+      if (aiPollIntervalRef.current) {
+        clearInterval(aiPollIntervalRef.current);
+        aiPollIntervalRef.current = null;
+      }
+
       let attempts = 0;
-      const interval = setInterval(async () => {
+      aiPollIntervalRef.current = setInterval(async () => {
+        if (currentSubmissionIdRef.current !== targetSubmissionId) {
+          if (aiPollIntervalRef.current) {
+            clearInterval(aiPollIntervalRef.current);
+            aiPollIntervalRef.current = null;
+          }
+          return;
+        }
         attempts++;
         try {
-          const fresh = await getSubmissionFresh(submission.id);
+          const fresh = await getSubmissionFresh(targetSubmissionId);
+          if (currentSubmissionIdRef.current !== targetSubmissionId) {
+            if (aiPollIntervalRef.current) {
+              clearInterval(aiPollIntervalRef.current);
+              aiPollIntervalRef.current = null;
+            }
+            return;
+          }
           if (fresh.ai_feedback && fresh.ai_feedback.status !== "pending") {
             setSubmission(fresh);
-            clearInterval(interval);
+            if (aiPollIntervalRef.current) {
+              clearInterval(aiPollIntervalRef.current);
+              aiPollIntervalRef.current = null;
+            }
           } else if (attempts >= 10) {
-            clearInterval(interval);
+            if (aiPollIntervalRef.current) {
+              clearInterval(aiPollIntervalRef.current);
+              aiPollIntervalRef.current = null;
+            }
           }
         } catch {
-          clearInterval(interval);
+          if (aiPollIntervalRef.current) {
+            clearInterval(aiPollIntervalRef.current);
+            aiPollIntervalRef.current = null;
+          }
         }
       }, 3000);
     } catch (err: any) {
@@ -159,6 +206,7 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
   );
 
   return (
+    <>
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
       <div
@@ -168,7 +216,7 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
 
       {/* Slide-out Drawer Panel */}
       <div className="fixed inset-y-0 right-0 flex max-w-full pointer-events-none pl-0 sm:pl-10">
-        <aside className="w-full sm:max-w-xl pointer-events-auto bg-white dark:bg-[#111827] shadow-2xl border-l border-zinc-200/80 dark:border-zinc-800 flex flex-col transform transition-transform animate-in slide-in-from-right duration-300">
+        <aside className="w-screen sm:w-full sm:max-w-xl pointer-events-auto bg-white dark:bg-[#111827] shadow-2xl border-l border-zinc-200/80 dark:border-zinc-800 flex flex-col transform transition-transform animate-in slide-in-from-right duration-300">
           {/* Drawer Header */}
           <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 sticky top-0 z-10">
             <div className="min-w-0 pr-4">
@@ -207,7 +255,7 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold flex items-center justify-center shrink-0">
-                      {submission.student_name.charAt(0).toUpperCase()}
+                      {(submission.student_name || "S").charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
@@ -350,8 +398,7 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(submission.text_answer || "");
-                            toast.success("Copied to clipboard");
+                            navigator.clipboard?.writeText(submission.text_answer || "").then(() => toast.success("Copied to clipboard")).catch(() => {});
                           }}
                           className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
                         >
@@ -544,24 +591,26 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
             )}
           </div>
 
-          {/* Lightbox for Enlargeable Images */}
-          {lightboxIndex !== null && submission && (
-            <ImageLightbox
-              isOpen={lightboxIndex !== null}
-              images={
-                lightboxIndex === -1 && submission.file_url && isImageFile
-                  ? [{ url: submission.file_url || `/api/v1/submissions/${submission.id}/file`, name: submission.file_original_name || "Image" }]
-                  : (submission.images && submission.images.length > 0 ? submission.images : submission.attachments || []).map((img, idx) => ({
-                      url: img.url || img.file_url || `/api/v1/submissions/${submission.id}/images/${img.id}`,
-                      name: img.original_name || `Scan ${idx + 1}`,
-                    }))
-              }
-              initialIndex={lightboxIndex === -1 ? 0 : lightboxIndex}
-              onClose={() => setLightboxIndex(null)}
-            />
-          )}
         </aside>
       </div>
     </div>
+
+    {/* Lightbox for Enlargeable Images (sibling outside transformed drawer) */}
+    {lightboxIndex !== null && submission && (
+      <ImageLightbox
+        isOpen={lightboxIndex !== null}
+        images={
+          lightboxIndex === -1 && submission.file_url && isImageFile
+            ? [{ url: submission.file_url || `/api/v1/submissions/${submission.id}/file`, name: submission.file_original_name || "Image" }]
+            : (submission.images && submission.images.length > 0 ? submission.images : submission.attachments || []).map((img, idx) => ({
+                url: img.url || img.file_url || `/api/v1/submissions/${submission.id}/images/${img.id}`,
+                name: img.original_name || `Scan ${idx + 1}`,
+              }))
+        }
+        initialIndex={lightboxIndex === -1 ? 0 : lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+      />
+    )}
+    </>
   );
 };

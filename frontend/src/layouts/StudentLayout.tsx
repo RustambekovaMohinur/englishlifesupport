@@ -106,7 +106,7 @@ export default function StudentLayout() {
         setOverdueCount(pending);
       })
       .catch(() => {});
-  }, [location.pathname]);
+  }, [user?.id]);
 
   // Close mobile drawer on navigation
   useEffect(() => {
@@ -115,7 +115,7 @@ export default function StudentLayout() {
 
 
   return (
-    <div className="flex h-screen max-h-screen w-full max-w-full overflow-hidden overflow-x-hidden bg-[#FBFBFA] dark:bg-[#0B0F19] font-sans antialiased text-zinc-900 dark:text-zinc-100 transition-colors">
+    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#FBFBFA] dark:bg-[#0B0F19] font-sans antialiased text-zinc-900 dark:text-zinc-100 transition-colors">
       {/* Desktop Sidebar (lg:flex, hidden on tablet and mobile) */}
       <aside
         className={`hidden flex-col border-r border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
@@ -180,7 +180,7 @@ export default function StudentLayout() {
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 space-y-1">
+        <nav className="flex-1 space-y-1 overflow-y-auto pr-0.5">
           {sidebarNavItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -269,34 +269,34 @@ export default function StudentLayout() {
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Tablet & Mobile Header (lg:hidden) */}
         {!isSubmitPage && (
-          <header className="flex h-16 items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#111827]/80 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
-            <div className="flex items-center gap-2">
+          <header className="flex h-16 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#111827]/80 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
+            <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(true)}
-                className="p-2 -ml-1 rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition active:scale-95"
+                className="p-2 -ml-1 rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
                 title="Open Navigation Menu"
                 aria-label="Open Navigation Menu"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <Logo className="h-7 w-7 text-xs" />
-              <div>
-                <span className="font-bold text-zinc-900 dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[130px] sm:max-w-none">
+              <Logo className="h-7 w-7 text-xs shrink-0" />
+              <div className="min-w-0">
+                <span className="font-bold text-zinc-900 dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[100px] sm:max-w-xs">
                   {user?.full_name || user?.username || "Student"}
                 </span>
-                <span className="text-[10px] text-zinc-500 dark:text-zinc-400">Student Portal</span>
+                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 block truncate">Student Portal</span>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsSpinPracticeOpen(true)}
-                className="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1 cursor-pointer"
+                className="px-2 sm:px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1 cursor-pointer"
                 title="Open Spin Practice"
               >
                 <span>🎡</span>
-                <span className="hidden xs:inline">Spin</span>
+                <span className="hidden sm:inline">Spin</span>
               </button>
               <ThemeToggle />
               <NavLink

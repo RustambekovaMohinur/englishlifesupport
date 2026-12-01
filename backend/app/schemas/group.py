@@ -94,6 +94,7 @@ class GroupUpdate(BaseModel):
     telegram_group_chat_id: str | None = Field(default=None, max_length=64)
     start_date: datetime | None = None
     curriculum_template_id: uuid.UUID | None = None
+    swap_if_exists: bool = False
 
     @field_validator("english_level", mode="before")
     @classmethod
@@ -268,4 +269,26 @@ class PublishCycleResponse(BaseModel):
     new_cycle: int
     active_tasks_count: int
     archived_tasks_count: int
+    message: str
+
+
+class GroupPromoteItem(BaseModel):
+    group_id: uuid.UUID
+    name: str = Field(min_length=2, max_length=120)
+    english_level: EnglishLevel | None = None
+
+    @field_validator("english_level", mode="before")
+    @classmethod
+    def parse_promote_level(cls, v: Any) -> Any:
+        return GroupUpdate.parse_english_level(v)
+
+
+class GroupPromoteRequest(BaseModel):
+    items: list[GroupPromoteItem] = Field(min_length=1)
+
+
+class GroupPromoteResponse(BaseModel):
+    success: bool = True
+    updated_count: int
+    groups: list[GroupOut] = []
     message: str

@@ -286,6 +286,9 @@ async def student_dashboard(
         completed_assignments = 0
         now_dt = datetime.now(timezone.utc)
         upcoming = []
+        cycle_assignments = []
+        overrides = []
+        submitted_cycle_ids: set[uuid.UUID] = set()
 
         if profile.group_id:
             group_obj = (await db.execute(select(Group).where(Group.id == profile.group_id))).scalar_one_or_none()
@@ -336,19 +339,6 @@ async def student_dashboard(
             }
             completed_assignments = len(submitted_cycle_assign_ids)
             submitted_cycle_ids = submitted_cycle_assign_ids | exempted_ids
-
-        # Fallback if student has no group or cohort has no assignments
-        if total_assignments == 0:
-            all_published_res = await db.execute(
-                select(Assignment.id).where(Assignment.status == AssignmentStatus.PUBLISHED)
-            )
-            pub_ids = set(all_published_res.scalars().all())
-            if pub_ids:
-                total_assignments = len(pub_ids)
-                completed_assignments = len({s.assignment_id for s in submissions if s.assignment_id in pub_ids and not getattr(s, "is_archived", False)})
-            else:
-                completed_assignments = len({s.assignment_id for s in submissions if not getattr(s, "is_archived", False)})
-                total_assignments = max(completed_assignments, 0)
 
             upcoming_assignments = (
                 await db.execute(
@@ -406,6 +396,19 @@ async def student_dashboard(
                     )
                 )
 
+        # Fallback if student has no group or cohort has no assignments
+        if total_assignments == 0:
+            all_published_res = await db.execute(
+                select(Assignment.id).where(Assignment.status == AssignmentStatus.PUBLISHED)
+            )
+            pub_ids = set(all_published_res.scalars().all())
+            if pub_ids:
+                total_assignments = len(pub_ids)
+                completed_assignments = len({s.assignment_id for s in submissions if s.assignment_id in pub_ids and not getattr(s, "is_archived", False)})
+            else:
+                completed_assignments = len({s.assignment_id for s in submissions if not getattr(s, "is_archived", False)})
+                total_assignments = max(completed_assignments, 0)
+
         recent_grades = []
         try:
             recent_grades_query = (
@@ -435,15 +438,15 @@ async def student_dashboard(
         weekly_badge = None
         if profile.group_id:
             try:
-                from app.models.gamification import StudentXP
+                from app.models.gamification import XPTransaction
                 from datetime import timedelta
                 week_start = (utcnow() - timedelta(days=utcnow().weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
                 top_xp_res = await db.execute(
-                    select(StudentXP.student_id, func.sum(StudentXP.amount).label("sum_xp"))
-                    .join(StudentProfile, StudentProfile.id == StudentXP.student_id)
-                    .where(StudentProfile.group_id == profile.group_id, StudentXP.created_at >= week_start)
-                    .group_by(StudentXP.student_id)
-                    .order_by(func.sum(StudentXP.amount).desc())
+                    select(XPTransaction.student_id, func.sum(XPTransaction.amount).label("sum_xp"))
+                    .join(StudentProfile, StudentProfile.id == XPTransaction.student_id)
+                    .where(StudentProfile.group_id == profile.group_id, XPTransaction.created_at >= week_start)
+                    .group_by(XPTransaction.student_id)
+                    .order_by(func.sum(XPTransaction.amount).desc())
                     .limit(3)
                 )
                 top_xp_students = [r[0] for r in top_xp_res.all()]

@@ -101,8 +101,6 @@ export const API_URL = RESOLVED_RAW_URL;
 export const RAW_API_URL = RESOLVED_RAW_URL;
 export const API_BASE_URL = RESOLVED_API_BASE_URL;
 
-console.log("BASE_URL:", API_BASE_URL);
-
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json", ...(tokenStorage.getAccess() ? { Authorization: `Bearer ${tokenStorage.getAccess()}` } : {}) },
@@ -291,7 +289,7 @@ export async function downloadAuthenticatedFile(fileUrl: string, filename?: stri
   let downloadFilename = filename;
   const disposition = response.headers?.["content-disposition"] || response.headers?.["Content-Disposition"];
   if (!downloadFilename && disposition) {
-    const match = String(disposition).match(/filename[^;=\\n]*=((['"]).*?\\2|[^;\\n]*)/);
+    const match = String(disposition).match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
     if (match && match[1]) {
       downloadFilename = match[1].replace(/['"]/g, "");
     }
@@ -394,12 +392,16 @@ api.interceptors.response.use(
       } else if (url.includes("/wordlists")) {
         apiCache.invalidate("/wordlists");
         apiCache.invalidate("/dashboard");
+        apiCache.invalidate("/gamification");
       } else if (url.includes("/groups")) {
         apiCache.invalidate("/groups");
         apiCache.invalidate("/dashboard");
       } else if (url.includes("/students")) {
         apiCache.invalidate("/students");
+        apiCache.invalidate("/groups");
         apiCache.invalidate("/dashboard");
+      } else if (url.includes("/profile")) {
+        apiCache.invalidate("/profile");
       } else if (url.includes("/feedback")) {
         apiCache.invalidate("/feedback");
       } else if (url.includes("/gamification")) {
@@ -411,7 +413,10 @@ api.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    if (!originalRequest) {
+      return Promise.reject(error);
+    }
 
     // Skip retry for: non-401 errors, already-retried requests, or the
     // token-issuing endpoints themselves (login / logout / refresh).

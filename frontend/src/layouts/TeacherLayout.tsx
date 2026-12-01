@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
@@ -11,6 +11,8 @@ import {
   LogOut,
   BookOpen,
   Calendar,
+  Menu,
+  X,
 } from "lucide-react";
 import { Logo, ThemeToggle } from "@/components/ui";
 import { MarqueeTicker } from "@/components/MarqueeTicker";
@@ -40,10 +42,16 @@ const bottomNavItems = [
 
 export default function TeacherLayout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(() => {
     return localStorage.getItem("sidebar_collapsed") === "true";
   });
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [spinPromptsOpen, setSpinPromptsOpen] = useState(false);
+
+  useEffect(() => {
+    setIsMobileDrawerOpen(false);
+  }, [location.pathname]);
 
   const toggleSidebar = () => {
     setIsCollapsed((prev) => {
@@ -66,7 +74,7 @@ export default function TeacherLayout() {
   }, []);
 
   return (
-    <div className="flex h-screen max-h-screen w-full max-w-full overflow-hidden overflow-x-hidden bg-[#FBFBFA] dark:bg-[#0B0F19] font-sans antialiased text-zinc-900 dark:text-zinc-100 transition-colors">
+    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#FBFBFA] dark:bg-[#0B0F19] font-sans antialiased text-zinc-900 dark:text-zinc-100 transition-colors">
       {/* Desktop Sidebar (lg:flex, hidden on tablet and mobile) */}
       <aside
         className={`hidden flex-col border-r border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
@@ -104,7 +112,7 @@ export default function TeacherLayout() {
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 space-y-1">
+        <nav className="flex-1 space-y-1 overflow-y-auto pr-0.5">
           {sidebarNavItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -200,17 +208,26 @@ export default function TeacherLayout() {
       {/* Main Content Area: Viewport-Confined Container */}
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Tablet & Mobile Header (lg:hidden) */}
-        <header className="flex h-16 items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#111827]/80 backdrop-blur-md px-4 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
-          <div className="flex items-center gap-2.5">
-            <Logo className="h-7 w-7 text-xs" />
-            <div>
-              <span className="font-bold text-zinc-900 dark:text-white block leading-tight text-sm tracking-tight">
+        <header className="flex h-16 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#111827]/80 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
+          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsMobileDrawerOpen(true)}
+              className="p-2 -ml-1 rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
+              title="Open Navigation Menu"
+              aria-label="Open Navigation Menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <Logo className="h-7 w-7 text-xs shrink-0" />
+            <div className="min-w-0">
+              <span className="font-bold text-zinc-900 dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[110px] sm:max-w-xs">
                 {user?.full_name || user?.username || "Teacher"}
               </span>
-              <span className="text-[10px] text-zinc-500 dark:text-zinc-400">Examiner Desk</span>
+              <span className="text-[10px] text-zinc-500 dark:text-zinc-400 block truncate">Examiner Desk</span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSpinPromptsOpen(true)}
@@ -305,10 +322,99 @@ export default function TeacherLayout() {
         </main>
       </div>
 
+      {/* Mobile Slide-Over Navigation Drawer (exposes all 8 Teacher pages + Spin Prompts) */}
+      {isMobileDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[60] lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Teacher Navigation Drawer"
+        >
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setIsMobileDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-[#111827] border-r border-zinc-200 dark:border-zinc-800 flex flex-col py-5 px-4 shadow-2xl">
+            <div className="flex items-center justify-between mb-5 px-1">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Logo className="h-8 w-8 text-xs shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                    {user?.full_name || user?.username || "Teacher"}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Examiner Desk</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(false)}
+                className="p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                aria-label="Close navigation menu"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto space-y-1">
+              {sidebarNavItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={() => setIsMobileDrawerOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                        isActive
+                          ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25 font-semibold"
+                          : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white"
+                      }`
+                    }
+                  >
+                    <Icon className="w-5 h-5 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </NavLink>
+                );
+              })}
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileDrawerOpen(false);
+                    setSpinPromptsOpen(true);
+                  }}
+                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 border border-indigo-200/80 dark:border-indigo-800/60"
+                >
+                  <span className="text-base shrink-0">🎡</span>
+                  <span>Spin Prompts Manager</span>
+                </button>
+              </div>
+            </nav>
+
+            <div className="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileDrawerOpen(false);
+                  logout();
+                }}
+                className="rounded-xl px-3 py-2 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+              <ThemeToggle />
+            </div>
+          </aside>
+        </div>
+      )}
+
       {/* Fixed Mobile Bottom App Bar (Native App Navigation) */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed bottom-0 left-0 right-0 z-50 block lg:hidden bg-white/90 dark:bg-[#111827]/90 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 py-1.5 flex justify-around items-center shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="fixed bottom-0 left-0 right-0 z-40 flex lg:hidden bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 py-1.5 justify-around items-center shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         <div className="flex items-center justify-around w-full max-w-md mx-auto">
           {bottomNavItems.map((item) => (

@@ -79,11 +79,17 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
 
   const topFormRef = useRef<HTMLDivElement | null>(null);
 
-  // Load Groups
+  // Load Groups & default to the first cohort when no defaultGroupId was passed
   useEffect(() => {
     if (open) {
       listGroups()
-        .then((gList) => setGroups(Array.isArray(gList) ? gList : []))
+        .then((gList) => {
+          const valid = Array.isArray(gList) ? gList : [];
+          setGroups(valid);
+          if (!selectedGroupId && !defaultGroupId && valid.length > 0) {
+            setSelectedGroupId(valid[0].id);
+          }
+        })
         .catch(() => {});
     }
   }, [open]);
@@ -249,10 +255,10 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
       <div className="space-y-4 -mt-1 text-zinc-900 dark:text-zinc-100">
         {/* Cohort Scoping & Filter Bar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 sm:p-3.5 bg-zinc-50 dark:bg-zinc-900/80 rounded-2xl border border-zinc-200 dark:border-zinc-800">
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <Layers className="w-4 h-4 text-purple-500 shrink-0" />
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-              Scope:
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 shrink-0">
+              Group:
             </span>
             <select
               value={selectedGroupId}
@@ -260,14 +266,14 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
                 setSelectedGroupId(e.target.value);
                 setEditingPrompt(null);
               }}
-              className="select text-xs py-1.5 px-3 rounded-xl border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-medium"
+              className="input text-xs py-1.5 px-3 rounded-xl min-w-0 flex-1 max-w-full font-medium"
             >
-              <option value="">🌐 All Cohorts (Global Shared Prompts)</option>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>
                   👥 {g.name}
                 </option>
               ))}
+              <option value="">🌐 Unassigned / Global Bank</option>
             </select>
           </div>
 
@@ -275,10 +281,10 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
             type="button"
             onClick={handleSeedDefaults}
             className="btn-secondary text-xs py-1.5 px-3 rounded-xl flex items-center justify-center gap-1.5 text-amber-700 dark:text-amber-400 hover:border-amber-300 dark:hover:border-amber-700 transition active:scale-95 cursor-pointer shrink-0"
-            title="Pre-fill 10 standard IELTS speaking questions and writing topics"
+            title="Optionally add 10 standard IELTS speaking questions and writing topics to this group"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Seed Standard IELTS Prompts</span>
+            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span>Add Sample IELTS Prompts</span>
           </button>
         </div>
 
@@ -291,17 +297,19 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
               setEditingPrompt(null);
               setFormText("");
             }}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer min-w-0 ${
               activeTab === "speaking"
                 ? "bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 shadow-md border border-emerald-500/20"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
             <Mic className="w-4 h-4 shrink-0" />
-            <span>1. Speaking Questions</span>
-            <span className="ml-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-mono">
-              {activeTab === "speaking" ? prompts.length : ""}
-            </span>
+            <span className="truncate">Speaking</span>
+            {activeTab === "speaking" && (
+              <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-mono shrink-0">
+                {prompts.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -311,17 +319,19 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
               setEditingPrompt(null);
               setFormText("");
             }}
-            className={`flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer min-w-0 ${
               activeTab === "writing"
                 ? "bg-white dark:bg-zinc-800 text-purple-600 dark:text-purple-400 shadow-md border border-purple-500/20"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
             <PenTool className="w-4 h-4 shrink-0" />
-            <span>2. Writing Topics</span>
-            <span className="ml-1 text-[11px] px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-mono">
-              {activeTab === "writing" ? prompts.length : ""}
-            </span>
+            <span className="truncate">Writing</span>
+            {activeTab === "writing" && (
+              <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-mono shrink-0">
+                {prompts.length}
+              </span>
+            )}
           </button>
         </div>
 
@@ -399,14 +409,14 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
 
               {/* Form Controls Row: Category Dropdown + Action Buttons */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-0.5">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <label className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 shrink-0">
                     Category:
                   </label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
-                    className="select text-xs py-1.5 px-3 rounded-xl border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 w-full sm:w-auto font-medium"
+                    className="input text-xs py-1.5 px-3 rounded-xl min-w-0 flex-1 max-w-full font-medium"
                   >
                     {(activeTab === "speaking" ? SPEAKING_CATEGORIES : WRITING_CATEGORIES).map((cat) => (
                       <option key={cat} value={cat}>
@@ -471,14 +481,14 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
               />
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-0.5">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <label className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 shrink-0">
                     Category:
                   </label>
                   <select
                     value={bulkCategory}
                     onChange={(e) => setBulkCategory(e.target.value)}
-                    className="select text-xs py-1.5 px-3 rounded-xl border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 w-full sm:w-auto font-medium"
+                    className="input text-xs py-1.5 px-3 rounded-xl min-w-0 flex-1 max-w-full font-medium"
                   >
                     {(activeTab === "speaking" ? SPEAKING_CATEGORIES : WRITING_CATEGORIES).map((cat) => (
                       <option key={cat} value={cat}>
@@ -635,12 +645,12 @@ export const SpinPromptsManagerModal: React.FC<SpinPromptsManagerModalProps> = (
         )}
 
         {/* Footer */}
-        <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500">
-          <span>All saved prompts are synchronized with student spin practice and homework wheels.</span>
+        <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+          <span className="min-w-0">All saved prompts are synchronized with student spin practice and homework wheels.</span>
           <button
             type="button"
             onClick={onClose}
-            className="btn-secondary text-xs px-4 py-2 rounded-xl cursor-pointer"
+            className="btn-secondary text-xs px-4 py-2 rounded-xl cursor-pointer shrink-0"
           >
             Done / Close
           </button>

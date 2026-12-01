@@ -115,6 +115,15 @@ async def check_and_send_class_reminders(db: AsyncSession) -> int:
         if today_weekday not in days:
             continue
 
+        if not (0 <= h <= 23 and 0 <= m <= 59):
+            logger.warning(
+                "[CLASS REMINDER] Invalid schedule time %s:%s for group '%s'; skipping.",
+                h,
+                m,
+                group.name,
+            )
+            continue
+
         # Target class time today
         class_time_today = now_tashkent.replace(hour=h, minute=m, second=0, microsecond=0)
         diff_seconds = (class_time_today - now_tashkent).total_seconds()

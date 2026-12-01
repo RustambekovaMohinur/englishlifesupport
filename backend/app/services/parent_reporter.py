@@ -46,8 +46,12 @@ def format_parent_digest(
     deadline_str = assignment.deadline.strftime("%d.%m.%Y, %H:%M")
 
     has_vocab = bool(vocab_assign is not None)
-    vocab_done = bool(vocab_attempt and (vocab_attempt.score or 0) >= 60)
-    vocab_score = vocab_attempt.score if vocab_attempt else None
+    vocab_score = (
+        (vocab_attempt.best_percentage if vocab_attempt.best_percentage else vocab_attempt.percentage)
+        if vocab_attempt
+        else None
+    )
+    vocab_done = bool(vocab_attempt and (vocab_score or 0) >= 60)
 
     has_sub = submission is not None
     sub_status_str = (submission.status.value if hasattr(submission.status, "value") else str(submission.status or "")).lower() if has_sub else ""
@@ -192,8 +196,10 @@ async def dispatch_due_assignment_digests(db: AsyncSession) -> int:
                         Submission.assignment_id == assignment.id,
                         Submission.student_id == student.id,
                     )
+                    .order_by(Submission.submitted_at.desc())
+                    .limit(1)
                 )
-                submission = sub_res.scalar_one_or_none()
+                submission = sub_res.scalars().first()
 
                 # Load vocabulary attempt if vocabulary assignment exists
                 vocab_attempt = None
@@ -204,9 +210,10 @@ async def dispatch_due_assignment_digests(db: AsyncSession) -> int:
                             VocabularyAttempt.vocabulary_assignment_id == vocab_assign.id,
                             VocabularyAttempt.student_id == student.id,
                         )
-                        .order_by(VocabularyAttempt.score.desc())
+                        .order_by(VocabularyAttempt.best_percentage.desc())
+                        .limit(1)
                     )
-                    vocab_attempt = va_res.scalar_one_or_none()
+                    vocab_attempt = va_res.scalars().first()
 
                 # Build message
                 message_text, _tier = format_parent_digest(
@@ -285,8 +292,10 @@ async def send_manual_parent_digest(student_id: uuid.UUID, db: AsyncSession) -> 
                 Submission.assignment_id == latest_assign.id,
                 Submission.student_id == student.id,
             )
+            .order_by(Submission.submitted_at.desc())
+            .limit(1)
         )
-        submission = sub_res.scalar_one_or_none()
+        submission = sub_res.scalars().first()
         vocab_assign = latest_assign.vocabulary_assignment
         if vocab_assign:
             va_res = await db.execute(
@@ -295,9 +304,10 @@ async def send_manual_parent_digest(student_id: uuid.UUID, db: AsyncSession) -> 
                     VocabularyAttempt.vocabulary_assignment_id == vocab_assign.id,
                     VocabularyAttempt.student_id == student.id,
                 )
-                .order_by(VocabularyAttempt.score.desc())
+                .order_by(VocabularyAttempt.best_percentage.desc())
+                .limit(1)
             )
-            vocab_attempt = va_res.scalar_one_or_none()
+            vocab_attempt = va_res.scalars().first()
 
         message_text, _ = format_parent_digest(
             student=student,

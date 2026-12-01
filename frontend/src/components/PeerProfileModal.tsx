@@ -51,7 +51,7 @@ export function PeerProfileModal({ studentId, isOpen, onClose }: PeerProfileModa
 
   return (
     <Modal open={isOpen} onClose={onClose} title="Student Profile" maxWidth="sm:max-w-lg">
-      <div className="p-4 sm:p-6 space-y-6 overflow-x-hidden">
+      <div className="space-y-4 overflow-x-hidden">
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center gap-3">
             <Spinner className="h-8 w-8" />

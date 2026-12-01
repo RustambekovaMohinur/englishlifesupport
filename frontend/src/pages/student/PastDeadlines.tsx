@@ -256,7 +256,7 @@ export default function PastDeadlinesPage() {
               >
                 <div>
                   {/* Top Bar: Skill & Deadline Highlight */}
-                  <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${skillBadge.badge}`}>
                         <span>{skillBadge.icon}</span>
@@ -383,7 +383,7 @@ export default function PastDeadlinesPage() {
                 </div>
 
                 {/* Card Actions Footer */}
-                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setDiscussionAssignment(a)}
@@ -397,7 +397,7 @@ export default function PastDeadlinesPage() {
                     )}
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {/* Free Pass Button if task is locked/overdue */}
                     {isMissing && (
                       <button

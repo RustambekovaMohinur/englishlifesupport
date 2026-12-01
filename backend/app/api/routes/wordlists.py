@@ -5,7 +5,8 @@ import random
 import uuid
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -522,6 +523,14 @@ async def create_wordlist_set(
             detail="Wordlist set cannot be empty. At least one word item is required.",
         )
 
+    if data.group_id is not None:
+        grp_exists = (await db.execute(select(Group.id).where(Group.id == data.group_id))).scalar_one_or_none()
+        if grp_exists is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Group not found",
+            )
+
     set_id = uuid.uuid4()
     now_dt = utcnow()
     now_iso = now_dt.isoformat()
@@ -620,8 +629,15 @@ async def create_wordlist_set(
         new_set.items.append(w_item)
         db.add(w_item)
 
-    await db.flush()
-    await db.commit()
+    try:
+        await db.flush()
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to save wordlist set due to invalid reference or duplicate data.",
+        ) from exc
 
     group_name = "All Cohorts (Global)"
     group_tg_chat_id = None
@@ -728,7 +744,7 @@ async def list_wordlist_sets(
                 func.max(WordlistQuizAttempt.score_percentage).label("best_score"),
                 func.min(WordlistQuizAttempt.time_spent_seconds).label("best_time"),
                 func.count(WordlistQuizAttempt.id).label("attempts_cnt"),
-                func.bool_or(WordlistQuizAttempt.is_mastered).label("mastered"),
+                func.max(case((WordlistQuizAttempt.is_mastered.is_(True), 1), else_=0)).label("mastered"),
             )
             .where(WordlistQuizAttempt.student_id == st_profile.id)
             .group_by(WordlistQuizAttempt.set_id)
@@ -1079,7 +1095,7 @@ async def submit_weekend_arena(
     )
     db.add(attempt)
 
-    from app.services.gamification import award_xp, award_stars
+    from app.services.gamification_service import award_xp, award_stars
     from app.models.gamification import StarTransactionReason
 
     xp_awarded = 25
@@ -1366,6 +1382,10 @@ async def submit_quiz(
     if not st_profile:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only students can submit quiz telemetry")
 
+    w_set_exists = (await db.execute(select(WordlistSet.id).where(WordlistSet.id == set_id))).scalar_one_or_none()
+    if w_set_exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wordlist set not found")
+
     total_q = max(1, data.total_questions)
     correct_q = min(total_q, max(0, data.correct_answers))
     score_pct = int(round((correct_q / total_q) * 100))
@@ -1384,7 +1404,14 @@ async def submit_quiz(
         anti_cheat_triggered=data.anti_cheat_triggered,
     )
     db.add(attempt)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to record quiz attempt due to invalid reference.",
+        ) from exc
 
     return QuizAttemptOut(
         id=attempt.id,

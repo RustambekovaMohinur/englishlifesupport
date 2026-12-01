@@ -43,7 +43,7 @@ class EnglishLevel(str, enum.Enum):
 class Group(UUIDPKMixin, TimestampMixin, Base):
     __tablename__ = "groups"
 
-    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     english_level: Mapped[EnglishLevel] = mapped_column(
         Enum(EnglishLevel, name="english_level", values_callable=lambda x: [e.value for e in x]),
         nullable=False,

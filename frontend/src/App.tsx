@@ -56,7 +56,7 @@ function RootRedirect() {
 export default function App() {
   return (
     <AuthProvider>
-      <div className="w-full max-w-full overflow-x-hidden min-h-screen">
+      <div className="w-full max-w-full overflow-x-clip min-h-screen">
         <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
         <Suspense fallback={<PageLoadingFallback />}>
           <Routes>

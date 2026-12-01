@@ -108,7 +108,7 @@ export const StudentProgressMatrix: React.FC<StudentProgressMatrixProps> = ({
         <div className="flex flex-wrap items-center gap-3">
           {/* Cycle filter pills */}
           {cycleSet.length > 1 && (
-            <div className="flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl">
+            <div className="flex flex-wrap items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setSelectedCycle("all")}
@@ -145,20 +145,19 @@ export const StudentProgressMatrix: React.FC<StudentProgressMatrixProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search candidate..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-800/80 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
             />
           </div>
         </div>
       </div>
 
       {/* Progress Matrix Table with Pinned Left Column and Horizontal Momentum Scroll */}
-      <div className="w-full overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-thin">
-        <div className="overflow-x-auto rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#111827] shadow-[0_1px_3px_rgba(0,0,0,0.05),0_8px_20px_rgba(0,0,0,0.03)] touch-pan-x min-w-[640px]">
-          <table className="w-full text-left text-xs border-collapse">
+      <div className="w-full overflow-x-auto rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#111827] shadow-[0_1px_3px_rgba(0,0,0,0.05),0_8px_20px_rgba(0,0,0,0.03)] touch-pan-x scrollbar-thin">
+        <table className="w-full min-w-[640px] text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-black/[0.08] dark:border-white/[0.08] bg-zinc-50/90 dark:bg-[#161B22]/90 backdrop-blur-md text-zinc-600 dark:text-zinc-400">
                 {/* Sticky Column 1: Candidate (Matches Image 3) */}
-                <th className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#161B22] px-4 py-3.5 font-bold uppercase tracking-wider text-[11px] min-w-[180px] sm:min-w-[200px] border-r border-black/[0.08] dark:border-white/[0.08] shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]">
+                <th className="sticky left-0 z-20 bg-zinc-50 dark:bg-[#161B22] px-4 py-3.5 font-bold uppercase tracking-wider text-[11px] min-w-[130px] sm:min-w-[200px] border-r border-black/[0.08] dark:border-white/[0.08] shadow-[3px_0_6px_-2px_rgba(0,0,0,0.08)]">
                   Candidate
                 </th>
 
@@ -285,12 +284,11 @@ export const StudentProgressMatrix: React.FC<StudentProgressMatrixProps> = ({
               )}
             </tbody>
           </table>
-        </div>
       </div>
 
       {/* Helper Legend / Instructions Footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400 px-1 pt-1">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <div className="flex items-center gap-1.5">
             <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               DONE

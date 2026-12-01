@@ -83,12 +83,14 @@ class UpdatePreferencesRequest(BaseModel):
 
 # ---------- Helpers ----------
 
-def _apply_plan(profile: StudentProfile, user: User, plan: str, expires_at: datetime | None, badge: str | None) -> None:
+def _apply_plan(profile: StudentProfile, user: User | None, plan: str, expires_at: datetime | None, badge: str | None) -> None:
     """Apply premium plan to both StudentProfile and User objects."""
     perms = PLAN_PERMISSIONS.get(plan, PLAN_PERMISSIONS["free"])
     is_p = plan != "free"
 
     for obj in (profile, user):
+        if obj is None:
+            continue
         obj.is_premium = is_p
         obj.premium_plan = plan
         obj.premium_expires_at = expires_at
@@ -99,11 +101,11 @@ def _apply_plan(profile: StudentProfile, user: User, plan: str, expires_at: date
             obj.custom_badge = badge or None
 
 
-def _profile_to_out(profile: StudentProfile, user: User) -> PremiumStatusOut:
+def _profile_to_out(profile: StudentProfile, user: User | None) -> PremiumStatusOut:
     plan = getattr(profile, "premium_plan", "free") or "free"
     return PremiumStatusOut(
         student_id=profile.id,
-        username=user.username,
+        username=user.username if user else "",
         full_name=profile.full_name,
         is_premium=True,
         premium_plan=plan,
@@ -173,7 +175,6 @@ async def update_my_preferences(
         current_user.custom_badge = badge
 
     await db.commit()
-    return _profile_to_out(profile, current_user)
     return _profile_to_out(profile, current_user)
 
 

@@ -22,7 +22,7 @@ from pathlib import Path
 logger = logging.getLogger("app.utils.files")
 
 from fastapi import HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings

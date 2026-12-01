@@ -139,8 +139,9 @@ export default function StudentDetailModal({
   }
 
   useEffect(() => {
+    if (!isModalOpen) return;
     listGroups().then(setGroups).catch(() => {});
-  }, []);
+  }, [isModalOpen]);
 
   useEffect(() => {
     if (!studentId) {
@@ -206,9 +207,7 @@ export default function StudentDetailModal({
     };
   }, [studentId]);
 
-  if (!isModalOpen || !studentId) return null;
-
-  // Safe fallbacks for all metrics
+  // Safe fallbacks for all metrics (computed before early return to satisfy React Rules of Hooks)
   const studentHistory = history;
   const isUnassigned = !profile?.group?.id && (!history?.group_name || history?.group_name === "Unassigned");
   const rawGroupName = profile?.group?.name || history?.group_name;
@@ -217,10 +216,19 @@ export default function StudentDetailModal({
   const totalStars = Number(profile?.total_stars ?? history?.total_stars ?? 0);
   const totalLightning = Number(history?.total_lightning ?? (profile as any)?.total_lightning ?? 0);
 
-  const activeAssignments = isUnassigned ? [] : (Array.isArray(studentHistory?.active_assignments) ? studentHistory.active_assignments : []);
-  const pastCycles = isUnassigned ? [] : (Array.isArray(studentHistory?.past_cycles) ? studentHistory.past_cycles : []);
+  const activeAssignments = useMemo(
+    () => (isUnassigned ? [] : (Array.isArray(studentHistory?.active_assignments) ? studentHistory.active_assignments : [])),
+    [isUnassigned, studentHistory?.active_assignments]
+  );
+  const pastCycles = useMemo(
+    () => (isUnassigned ? [] : (Array.isArray(studentHistory?.past_cycles) ? studentHistory.past_cycles : [])),
+    [isUnassigned, studentHistory?.past_cycles]
+  );
+  const historyItems = useMemo(
+    () => (isUnassigned ? [] : (Array.isArray(studentHistory?.history) ? studentHistory.history : [])),
+    [isUnassigned, studentHistory?.history]
+  );
 
-  const historyItems = isUnassigned ? [] : (Array.isArray(studentHistory?.history) ? studentHistory.history : []);
   const lifetimeCompleted = historyItems.filter((h) => (Number(h?.completion_percentage) || 0) >= 100 || Boolean(h?.submission_id)).length;
   const lifetimeTotal = historyItems.length;
 
@@ -250,6 +258,12 @@ export default function StudentDetailModal({
     const past = cycleTotal > 0 && cycleTotal < historyItems.length ? historyItems.slice(cycleTotal) : [];
     return { activeCycleItems: active, pastCycleItems: past };
   }, [activeAssignments, pastCycles, historyItems, cycleTotal]);
+
+  const vocabSets: StudentWordlistProgressItem[] = useMemo(() => {
+    return Array.isArray(history?.vocabulary_sets) ? history.vocabulary_sets : [];
+  }, [history]);
+
+  if (!isModalOpen || !studentId) return null;
 
   function renderHistoryCard(h: any) {
     if (!h) return null;
@@ -385,7 +399,7 @@ export default function StudentDetailModal({
 
         {/* Score & Stars */}
         {h.score !== null && h.score !== undefined && (
-          <div className="flex items-center gap-4 text-xs font-semibold bg-zinc-50 dark:bg-zinc-850 px-3 py-1.5 rounded-lg border border-zinc-200/60 dark:border-zinc-800">
+          <div className="flex items-center gap-4 text-xs font-semibold bg-zinc-50 dark:bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-200/60 dark:border-zinc-800">
             <span className="text-zinc-800 dark:text-zinc-200">
               Grade: <span className="text-blue-600 dark:text-blue-400 text-sm font-bold">{h.score}/10</span>
             </span>
@@ -400,7 +414,7 @@ export default function StudentDetailModal({
 
         {/* Student submitted text answer */}
         {(h.text_answer || subDetail?.text_answer) && (
-          <div className="text-xs bg-zinc-50/60 dark:bg-zinc-850/60 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800">
+          <div className="text-xs bg-zinc-50/60 dark:bg-zinc-800/80 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800">
             <span className="text-zinc-500 dark:text-zinc-400 font-semibold block mb-1">Student Answer:</span>
             <p className="text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">
               {h.text_answer || subDetail?.text_answer}
@@ -472,7 +486,7 @@ export default function StudentDetailModal({
               {isAud && subDetail.file_url && (
                 <div className="space-y-1 p-2 bg-purple-50/50 dark:bg-purple-950/20 rounded-lg border border-purple-200/60 dark:border-purple-900/40">
                   <span className="text-[11px] font-bold uppercase text-purple-800 dark:text-purple-300">🎙️ Student Audio Recording</span>
-                  <AuthenticatedAudio url={subDetail.file_url} className="w-full h-8" />
+                  <AuthenticatedAudio url={subDetail.file_url} className="w-full" />
                 </div>
               )}
 
@@ -538,7 +552,7 @@ export default function StudentDetailModal({
 
         {/* Teacher Comments */}
         {Array.isArray(subDetail?.comments) && subDetail.comments.length > 0 && (
-          <div className="text-xs space-y-1.5 bg-zinc-50/80 dark:bg-zinc-850/80 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800">
+          <div className="text-xs space-y-1.5 bg-zinc-50/80 dark:bg-zinc-800/80 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800">
             <span className="font-bold text-zinc-800 dark:text-zinc-200 block">Comments:</span>
             {subDetail.comments.map((c: any, idx: number) => {
               if (!c) return null;
@@ -565,10 +579,6 @@ export default function StudentDetailModal({
       </div>
     );
   }
-
-  const vocabSets: StudentWordlistProgressItem[] = useMemo(() => {
-    return Array.isArray(history?.vocabulary_sets) ? history.vocabulary_sets : [];
-  }, [history]);
 
   const vocabTotalWords = history?.total_vocabulary_words ?? 0;
   const vocabMasteredWords = history?.mastered_vocabulary_words ?? 0;
@@ -628,7 +638,7 @@ export default function StudentDetailModal({
         </div>
 
         {hasAttempted && (
-          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold bg-zinc-50 dark:bg-zinc-850 px-3 py-1.5 rounded-lg border border-zinc-200/60 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold bg-zinc-50 dark:bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-200/60 dark:border-zinc-800">
             {vs.best_score != null && (
               <span className="text-zinc-800 dark:text-zinc-200">
                 Best Quiz Score: <span className="text-indigo-600 dark:text-indigo-400 font-bold font-mono">{vs.best_score}%</span>
@@ -649,6 +659,7 @@ export default function StudentDetailModal({
   }
 
   return (
+    <>
     <Modal open={isModalOpen} onClose={onClose} title={`Student: ${fullName}`} maxWidth="sm:max-w-3xl">
       {isLoading && !profile && !history ? (
         <div className="space-y-4 py-8">
@@ -766,7 +777,7 @@ export default function StudentDetailModal({
                     {(history?.is_parent_linked || profile?.is_parent_linked) ? (
                       <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Linked ({history?.parent_name || profile?.parent_name || `@${history?.parent_telegram_username || profile?.parent_telegram_username}` || "Telegram"})
+                        Linked ({history?.parent_name || profile?.parent_name || (history?.parent_telegram_username || profile?.parent_telegram_username ? `@${history?.parent_telegram_username || profile?.parent_telegram_username}` : "Connected")})
                       </span>
                     ) : (
                       <span className="text-zinc-400 dark:text-zinc-500 italic">Unlinked</span>
@@ -1003,6 +1014,7 @@ export default function StudentDetailModal({
           </div>
         </form>
       </Modal>
+    </Modal>
 
       <DuplicateCompareModal
         isOpen={Boolean(inspectingDuplicateSubmissionId)}
@@ -1027,6 +1039,6 @@ export default function StudentDetailModal({
           onClose={() => setLightboxIndex(null)}
         />
       )}
-    </Modal>
+    </>
   );
 }

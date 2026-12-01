@@ -74,6 +74,7 @@ export default function TeacherProfilePage() {
     try {
       const updated = await uploadMyAvatar(file);
       setProfile(updated);
+      updateUser({ avatar_url: updated.avatar_url });
       toast.success("Profile photo updated!");
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "Failed to upload profile photo");
@@ -89,6 +90,7 @@ export default function TeacherProfilePage() {
     try {
       const updated = await removeMyAvatar();
       setProfile(updated);
+      updateUser({ avatar_url: updated.avatar_url ?? null });
       toast.success("Profile photo removed");
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "Failed to remove profile photo");
@@ -261,9 +263,9 @@ export default function TeacherProfilePage() {
             </button>
           </div>
         </div>
-        <div className="mt-6 rounded-xl border border-neutral-800 bg-neutral-900/60 p-6">
-          <h3 className="text-lg font-semibold text-white">My Telegram Notifications</h3>
-          <p className="mt-1 text-sm text-neutral-400">
+        <div className="mt-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 p-6">
+          <h3 className="text-lg font-semibold text-zinc-900 dark:text-white">My Telegram Notifications</h3>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
             Connect your Telegram account to receive instant alerts for assignments, submissions, and group updates.
           </p>
           <div className="mt-4">
@@ -358,7 +360,7 @@ export default function TeacherProfilePage() {
       {/* Edit Profile Modal */}
       {isEditing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="card w-full max-w-md space-y-4">
+          <div className="card w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-3">
               <h3 className="text-lg font-bold text-zinc-900 dark:text-white">Edit Profile</h3>
               <button
@@ -454,7 +456,7 @@ export default function TeacherProfilePage() {
       {/* Change Password Modal */}
       {isPasswordModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="card w-full max-w-md space-y-4">
+          <div className="card w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                 <span>🔑</span>

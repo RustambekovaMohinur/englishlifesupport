@@ -1379,7 +1379,7 @@ export default function AssignmentsPage() {
               </div>
 
               {/* Action Buttons: Q&A Discussion, Edit, View Submissions, Delete */}
-              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto self-end sm:self-center shrink-0">
                 <button
                   type="button"
                   disabled={alertingAssignmentId === a.id}

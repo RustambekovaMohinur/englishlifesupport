@@ -122,7 +122,7 @@ export function Modal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`fixed inset-x-0 bottom-0 sm:static max-h-[85vh] sm:max-h-[90vh] w-full ${maxWidth} overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl sm:rounded-2xl border-t sm:border border-zinc-200 dark:border-zinc-800 sm:border-[#EAE9E5] sm:dark:border-[#30363D] bg-white dark:bg-[#161B22] p-4 sm:p-6 shadow-2xl text-zinc-900 dark:text-zinc-100 animate-in slide-in-from-bottom duration-200 sm:slide-in-from-bottom-0 sm:zoom-in-95 ${className}`}
+        className={`fixed inset-x-0 bottom-0 sm:static max-h-[88dvh] sm:max-h-[90dvh] w-full ${maxWidth} overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl sm:rounded-2xl border-t sm:border border-zinc-200 dark:border-zinc-800 sm:border-[#EAE9E5] sm:dark:border-[#30363D] bg-white dark:bg-[#161B22] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl text-zinc-900 dark:text-zinc-100 ${className}`}
         style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
       >
         {/* Top Drag Indicator (w-10 h-1 rounded-full) */}
@@ -198,6 +198,7 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
+    setPlaybackRate(1.0);
     if (!url) {
       setIsLoading(false);
       return;
@@ -212,6 +213,7 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
       setIsLoading(false);
 
       // Attempt decoding WebM / audio duration via Web Audio API to fix missing EBML header duration
+      let ctx: AudioContext | null = null;
       try {
         let arrayBuffer: ArrayBuffer | null = null;
         if (rawBlob) {
@@ -223,9 +225,8 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
         if (arrayBuffer && !cancelled) {
           const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
           if (AudioCtx) {
-            const ctx = new AudioCtx();
+            ctx = new AudioCtx();
             const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
-            ctx.close();
             if (decoded && Number.isFinite(decoded.duration) && decoded.duration > 0 && !cancelled) {
               setDuration(decoded.duration);
             }
@@ -233,6 +234,10 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
         }
       } catch {
         // Fallback to audio element metadata events
+      } finally {
+        if (ctx) {
+          ctx.close().catch(() => {});
+        }
       }
     };
 
@@ -333,7 +338,7 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
   const effectiveDuration = duration > 0 ? duration : 0;
 
   return (
-    <div className={`p-2.5 sm:p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 ${className || ""}`}>
+    <div className={`p-2.5 sm:p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex flex-col gap-2 ${className || ""}`}>
       <audio
         ref={audioRef}
         preload="auto"
@@ -357,23 +362,22 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
         className="hidden"
       />
 
-      {/* Play/Pause Button */}
-      <button
-        type="button"
-        onClick={togglePlay}
-        aria-label={isPlaying ? "Pause audio" : "Play audio"}
-        className="w-9 h-9 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shrink-0 shadow-sm transition active:scale-95 cursor-pointer"
-      >
-        {isPlaying ? (
-          <span className="text-xs font-bold">❚❚</span>
-        ) : (
-          <span className="text-xs font-bold ml-0.5">▶</span>
-        )}
-      </button>
+      {/* Row 1: Play/Pause + Touch-Friendly Scrub Bar */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        <button
+          type="button"
+          onClick={togglePlay}
+          aria-label={isPlaying ? "Pause audio" : "Play audio"}
+          className="w-9 h-9 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shrink-0 shadow-sm transition active:scale-95 cursor-pointer"
+        >
+          {isPlaying ? (
+            <span className="text-xs font-bold">❚❚</span>
+          ) : (
+            <span className="text-xs font-bold ml-0.5">▶</span>
+          )}
+        </button>
 
-      {/* Scrub Bar & Timestamps */}
-      <div className="flex-1 flex flex-col gap-1 min-w-[140px]">
-        <div className="relative flex items-center">
+        <div className="flex-1 min-w-0 flex items-center py-1">
           <input
             type="range"
             min={0}
@@ -382,31 +386,36 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
             value={currentTime}
             onChange={handleSeek}
             disabled={effectiveDuration <= 0}
-            className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-brand-600 dark:accent-brand-500"
+            aria-label="Seek audio"
+            className="w-full h-2 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-brand-600 dark:accent-brand-500"
           />
-        </div>
-        <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-          <span>{formatTime(currentTime)}</span>
-          <span>{effectiveDuration > 0 ? formatTime(effectiveDuration) : "—"}</span>
         </div>
       </div>
 
-      {/* Speed multiplier selector */}
-      <div className="flex items-center gap-1 shrink-0 self-end sm:self-center">
-        {[1.0, 1.25, 1.5, 2.0].map((rate) => (
-          <button
-            key={rate}
-            type="button"
-            onClick={() => changeRate(rate)}
-            className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded transition cursor-pointer ${
-              playbackRate === rate
-                ? "bg-brand-600 text-white shadow-xs"
-                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-            }`}
-          >
-            {rate}x
-          </button>
-        ))}
+      {/* Row 2: Timestamps + Speed Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+          <span>{formatTime(currentTime)}</span>
+          <span>/</span>
+          <span>{effectiveDuration > 0 ? formatTime(effectiveDuration) : "—"}</span>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {[1.0, 1.25, 1.5, 2.0].map((rate) => (
+            <button
+              key={rate}
+              type="button"
+              onClick={() => changeRate(rate)}
+              className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded transition cursor-pointer ${
+                playbackRate === rate
+                  ? "bg-brand-600 text-white shadow-xs"
+                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+              }`}
+            >
+              {rate}x
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -425,14 +434,21 @@ export function useConfirm() {
 
   const ConfirmDialog = () =>
     state.open ? (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-          <p className="text-sm text-neutral-700">{state.message}</p>
-          <div className="mt-5 flex justify-end gap-2">
-            <button className="btn-secondary" onClick={close}>
+      <div
+        className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+        onClick={close}
+      >
+        <div
+          className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#161B22] border border-zinc-200 dark:border-zinc-800 p-5 sm:p-6 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <p className="text-sm text-zinc-700 dark:text-zinc-200 leading-relaxed">{state.message}</p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn-secondary" onClick={close}>
               Cancel
             </button>
             <button
+              type="button"
               className="btn-danger"
               onClick={() => {
                 state.onConfirm();
@@ -601,31 +617,31 @@ export function ImageLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 backdrop-blur-md p-2 sm:p-4 select-none"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/92 backdrop-blur-md p-2 sm:p-4 select-none"
       onClick={onClose}
     >
       {/* Top Header Bar */}
       <div
-        className="absolute top-3 left-4 right-4 flex items-center justify-between z-20 pointer-events-auto"
+        className="absolute top-3 left-2.5 right-2.5 sm:left-4 sm:right-4 flex items-center justify-between gap-2 z-20 pointer-events-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-white">
-          <span className="text-xs font-semibold">
+        <div className="flex items-center gap-2 bg-black/50 backdrop-blur-md px-2.5 sm:px-3 py-1.5 rounded-full border border-white/10 text-white min-w-0">
+          <span className="text-xs font-semibold shrink-0">
             {currentIndex + 1} / {images.length}
           </span>
           {currentImage.name && (
-            <span className="text-xs text-white/70 max-w-[160px] sm:max-w-xs truncate border-l border-white/20 pl-2">
+            <span className="hidden sm:inline text-xs text-white/70 max-w-xs truncate border-l border-white/20 pl-2">
               {currentImage.name}
             </span>
           )}
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-1.5 bg-black/40 backdrop-blur-md p-1 rounded-full border border-white/10 text-white">
+        <div className="flex items-center gap-1 sm:gap-1.5 bg-black/50 backdrop-blur-md p-1 rounded-full border border-white/10 text-white shrink-0">
           <button
             type="button"
             onClick={() => setRotation((r) => (r + 90) % 360)}
-            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white text-xs flex items-center gap-1 px-2.5"
+            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white text-xs flex items-center gap-1 px-2 sm:px-2.5"
             title="Rotate 90° (R)"
           >
             🔄 <span className="hidden sm:inline">Rotate</span>
@@ -633,7 +649,7 @@ export function ImageLightbox({
           <button
             type="button"
             onClick={() => setScale((s) => (s < 2.5 ? s + 0.25 : 1))}
-            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white text-xs flex items-center gap-1 px-2.5"
+            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white text-xs flex items-center gap-1 px-2 sm:px-2.5"
             title="Zoom (+)"
           >
             🔍 {Math.round(scale * 100)}%
@@ -641,7 +657,7 @@ export function ImageLightbox({
           <button
             type="button"
             onClick={handleDownload}
-            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white text-xs flex items-center gap-1 px-2.5"
+            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white text-xs flex items-center gap-1 px-2 sm:px-2.5"
             title="Download scan"
           >
             ⬇️ <span className="hidden sm:inline">Download</span>
@@ -649,7 +665,7 @@ export function ImageLightbox({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white ml-1 px-2.5 font-bold text-sm"
+            className="p-1.5 rounded-full hover:bg-white/20 transition-colors text-white ml-0.5 sm:ml-1 px-2 sm:px-2.5 font-bold text-sm"
             title="Close (Esc)"
           >
             ✕

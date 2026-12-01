@@ -456,7 +456,7 @@ export default function StudentsPage() {
               setActiveTab("all");
               refreshDirectory();
             }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            className={`whitespace-nowrap shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === "all"
                 ? "bg-white dark:bg-[#111827] text-indigo-600 dark:text-indigo-400 shadow-xs"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
@@ -468,7 +468,7 @@ export default function StudentsPage() {
           <button
             type="button"
             onClick={() => setActiveTab("matrix")}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            className={`whitespace-nowrap shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === "matrix"
                 ? "bg-white dark:bg-[#111827] text-indigo-600 dark:text-indigo-400 shadow-xs"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
@@ -483,7 +483,7 @@ export default function StudentsPage() {
               setActiveTab("pending");
               loadPending();
             }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            className={`whitespace-nowrap shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === "pending"
                 ? "bg-white dark:bg-[#111827] text-zinc-900 dark:text-white shadow-xs"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
@@ -492,7 +492,7 @@ export default function StudentsPage() {
             <Clock className="w-4 h-4" />
             <span>Pending Approvals</span>
             {pendingTotal > 0 && (
-              <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full font-mono">
+              <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full font-mono">
                 {pendingTotal}
               </span>
             )}
@@ -630,7 +630,7 @@ export default function StudentsPage() {
                   <thead>
                     <tr className="border-b border-zinc-200 dark:border-zinc-800">
                       {/* Top-Left Corner Cell: Sticky top & left */}
-                      <th className="sticky top-0 left-0 z-40 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md px-4 py-3 min-w-[220px] max-w-[260px] border-r border-zinc-200 dark:border-zinc-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                      <th className="sticky top-0 left-0 z-40 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md px-3 sm:px-4 py-3 min-w-[130px] sm:min-w-[200px] max-w-[260px] border-r border-zinc-200 dark:border-zinc-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-white">
                             Student Name
@@ -783,7 +783,7 @@ export default function StudentsPage() {
                                     <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" />
                                     <span>LATE</span>
                                     {overview.score !== null && (
-                                      <span className="bg-amber-200/70 dark:bg-amber-900/60 px-1 py-0.2 rounded text-[10px]">
+                                      <span className="bg-amber-200/70 dark:bg-amber-900/60 px-1 py-0.5 rounded text-[10px]">
                                         {overview.score}/10
                                       </span>
                                     )}
@@ -798,7 +798,7 @@ export default function StudentsPage() {
                                   >
                                     <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
                                     <span>DONE</span>
-                                    <span className="bg-emerald-200/70 dark:bg-emerald-900/60 px-1 py-0.2 rounded text-[10px]">
+                                    <span className="bg-emerald-200/70 dark:bg-emerald-900/60 px-1 py-0.5 rounded text-[10px]">
                                       {overview.score}/10
                                     </span>
                                   </button>
@@ -958,14 +958,14 @@ export default function StudentsPage() {
                                     <span>{fullName}</span>
                                     {s?.is_parent_linked ? (
                                       <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shrink-0"
-                                        title={`Ota-ona ulangan: ${s.parent_name || `@${s.parent_telegram_username}` || "Telegram"}`}
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shrink-0"
+                                        title={`Ota-ona ulangan: ${s.parent_name || (s.parent_telegram_username ? `@${s.parent_telegram_username}` : "Telegram")}`}
                                       >
                                         📱 Ota-ona
                                       </span>
                                     ) : (
                                       <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 border border-zinc-200 dark:border-zinc-700 shrink-0"
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 border border-zinc-200 dark:border-zinc-700 shrink-0"
                                         title="Ota-ona hali botga ulanmagan"
                                       >
                                         ⚪ Ulanmagan

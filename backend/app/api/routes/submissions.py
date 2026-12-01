@@ -618,12 +618,15 @@ async def submit_homework(
     uploaded_fingerprints = []
     primary_img_hash = None
     primary_sha256 = None
+    primary_file_bytes: bytes | None = None
+    first_image_bytes: tuple[bytes, str] | None = None
 
     if primary_res:
         pri_disk_path = get_upload_root() / primary_res[0]
         if pri_disk_path.is_file():
             try:
                 pri_bytes = pri_disk_path.read_bytes()
+                primary_file_bytes = pri_bytes
                 p_hash, p_sha, p_rots = compute_file_fingerprints_from_bytes(
                     pri_bytes, filename=primary_res[1], content_type=primary_res[2]
                 )
@@ -649,6 +652,8 @@ async def submit_homework(
             if img_disk_path.is_file():
                 try:
                     img_bytes = img_disk_path.read_bytes()
+                    if first_image_bytes is None:
+                        first_image_bytes = (img_bytes, img_content_type or "image/jpeg")
                     i_hash, i_sha, i_rots = compute_file_fingerprints_from_bytes(
                         img_bytes, filename=img_orig_name, content_type=img_content_type
                     )
@@ -705,9 +710,8 @@ async def submit_homework(
         if primary_file_bytes and file_content_type and file_content_type.startswith("image/"):
             target_img_bytes = primary_file_bytes
             target_mime = file_content_type
-        elif resolved_images and len(resolved_images) > 0:
-            target_img_bytes = resolved_images[0][0]
-            target_mime = resolved_images[0][2]
+        elif first_image_bytes is not None:
+            target_img_bytes, target_mime = first_image_bytes
 
         if target_img_bytes:
             from app.services.anti_cheat import verify_handwritten_code_and_tampering
@@ -807,7 +811,14 @@ async def submit_homework(
         # On resubmission/update, maintain streak without duplicating stars/XP
         await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Submission conflict occurred. Please retry.",
+        ) from exc
     result = await db.execute(
         select(Submission)
         .options(
@@ -1147,7 +1158,14 @@ async def trigger_ai_evaluation(
         feedback_record.status = AIEvaluationStatus.PENDING.value
         feedback_record.error_message = None
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="AI evaluation record already exists. Please retry.",
+        ) from exc
     await db.refresh(feedback_record)
 
     background_tasks.add_task(evaluate_submission_background, submission.id)
@@ -1332,7 +1350,14 @@ async def grade_submission(
             assignment_id=submission.assignment_id,
         )
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Grade conflict occurred. Please retry.",
+        ) from exc
     await db.refresh(grade)
 
     # Dispatch progress notification to linked parent via Telegram
@@ -1763,6 +1788,7 @@ async def mark_submission_cheated(
             graded_at=now,
         )
         db.add(grade)
+        sub.grade = grade
 
     sub.status = SubmissionStatus.GRADED
 
@@ -1771,13 +1797,20 @@ async def mark_submission_cheated(
             db,
             student_id=sub.student_id,
             amount=-body.penalty_stars,
-            reason=StarTransactionReason.MANUAL_ADJUSTMENT,
+            reason=StarTransactionReason.TEACHER_ADJUSTMENT,
             reference_id=f"cheat_penalty_{sub.id}",
             description=f"Academic integrity penalty on '{sub.assignment.title if sub.assignment else 'task'}'",
         )
 
-    await db.commit()
-    await db.refresh(sub)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Conflict while marking submission. Please retry.",
+        ) from exc
+    sub = await _get_submission_or_404(sub.id, db)
     return _submission_to_out(sub)
 
 
@@ -1905,6 +1938,7 @@ async def approve_ai_grade(
             graded_at=now,
         )
         db.add(grade)
+        sub.grade = grade
 
     sub.status = SubmissionStatus.GRADED
 
@@ -1956,8 +1990,15 @@ async def approve_ai_grade(
             assignment_id=sub.assignment_id,
         )
 
-    await db.commit()
-    await db.refresh(sub)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Conflict while approving AI grade. Please retry.",
+        ) from exc
+    sub = await _get_submission_or_404(sub.id, db)
 
     # Dispatch progress notification to linked parent via Telegram
     if student.parent_telegram_chat_id:
@@ -2165,6 +2206,7 @@ async def approve_speaking_grade_route(
             graded_at=now,
         )
         db.add(grade)
+        sub.grade = grade
 
     sub.status = SubmissionStatus.GRADED
 
@@ -2216,8 +2258,15 @@ async def approve_speaking_grade_route(
             assignment_id=sub.assignment_id,
         )
 
-    await db.commit()
-    await db.refresh(sub)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Conflict while approving speaking grade. Please retry.",
+        ) from exc
+    sub = await _get_submission_or_404(sub.id, db)
 
     # Dispatch progress notification to linked parent via Telegram
     if student.parent_telegram_chat_id:

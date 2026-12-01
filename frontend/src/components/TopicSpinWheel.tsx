@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Sparkles, RotateCcw, Check, Copy, Mic, PenTool, Shuffle, ChevronDown, ChevronUp } from "lucide-react";
+import { Sparkles, RotateCcw, Check, Copy, Mic, PenTool, Shuffle, ChevronDown, ChevronUp, Inbox } from "lucide-react";
 import toast from "react-hot-toast";
 import { listSpinPrompts } from "@/services/lmsService";
 
@@ -13,28 +13,10 @@ interface TopicSpinWheelProps {
   selectedPrompt?: string | null;
 }
 
-// Curated bank of high-yield Speaking and Writing prompts (IELTS / CEFR B1-C1)
-const DEFAULT_SPEAKING_PROMPTS = [
-  "Describe a memorable journey you took with your family or friends. Where did you go and what happened?",
-  "Talk about a teacher or mentor who had a strong positive influence on your life. Why do you respect them?",
-  "Describe an interesting skill or hobby you would love to learn in the future. How would it help you?",
-  "Do you think artificial intelligence will replace human teachers in the future? Explain your viewpoint.",
-  "Describe a traditional holiday or celebration in your culture. How do people celebrate it?",
-  "Talk about a difficult decision you had to make recently. What was the outcome and what did you learn?",
-  "Describe a book, movie, or speech that changed the way you think about the world.",
-  "What are the advantages and disadvantages of living in a bustling big city versus a quiet countryside?",
-];
-
-const DEFAULT_WRITING_PROMPTS = [
-  "Some people believe that university education should be completely free for all citizens. To what extent do you agree or disagree?",
-  "Modern technology makes people more connected, yet many feel more isolated than ever. Discuss both views and give your opinion.",
-  "Governments should invest more money in public transport systems rather than building new highways. Discuss the benefits.",
-  "Children nowadays spend excessive hours on digital screens. What problems does this cause, and what solutions can parents implement?",
-  "Is it better for high school graduates to take a gap year before entering university? Discuss the pros and cons.",
-  "Some argue that success in life is determined by hard work, while others believe luck plays the main role. What is your perspective?",
-  "Tourism brings great economic benefits to local communities, but also causes environmental harm. How can this balance be maintained?",
-  "Write an essay discussing whether remote work will become the standard way of working across global industries.",
-];
+interface WheelPromptItem {
+  promptNumber: number;
+  text: string;
+}
 
 const SEGMENT_COLORS = [
   "#6366F1", // Indigo
@@ -46,6 +28,21 @@ const SEGMENT_COLORS = [
   "#14B8A6", // Teal
   "#F43F5E", // Rose
 ];
+
+const MAX_WHEEL_SEGMENTS = 12;
+
+function buildWheelSlice(allItems: WheelPromptItem[], guaranteed?: WheelPromptItem): WheelPromptItem[] {
+  if (allItems.length <= MAX_WHEEL_SEGMENTS) return allItems;
+  const pool = guaranteed ? allItems.filter((p) => p.promptNumber !== guaranteed.promptNumber) : [...allItems];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picked = guaranteed
+    ? [guaranteed, ...pool.slice(0, MAX_WHEEL_SEGMENTS - 1)]
+    : pool.slice(0, MAX_WHEEL_SEGMENTS);
+  return picked.sort((a, b) => a.promptNumber - b.promptNumber);
+}
 
 export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
   description,
@@ -59,50 +56,64 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotationAngle, setRotationAngle] = useState(0);
   const [chosenPrompt, setChosenPrompt] = useState<string | null>(initialPrompt || null);
+  const [chosenNumber, setChosenNumber] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
   const [dbPrompts, setDbPrompts] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rafRef = useRef<number | null>(null);
 
-  // Default mode: speaking vs writing based on assignment title or type
   const defaultMode: "speaking" | "writing" = useMemo(() => {
     const t = (assignmentTitle + " " + assignmentType).toLowerCase();
-    return (t.includes("speak") || t.includes("voice") || t.includes("oral") || t.includes("pronun")) ? "speaking" : "writing";
+    return t.includes("speak") || t.includes("voice") || t.includes("oral") || t.includes("pronun")
+      ? "speaking"
+      : "writing";
   }, [assignmentTitle, assignmentType]);
 
   const [activeMode, setActiveMode] = useState<"speaking" | "writing">(defaultMode);
   const isSpeaking = activeMode === "speaking";
 
-  // Load teacher-managed prompts from database with automatic fallback
+  // Cancel RAF on unmount
   useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  // Load strict teacher-managed prompts from database (NO hardcoded IELTS fallbacks)
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
     listSpinPrompts({
       prompt_type: activeMode,
       group_id: groupId || undefined,
       assignment_id: assignmentId || undefined,
       active_only: true,
-      fallback: true,
+      fallback: false,
     })
       .then((items) => {
-        if (Array.isArray(items) && items.length > 0) {
-          setDbPrompts(items.map((i) => i.text));
-        } else {
-          setDbPrompts([]);
-        }
+        if (cancelled) return;
+        setDbPrompts(Array.isArray(items) ? items.map((i) => i.text) : []);
       })
       .catch(() => {
-        setDbPrompts([]);
+        if (!cancelled) setDbPrompts([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [activeMode, groupId, assignmentId]);
 
-  // Extract prompt candidates from teacher DB first, then description, or fallback to curated prompts
-  const prompts = useMemo(() => {
-    // 1. Highest priority: Teacher configured prompts from PostgreSQL
+  // All eligible prompts: 1) Teacher DB prompts for exact group/assignment, 2) Description prompts if explicitly numbered
+  const allPrompts = useMemo<WheelPromptItem[]>(() => {
     if (dbPrompts.length > 0) {
-      return dbPrompts.slice(0, 12);
+      return dbPrompts.map((text, idx) => ({ promptNumber: idx + 1, text }));
     }
 
-    // 2. Next: Extracted from assignment description
     const extracted: string[] = [];
     if (description) {
       try {
@@ -110,9 +121,8 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
         if (Array.isArray(blocks)) {
           blocks.forEach((b: any) => {
             if (b.content && typeof b.content === "string") {
-              const lines = b.content.split("\n");
-              lines.forEach((l: string) => {
-                const clean = l.replace(/^\s*(\d+[\.\)]|[•\-\*]|q\d+:?)\s*/i, "").trim();
+              b.content.split("\n").forEach((l: string) => {
+                const clean = l.replace(/^\s*(\d+[.)]|[•\-*]|q\d+:?)\s*/i, "").trim();
                 if (clean.length > 20 && (clean.endsWith("?") || clean.endsWith("."))) {
                   extracted.push(clean);
                 }
@@ -120,11 +130,10 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
             }
           });
         }
-      } catch (e) {
-        const lines = description.split("\n");
-        lines.forEach((l) => {
-          const clean = l.replace(/^\s*(\d+[\.\)]|[•\-\*]|q\d+:?)\s*/i, "").trim();
-          if (clean.length > 20 && (clean.endsWith("?") || clean.endsWith(".") || l.match(/^\s*\d+[\.\)]/))) {
+      } catch {
+        description.split("\n").forEach((l) => {
+          const clean = l.replace(/^\s*(\d+[.)]|[•\-*]|q\d+:?)\s*/i, "").trim();
+          if (clean.length > 20 && (clean.endsWith("?") || clean.endsWith(".") || l.match(/^\s*\d+[.)]/))) {
             extracted.push(clean);
           }
         });
@@ -132,20 +141,26 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
     }
 
     if (extracted.length >= 2) {
-      return extracted.slice(0, 10);
+      return extracted.map((text, idx) => ({ promptNumber: idx + 1, text }));
     }
 
-    // 3. Fallback to standard curated IELTS bank
-    return isSpeaking ? DEFAULT_SPEAKING_PROMPTS : DEFAULT_WRITING_PROMPTS;
-  }, [dbPrompts, description, isSpeaking]);
+    return [];
+  }, [dbPrompts, description]);
 
-  const numSegments = prompts.length;
-  const segmentAngle = 360 / numSegments;
+  const [wheelItems, setWheelItems] = useState<WheelPromptItem[]>([]);
+
+  useEffect(() => {
+    setWheelItems(buildWheelSlice(allPrompts));
+    setRotationAngle(0);
+  }, [allPrompts]);
+
+  const numSegments = wheelItems.length;
+  const segmentAngle = numSegments > 0 ? 360 / numSegments : 360;
 
   // Draw wheel on canvas
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || numSegments === 0) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -157,16 +172,14 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
 
     ctx.clearRect(0, 0, width, height);
 
-    // Save context for rotation
     ctx.save();
     ctx.translate(centerX, centerY);
     ctx.rotate((rotationAngle * Math.PI) / 180);
 
     for (let i = 0; i < numSegments; i++) {
-      const startAngle = ((i * segmentAngle) * Math.PI) / 180;
-      const endAngle = (((i + 1) * segmentAngle) * Math.PI) / 180;
+      const startAngle = (i * segmentAngle * Math.PI) / 180;
+      const endAngle = ((i + 1) * segmentAngle * Math.PI) / 180;
 
-      // Draw segment slice
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, radius, startAngle, endAngle);
@@ -175,28 +188,24 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
       ctx.fillStyle = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
       ctx.fill();
 
-      // Border between segments
       ctx.strokeStyle = "#0F172A";
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Draw segment label
       ctx.save();
-      ctx.rotate(startAngle + (segmentAngle * Math.PI) / 360);
+      ctx.rotate((startAngle + endAngle) / 2);
       ctx.textAlign = "right";
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 11px sans-serif";
       ctx.shadowColor = "rgba(0,0,0,0.6)";
       ctx.shadowBlur = 4;
 
-      const label = `Prompt #${i + 1}`;
-      ctx.fillText(label, radius - 20, 4);
+      ctx.fillText(`#${wheelItems[i].promptNumber}`, radius - 16, 4);
       ctx.restore();
     }
 
-    // Center hub pin
     ctx.beginPath();
-    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
     ctx.fillStyle = "#0F172A";
     ctx.fill();
     ctx.strokeStyle = "#6366F1";
@@ -204,51 +213,60 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
     ctx.stroke();
 
     ctx.restore();
-  }, [rotationAngle, numSegments, segmentAngle]);
+  }, [rotationAngle, numSegments, segmentAngle, wheelItems]);
 
   const handleSpin = () => {
-    if (isSpinning) return;
+    if (isSpinning || allPrompts.length === 0) return;
+
+    const pickedFromAll = allPrompts[Math.floor(Math.random() * allPrompts.length)];
+    let nextWheel = wheelItems;
+    let targetIndex = nextWheel.findIndex((w) => w.promptNumber === pickedFromAll.promptNumber);
+    if (targetIndex === -1) {
+      nextWheel = buildWheelSlice(allPrompts, pickedFromAll);
+      setWheelItems(nextWheel);
+      targetIndex = nextWheel.findIndex((w) => w.promptNumber === pickedFromAll.promptNumber);
+    }
+
+    const activeSegAngle = 360 / nextWheel.length;
 
     setIsSpinning(true);
     setChosenPrompt(null);
+    setChosenNumber(null);
 
-    // Pick random target index
-    const targetIndex = Math.floor(Math.random() * numSegments);
-
-    // Calculate final angle so the pointer at 270 deg (top) lands on the target segment
-    // Pointer is at the top (angle 270 in canvas standard coordinates)
-    const extraRounds = 5 + Math.floor(Math.random() * 3); // 5 to 7 full 360 rotations
-    const targetSegmentCenter = targetIndex * segmentAngle + segmentAngle / 2;
-    // 270 deg is top pointer
-    const finalAngle = extraRounds * 360 + (270 - targetSegmentCenter) + (Math.random() * 10 - 5);
+    const extraRounds = 5 + Math.floor(Math.random() * 3);
+    const targetSegmentCenter = targetIndex * activeSegAngle + activeSegAngle / 2;
+    const normalizedTarget = ((270 - targetSegmentCenter) % 360 + 360) % 360;
+    const startAngle = ((rotationAngle % 360) + 360) % 360;
+    let delta = normalizedTarget - startAngle;
+    if (delta <= 0) delta += 360;
+    const totalDistance = extraRounds * 360 + delta;
 
     const startTime = performance.now();
-    const duration = 3800; // 3.8s spin
-    const startAngle = rotationAngle % 360;
+    const duration = 3000;
 
     const animate = (currentTime: number) => {
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
-
-      // Ease-out cubic deceleration curve
       const easeOut = 1 - Math.pow(1 - progress, 3);
-      const currentAngle = startAngle + (finalAngle - startAngle) * easeOut;
+      const currentAngle = startAngle + totalDistance * easeOut;
 
       setRotationAngle(currentAngle);
 
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        rafRef.current = requestAnimationFrame(animate);
       } else {
+        rafRef.current = null;
+        setRotationAngle(startAngle + totalDistance);
         setIsSpinning(false);
-        const selected = prompts[targetIndex];
-        setChosenPrompt(selected);
-        toast.success(`🎯 Topic Selected: Prompt #${targetIndex + 1}!`, {
+        setChosenPrompt(pickedFromAll.text);
+        setChosenNumber(pickedFromAll.promptNumber);
+        toast.success(`🎯 Topic Selected: Prompt #${pickedFromAll.promptNumber}!`, {
           id: "topic-selected",
         });
       }
     };
 
-    requestAnimationFrame(animate);
+    rafRef.current = requestAnimationFrame(animate);
   };
 
   const handleUsePrompt = () => {
@@ -264,10 +282,18 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
 
   const handleCopy = () => {
     if (!chosenPrompt) return;
-    navigator.clipboard.writeText(chosenPrompt);
-    setCopied(true);
-    toast.success("Prompt copied to clipboard!");
-    setTimeout(() => setCopied(false), 2000);
+    if (!navigator.clipboard?.writeText) {
+      toast.error("Clipboard unavailable on this browser");
+      return;
+    }
+    navigator.clipboard
+      .writeText(chosenPrompt)
+      .then(() => {
+        setCopied(true);
+        toast.success("Prompt copied to clipboard!");
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => toast.error("Could not copy to clipboard"));
   };
 
   return (
@@ -277,33 +303,34 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
         onClick={() => setIsOpen(!isOpen)}
         className="cursor-pointer px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between border-b border-indigo-100 dark:border-indigo-900/40 bg-white/60 dark:bg-zinc-900/60 gap-3"
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm shrink-0">
             🎡
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5 flex-wrap">
               <span>{isSpeaking ? "Speaking Question" : "Writing Topic"} Spin Wheel</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-mono font-semibold">
-                {prompts.length} Prompts
+                {allPrompts.length} Prompts
               </span>
             </h3>
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Spin to receive a randomized {isSpeaking ? "cue card / interview question" : "essay prompt"}
+              Spin to receive a randomized {isSpeaking ? "cue card / interview question" : "essay prompt"} from your group bank
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto" onClick={(e) => e.stopPropagation()}>
-          {/* Mode Switcher: Speaking vs Writing */}
+        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center bg-zinc-100 dark:bg-zinc-800 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
             <button
               type="button"
+              disabled={isSpinning}
               onClick={() => {
                 setActiveMode("speaking");
                 setChosenPrompt(null);
+                setChosenNumber(null);
               }}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer disabled:opacity-50 ${
                 activeMode === "speaking"
                   ? "bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
@@ -314,11 +341,13 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
             </button>
             <button
               type="button"
+              disabled={isSpinning}
               onClick={() => {
                 setActiveMode("writing");
                 setChosenPrompt(null);
+                setChosenNumber(null);
               }}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer disabled:opacity-50 ${
                 activeMode === "writing"
                   ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
@@ -341,114 +370,106 @@ export const TopicSpinWheel: React.FC<TopicSpinWheelProps> = ({
       </div>
 
       {isOpen && (
-        <div className="p-4 sm:p-5 space-y-4 animate-in fade-in duration-200">
-          <div className="flex flex-col sm:flex-row items-center gap-6 justify-center">
-            {/* Wheel Canvas Container */}
-            <div className="relative flex flex-col items-center">
-              {/* Pointer Indicator Arrow at Top */}
-              <div className="absolute -top-3 z-10 w-0 h-0 border-x-8 border-x-transparent border-t-[16px] border-t-rose-500 drop-shadow-md" />
-
-              <canvas
-                ref={canvasRef}
-                width={220}
-                height={220}
-                className="rounded-full shadow-lg border-2 border-zinc-200 dark:border-zinc-700 bg-zinc-900"
-              />
-
-              <button
-                type="button"
-                onClick={handleSpin}
-                disabled={isSpinning}
-                className="mt-3.5 btn-primary text-xs font-bold py-2 px-5 rounded-xl shadow-md flex items-center gap-2 active:scale-95 disabled:opacity-50"
-              >
-                <Shuffle className={`w-3.5 h-3.5 ${isSpinning ? "animate-spin" : ""}`} />
-                <span>{isSpinning ? "Spinning..." : "Spin the Wheel!"}</span>
-              </button>
+        <div className="p-4 sm:p-5 space-y-4">
+          {isLoading ? (
+            <p className="text-xs text-center text-zinc-500 py-6">Loading group spin prompts...</p>
+          ) : allPrompts.length === 0 ? (
+            <div className="p-5 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-900/40 text-center space-y-2">
+              <Inbox className="w-6 h-6 mx-auto text-zinc-400" />
+              <p className="text-xs sm:text-sm font-bold text-zinc-800 dark:text-zinc-200">
+                No {isSpeaking ? "Speaking" : "Writing"} prompts added for your group yet
+              </p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Once your teacher adds active {activeMode} prompts for your cohort, they will appear on this wheel automatically.
+              </p>
             </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row items-center gap-6 justify-center">
+              {/* Wheel Canvas Container */}
+              <div className="relative flex flex-col items-center shrink-0">
+                <div className="absolute -top-3 z-10 w-0 h-0 border-x-8 border-x-transparent border-t-[16px] border-t-rose-500 drop-shadow-md" />
 
-            {/* Results / Chosen Prompt Box */}
-            <div className="w-full sm:max-w-md flex flex-col justify-between space-y-3">
-              {chosenPrompt ? (
-                <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-white dark:bg-zinc-900 shadow-xs space-y-3 animate-in zoom-in-95 duration-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 font-mono">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Selected {isSpeaking ? "Speaking Question" : "Writing Topic"}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopy}
-                      className="text-[11px] text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 flex items-center gap-1"
-                      title="Copy to clipboard"
-                    >
-                      {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                      <span>{copied ? "Copied" : "Copy"}</span>
-                    </button>
-                  </div>
+                <canvas
+                  ref={canvasRef}
+                  width={220}
+                  height={220}
+                  className="rounded-full shadow-lg border-2 border-zinc-200 dark:border-zinc-700 bg-zinc-900 max-w-full"
+                />
 
-                  <p className="text-sm font-medium text-zinc-900 dark:text-white leading-relaxed">
-                    "{chosenPrompt}"
-                  </p>
+                <button
+                  type="button"
+                  onClick={handleSpin}
+                  disabled={isSpinning}
+                  className="mt-4 w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-md shadow-indigo-500/20 flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-60 cursor-pointer"
+                >
+                  {isSpinning ? (
+                    <>
+                      <RotateCcw className="w-4 h-4 animate-spin" />
+                      <span>Spinning...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Shuffle className="w-4 h-4" />
+                      <span>Spin the Wheel</span>
+                    </>
+                  )}
+                </button>
+              </div>
 
-                  <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleUsePrompt}
-                      className="btn-primary text-xs py-1.5 px-3.5 rounded-lg flex items-center gap-1.5 font-semibold"
-                    >
-                      {isSpeaking ? <Mic className="w-3.5 h-3.5" /> : <PenTool className="w-3.5 h-3.5" />}
-                      <span>{isSpeaking ? "Use for Speaking Recording" : "Insert into My Essay"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSpin}
-                      disabled={isSpinning}
-                      className="btn-secondary text-xs py-1.5 px-3 rounded-lg flex items-center gap-1 text-zinc-600 dark:text-zinc-300"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Re-spin</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-4 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/40 text-center space-y-2">
-                  <div className="text-2xl">🎯</div>
-                  <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Ready to practice your {isSpeaking ? "Speaking" : "Writing"} skills?
-                  </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Click <strong>"Spin the Wheel"</strong> to receive your randomly allocated question or prompt.
-                  </p>
-                </div>
-              )}
-
-              {/* Collapsible Prompt List Overview */}
-              <details className="text-xs text-zinc-500 dark:text-zinc-400">
-                <summary className="cursor-pointer hover:underline font-medium">
-                  View all {prompts.length} available prompts in this wheel
-                </summary>
-                <div className="mt-2 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 max-h-36 overflow-y-auto space-y-1.5">
-                  {prompts.map((p, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setChosenPrompt(p);
-                        toast.success(`Selected Prompt #${idx + 1}`);
-                      }}
-                      className={`p-1.5 rounded cursor-pointer transition flex items-start gap-1.5 text-[11px] ${
-                        chosenPrompt === p
-                          ? "bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 font-semibold"
-                          : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                      }`}
-                    >
-                      <span className="font-mono font-bold shrink-0">#{idx + 1}:</span>
-                      <span className="truncate">{p}</span>
+              {/* Chosen Prompt Output */}
+              <div className="flex-1 w-full min-w-0 space-y-3">
+                {chosenPrompt ? (
+                  <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-800/60 shadow-sm space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" />
+                        {chosenNumber ? `Prompt #${chosenNumber}` : "Selected Topic"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopy}
+                        className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white flex items-center gap-1 cursor-pointer"
+                      >
+                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copied ? "Copied" : "Copy"}</span>
+                      </button>
                     </div>
-                  ))}
-                </div>
-              </details>
+                    <p className="text-sm font-semibold text-zinc-900 dark:text-white leading-relaxed break-words">
+                      "{chosenPrompt}"
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleUsePrompt}
+                        className="btn-primary text-xs py-2 px-4 flex items-center gap-1.5"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Use This Prompt</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSpin}
+                        disabled={isSpinning}
+                        className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Spin Again</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-5 rounded-xl border border-dashed border-indigo-200 dark:border-indigo-800/60 bg-white/50 dark:bg-zinc-900/40 text-center space-y-1.5">
+                    <p className="text-xs sm:text-sm font-bold text-zinc-800 dark:text-zinc-200">
+                      Click "Spin the Wheel" to get your {isSpeaking ? "speaking question" : "writing topic"}
+                    </p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      All {allPrompts.length} active teacher prompts for your group are included.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

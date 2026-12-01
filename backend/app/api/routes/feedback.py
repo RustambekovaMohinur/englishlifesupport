@@ -3,6 +3,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_teacher
@@ -330,7 +331,14 @@ async def toggle_feedback_like(
         db.add(new_like)
         liked = True
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Like state conflict. Please retry.",
+        ) from exc
 
     # 3. Get fresh likes count
     count = (

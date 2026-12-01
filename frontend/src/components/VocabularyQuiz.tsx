@@ -179,6 +179,8 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
   useEffect(() => {
     if (!hasStarted || isFinished || terminatedEarly) return;
 
+    const isCoarsePointer = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         handleAntiCheatTrigger("Tab switching or browser minimization detected!");
@@ -186,15 +188,20 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
     };
 
     const handleWindowBlur = () => {
+      if (isCoarsePointer) return;
       handleAntiCheatTrigger("Window lost focus or application switched!");
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("blur", handleWindowBlur);
+    if (!isCoarsePointer) {
+      window.addEventListener("blur", handleWindowBlur);
+    }
 
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("blur", handleWindowBlur);
+      if (!isCoarsePointer) {
+        window.removeEventListener("blur", handleWindowBlur);
+      }
     };
   }, [hasStarted, isFinished, terminatedEarly, correctCount, currentIndex, questions.length]);
 
@@ -210,6 +217,30 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
 
     // Auto-submit early termination telemetry
     try {
+      if (setId === "weekend-arena") {
+        const resp = await submitWeekendArena({
+          total_questions: questions.length,
+          correct_answers: correctCount,
+          time_spent_seconds: timeSpent,
+        });
+        const arenaAttempt: QuizAttempt = {
+          id: `arena-${Date.now()}`,
+          student_id: "",
+          mode: "weekend_arena",
+          total_questions: questions.length,
+          correct_answers: correctCount,
+          score_percentage: resp.score_percentage,
+          time_spent_seconds: timeSpent,
+          is_mastered: false,
+          terminated_early: true,
+          anti_cheat_triggered: true,
+          created_at: new Date().toISOString(),
+        };
+        setLastAttempt(arenaAttempt);
+        if (onFinish) onFinish(arenaAttempt);
+        return;
+      }
+
       const attempt = await submitWordlistQuiz(setId, {
         mode,
         total_questions: questions.length,

@@ -496,9 +496,8 @@ export default function GroupDetailPage() {
         />
       ) : activeTab === "table" ? (
         /* ================= 1. CLEAN DIRECTORY TABLE (DEFAULT) ================= */
-        <div className="w-full overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-thin">
-          <div className="card overflow-x-auto p-0 border border-[#EAE9E5] dark:border-[#30363D] min-w-[640px]">
-          <table className="w-full text-sm">
+        <div className="card w-full overflow-x-auto p-0 border border-[#EAE9E5] dark:border-[#30363D] scrollbar-thin">
+          <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-zinc-200 dark:border-zinc-800 text-left text-zinc-500 dark:text-zinc-400 bg-zinc-50/50 dark:bg-zinc-900/50 text-xs">
                 <th className="py-3 px-4 font-semibold">Student</th>
@@ -686,7 +685,6 @@ export default function GroupDetailPage() {
             </tbody>
           </table>
         </div>
-      </div>
       ) : activeTab === "cards" ? (
         /* ================= 2. STUDENTS LIST / CARDS VIEW ================= */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -810,7 +808,7 @@ export default function GroupDetailPage() {
                   <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 pt-0.5">
                     <span>Active Tasks: {completedCount}/{totalCount} ({pct}%)</span>
                     {(student.overdue_assignments_count ?? 0) > 0 ? (
-                      <span className="text-rose-600 dark:text-rose-400 font-semibold bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.2 rounded">
+                      <span className="text-rose-600 dark:text-rose-400 font-semibold bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
                         🔴 {student.overdue_assignments_count} Overdue
                       </span>
                     ) : (
@@ -1204,7 +1202,7 @@ function GradingSlideOver({
               {submission.file_url && (isPrimaryAudio || (submission.file_original_name && /\.(mp3|wav|ogg|webm)$/i.test(submission.file_original_name))) && (
                 <div className="space-y-1">
                   <label className="text-xs font-bold uppercase text-zinc-500 dark:text-zinc-400">Audio Recording</label>
-                  <AuthenticatedAudio url={submission.file_url} className="w-full h-8" />
+                  <AuthenticatedAudio url={submission.file_url} className="w-full" />
                 </div>
               )}
 
@@ -1767,7 +1765,7 @@ function PublishBatchModal({ open, onClose, group, onSuccess }: PublishBatchModa
                     className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition ${
                       isChecked
                         ? "bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-800"
-                        : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-850"
+                        : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/80"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">

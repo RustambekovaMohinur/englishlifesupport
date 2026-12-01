@@ -1,8 +1,10 @@
 import logging
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, func, or_, select, text, true
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -11,6 +13,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.utils.datetimes import as_utc, ensure_utc, utcnow
 from app.models.assignment import Assignment, AssignmentStatus
+from app.models.gamification import XPTransaction
 from app.models.group import Group
 from app.models.student import StudentProfile
 from app.models.teacher import TeacherProfile
@@ -1209,15 +1212,14 @@ async def get_peer_profile(
     weekly_badge = None
     if profile.group_id:
         try:
-            from app.models.gamification import StudentXP
             from datetime import timedelta
             week_start = (utcnow() - timedelta(days=utcnow().weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
             top_xp_res = await db.execute(
-                select(StudentXP.student_id, func.sum(StudentXP.amount).label("sum_xp"))
-                .join(StudentProfile, StudentProfile.id == StudentXP.student_id)
-                .where(StudentProfile.group_id == profile.group_id, StudentXP.created_at >= week_start)
-                .group_by(StudentXP.student_id)
-                .order_by(func.sum(StudentXP.amount).desc())
+                select(XPTransaction.student_id, func.sum(XPTransaction.amount).label("sum_xp"))
+                .join(StudentProfile, StudentProfile.id == XPTransaction.student_id)
+                .where(StudentProfile.group_id == profile.group_id, XPTransaction.created_at >= week_start)
+                .group_by(XPTransaction.student_id)
+                .order_by(func.sum(XPTransaction.amount).desc())
                 .limit(3)
             )
             top_xp_students = [r[0] for r in top_xp_res.all()]
@@ -1325,12 +1327,12 @@ async def update_student_placement(
     return StudentOut(
         id=profile.id,
         user_id=profile.user_id,
-        email=profile.user.email,
-        username=profile.user.username,
+        email=profile.user.email if profile.user else "",
+        username=profile.user.username if profile.user else "",
         full_name=profile.full_name,
         phone=profile.phone,
         telegram_username=profile.phone,
-        is_active=profile.user.is_active,
+        is_active=profile.user.is_active if profile.user else True,
         total_stars=profile.total_stars,
         total_lightning=getattr(profile, "total_lightning", 0) or 0,
         group=profile.group,
@@ -1551,7 +1553,11 @@ async def unlock_student_up_to_date(
         target_exempt_assignments = [a for a in assignments if ensure_utc(a.deadline) < now]
 
     exempted_count = 0
+    handled_assignment_ids: set[uuid.UUID] = set()
     for a in target_exempt_assignments:
+        if a.id in handled_assignment_ids:
+            continue
+        handled_assignment_ids.add(a.id)
         existing_ovr = (
             await db.execute(
                 select(TaskLockOverride).where(
@@ -1579,29 +1585,37 @@ async def unlock_student_up_to_date(
     # Ensure the current active assignment itself is explicitly unlocked
     if current_active_idx < len(assignments):
         active_a = assignments[current_active_idx]
-        active_ovr = (
-            await db.execute(
-                select(TaskLockOverride).where(
-                    TaskLockOverride.student_id == profile.id,
-                    TaskLockOverride.assignment_id == active_a.id,
+        if active_a.id not in handled_assignment_ids:
+            active_ovr = (
+                await db.execute(
+                    select(TaskLockOverride).where(
+                        TaskLockOverride.student_id == profile.id,
+                        TaskLockOverride.assignment_id == active_a.id,
+                    )
                 )
-            )
-        ).scalar_one_or_none()
-        if active_ovr:
-            active_ovr.is_unlocked = True
-            active_ovr.overridden_by = current_user.id
-        else:
-            db.add(
-                TaskLockOverride(
-                    student_id=profile.id,
-                    assignment_id=active_a.id,
-                    is_unlocked=True,
-                    is_exempted=False,
-                    overridden_by=current_user.id,
+            ).scalar_one_or_none()
+            if active_ovr:
+                active_ovr.is_unlocked = True
+                active_ovr.overridden_by = current_user.id
+            else:
+                db.add(
+                    TaskLockOverride(
+                        student_id=profile.id,
+                        assignment_id=active_a.id,
+                        is_unlocked=True,
+                        is_exempted=False,
+                        overridden_by=current_user.id,
+                    )
                 )
-            )
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Task lock override conflict occurred. Please retry.",
+        ) from exc
     return {
         "status": "success",
         "message": f"Successfully exempted {exempted_count} past assignments. Student is up-to-date for today's lesson.",
@@ -1632,6 +1646,12 @@ async def toggle_student_assignment_lock(
     ).scalar_one_or_none()
     if profile is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
+
+    target_assignment = (
+        await db.execute(select(Assignment.id).where(Assignment.id == assignment_id))
+    ).scalar_one_or_none()
+    if target_assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
 
     existing = (
         await db.execute(
@@ -1666,7 +1686,14 @@ async def toggle_student_assignment_lock(
         is_unlocked = new_unlocked
         is_exempted = new_exempted
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Task lock override conflict occurred. Please retry.",
+        ) from exc
     return {
         "status": "success",
         "assignment_id": assignment_id,

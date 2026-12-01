@@ -210,23 +210,23 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col font-sans">
       {/* Super Admin Top Navigation Bar */}
       <header className="sticky top-0 z-40 bg-zinc-900 border-b border-zinc-800 text-white shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center shrink-0 shadow-inner">
               <Shield className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-base tracking-tight">English Life</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-extrabold text-base tracking-tight truncate">English Life</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0">
                   Super Admin
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400">Master Examiner & Multi-Tenant Control Center</p>
+              <p className="text-[11px] text-zinc-400 truncate">Master Examiner & Multi-Tenant Control Center</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-300 bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-700/60 font-mono">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>admin2010</span>
@@ -342,10 +342,10 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto whitespace-nowrap">
           <button
             onClick={() => setActiveTab("overview")}
-            className={`pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition cursor-pointer ${
+            className={`shrink-0 pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition cursor-pointer ${
               activeTab === "overview"
                 ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
                 : "border-transparent text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
@@ -355,20 +355,20 @@ export default function AdminDashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab("teachers")}
-            className={`pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`shrink-0 pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === "teachers"
                 ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
                 : "border-transparent text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
             }`}
           >
             <span>Teacher Roster</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
               {teachers.length}
             </span>
           </button>
           <button
             onClick={() => setActiveTab("approvals")}
-            className={`pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`shrink-0 pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === "approvals"
                 ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
                 : "border-transparent text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
@@ -376,7 +376,7 @@ export default function AdminDashboardPage() {
           >
             <span>Approval Queue</span>
             {approvals.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500 text-white font-bold">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500 text-white font-bold">
                 {approvals.length}
               </span>
             )}
@@ -480,7 +480,7 @@ export default function AdminDashboardPage() {
 
             {/* Quick Pending Approvals Callout */}
             {approvals.length > 0 && (
-              <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
+              <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between flex-wrap gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
                     <Clock className="w-5 h-5" />
@@ -724,7 +724,7 @@ export default function AdminDashboardPage() {
       {/* Add New Teacher Modal */}
       {isAddTeacherOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 sm:p-8 relative">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 sm:p-8 relative">
             <h2 className="text-xl font-extrabold text-zinc-900 dark:text-white flex items-center gap-2 mb-1">
               <UserCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
               <span>Register New Teacher</span>
@@ -858,7 +858,7 @@ export default function AdminDashboardPage() {
       {/* Reset Password Modal */}
       {isResetPwdOpen && targetTeacher && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 relative">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 relative">
             <h2 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2 mb-1">
               <KeyRound className="w-5 h-5 text-indigo-500" />
               <span>Reset Password: {targetTeacher.full_name}</span>

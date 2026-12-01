@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, inspect as sa_inspect, or_, select, update, true
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.base import NO_VALUE
@@ -13,6 +14,7 @@ from sqlalchemy.orm.base import NO_VALUE
 from app.api.deps import get_current_student_profile, get_current_user, require_teacher
 from app.db.session import get_db
 from app.services.telegram_bot import notify_student_assignment, notify_parent_assignment, notify_group_assignment
+from app.models.file_blob import FileBlob
 from app.models.group import Group
 from app.models.student import StudentProfile
 from app.models.notification import ParentHomeworkNotification
@@ -373,7 +375,16 @@ async def create_assignment(
         try:
             prereq_uuid = uuid.UUID(prerequisite_id.strip())
         except Exception:
-            prereq_uuid = None
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid prerequisite_id format: '{prerequisite_id}'",
+            )
+        prereq_exists = (await db.execute(select(Assignment.id).where(Assignment.id == prereq_uuid))).scalar_one_or_none()
+        if prereq_exists is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Prerequisite assignment not found",
+            )
 
     group = (await db.execute(select(Group).where(Group.id == group_uuid))).scalar_one_or_none()
     if group is None:
@@ -463,7 +474,14 @@ async def create_assignment(
             db.add(vw)
             vocab_words.append(vw)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid assignment reference or duplicate data",
+        ) from exc
 
     reloaded = await _get_assignment_with_relations(db, assignment.id)
     if reloaded is None:
@@ -1101,7 +1119,21 @@ async def edit_assignment_in_place(
         try:
             prereq_uuid = uuid.UUID(prerequisite_id.strip())
         except Exception:
-            prereq_uuid = None
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid prerequisite_id format: '{prerequisite_id}'",
+            )
+        if prereq_uuid == assignment_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Assignment cannot be its own prerequisite",
+            )
+        prereq_exists = (await db.execute(select(Assignment.id).where(Assignment.id == prereq_uuid))).scalar_one_or_none()
+        if prereq_exists is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Prerequisite assignment not found",
+            )
 
     assignment = (
         await db.execute(
@@ -1242,7 +1274,14 @@ async def edit_assignment_in_place(
         if vocab_assoc:
             vocab_words = vocab_assoc.words
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid assignment reference or database constraint violation",
+        ) from exc
 
     reloaded = await _get_assignment_with_relations(db, assignment.id)
     if reloaded is None:
@@ -1290,6 +1329,17 @@ async def update_assignment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
 
     update_data = body.model_dump(exclude_unset=True)
+    if "group_id" in update_data and update_data["group_id"] is not None:
+        grp_exists = (await db.execute(select(Group.id).where(Group.id == update_data["group_id"]))).scalar_one_or_none()
+        if grp_exists is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
+    if "prerequisite_id" in update_data and update_data["prerequisite_id"] is not None:
+        if update_data["prerequisite_id"] == assignment_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Assignment cannot be its own prerequisite")
+        prereq_exists = (await db.execute(select(Assignment.id).where(Assignment.id == update_data["prerequisite_id"]))).scalar_one_or_none()
+        if prereq_exists is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prerequisite assignment not found")
+
     if "status" in update_data and update_data["status"] is not None:
         val = update_data["status"]
         if str(val).lower() == "published":
@@ -1311,7 +1361,14 @@ async def update_assignment(
         .values(is_archived=True)
     )
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid assignment reference or database constraint violation",
+        ) from exc
 
     reloaded = await _get_assignment_with_relations(db, assignment.id)
     if reloaded is None:

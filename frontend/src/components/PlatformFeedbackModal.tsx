@@ -245,7 +245,7 @@ export function PlatformFeedbackFloatingTrigger() {
       <button
         type="button"
         onClick={() => setModalOpen(true)}
-        className="fixed bottom-20 sm:bottom-6 right-3 sm:right-6 z-40 inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-lg shadow-amber-500/25 transition-all hover:scale-105 active:scale-95 group"
+        className="fixed bottom-20 lg:bottom-6 right-3 sm:right-6 z-40 inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-lg shadow-amber-500/25 transition-all hover:scale-105 active:scale-95 group"
         title="Platform Feedback & Reviews"
       >
         <Star className="w-3.5 h-3.5 fill-white transition-transform group-hover:rotate-12" />
@@ -330,15 +330,15 @@ function FeedbackReviewCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
-            {item.author_name.charAt(0).toUpperCase()}
+            {(item.author_name || "U").charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-                {item.author_name}
+                {item.author_name || "User"}
               </p>
               {item.is_mine && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                   Siz
                 </span>
               )}

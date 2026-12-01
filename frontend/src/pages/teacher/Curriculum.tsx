@@ -190,13 +190,18 @@ export default function Curriculum() {
       toast.error("Please select a group");
       return;
     }
+    const parsedStart = new Date(groupStartDate);
+    if (!groupStartDate || isNaN(parsedStart.getTime())) {
+      toast.error("Please select a valid group start date");
+      return;
+    }
 
     setApplying(true);
     try {
       const res = await applyCurriculumTemplate(
         applyModalTemplate.id,
         selectedGroupId,
-        new Date(groupStartDate).toISOString()
+        parsedStart.toISOString()
       );
       toast.success(res.message || "Curriculum mapped successfully!");
       setApplyModalTemplate(null);
@@ -336,7 +341,7 @@ export default function Curriculum() {
       {/* Modal: Create / Edit Template */}
       {isEditorOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-[#111827] border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-2xl w-full p-6 space-y-5 shadow-2xl my-8">
+          <div className="bg-white dark:bg-[#111827] border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <h2 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-indigo-600" />
@@ -470,7 +475,7 @@ export default function Curriculum() {
       {/* Modal: Apply to Group */}
       {applyModalTemplate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#111827] border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+          <div className="bg-white dark:bg-[#111827] border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-indigo-600" />
@@ -520,14 +525,17 @@ export default function Curriculum() {
                 <div className="space-y-1 max-h-32 overflow-y-auto">
                   {applyModalTemplate.items.map((item) => {
                     const unlock = new Date(groupStartDate);
-                    unlock.setDate(unlock.getDate() + item.day_offset);
+                    const isValidDate = Boolean(groupStartDate) && !isNaN(unlock.getTime());
+                    if (isValidDate) {
+                      unlock.setDate(unlock.getDate() + item.day_offset);
+                    }
                     return (
                       <div key={item.id} className="flex items-center justify-between text-zinc-700 dark:text-zinc-300">
                         <span className="truncate pr-2">
                           Day {item.day_offset}: {item.title}
                         </span>
                         <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 shrink-0 font-bold">
-                          {format(unlock, "MMM d, yyyy")}
+                          {isValidDate ? format(unlock, "MMM d, yyyy") : "—"}
                         </span>
                       </div>
                     );

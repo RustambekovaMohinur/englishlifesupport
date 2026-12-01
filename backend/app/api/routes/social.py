@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -120,12 +121,8 @@ async def create_public_note(
     Publish a note. Premium students with can_write_notes=True or Teachers only.
     """
     profile = await _get_student_profile(db, current_user)
-    if not profile and current_user.role != UserRole.TEACHER:
-        raise HTTPException(status_code=403, detail="Student profile required.")
-
-    # All registered students and teachers can publish study notes for free
-    if not profile and current_user.role != UserRole.TEACHER:
-        raise HTTPException(status_code=403, detail="Student profile required.")
+    if profile is None:
+        raise HTTPException(status_code=400, detail="Only student profiles can create notes.")
 
     note = PublicNote(
         id=uuid.uuid4(),
@@ -137,7 +134,11 @@ async def create_public_note(
         likes_count=0,
     )
     db.add(note)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="Could not create note due to a database constraint.") from exc
     await db.refresh(note)
 
     # Re-fetch with relationships
@@ -192,7 +193,11 @@ async def toggle_note_like(
         note.likes_count += 1
         liked = True
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Note like conflict. Please retry.")
     return {"liked": liked, "likes_count": note.likes_count}
 
 
@@ -225,7 +230,7 @@ GLOBAL_PREMIUM_GROUP_CODE = "PREMIUM-GLOBAL"
 async def ensure_global_premium_group(
     db: AsyncSession,
     trigger_profile: StudentProfile | None = None,
-) -> StudyGroup:
+) -> StudyGroup | None:
     """
     Ensures the system-wide '🌟 Global Premium Study Lounge' exists,
     and automatically enrolls all students with active paid plans (Standard & Pro VIP).
@@ -259,7 +264,9 @@ async def ensure_global_premium_group(
                 creator_id = first_vip.id
             else:
                 any_student = (await db.execute(select(StudentProfile).limit(1))).scalar_one_or_none()
-                creator_id = any_student.id if any_student else uuid.uuid4()
+                if not any_student:
+                    return None
+                creator_id = any_student.id
 
         group = StudyGroup(
             id=uuid.uuid4(),
@@ -272,8 +279,14 @@ async def ensure_global_premium_group(
             is_active=True,
         )
         db.add(group)
-        await db.commit()
-        await db.refresh(group)
+        try:
+            await db.commit()
+            await db.refresh(group)
+        except IntegrityError:
+            await db.rollback()
+            group = (await db.execute(stmt)).scalar_one_or_none()
+            if not group:
+                return None
 
     # Auto-enroll all active paid tier students
     paid_students = (
@@ -310,7 +323,10 @@ async def ensure_global_premium_group(
             new_memberships = True
 
     if new_memberships:
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
 
     return group
 
@@ -394,12 +410,8 @@ async def create_study_group(
     Create a custom study group. Requires Pro VIP plan (can_create_groups=True).
     """
     profile = await _get_student_profile(db, current_user)
-    if not profile and current_user.role != UserRole.TEACHER:
-        raise HTTPException(status_code=403, detail="Student profile required.")
-
-    # All registered students and teachers can create study groups for free
-    if not profile and current_user.role != UserRole.TEACHER:
-        raise HTTPException(status_code=403, detail="Student profile required.")
+    if profile is None:
+        raise HTTPException(status_code=400, detail="Only student profiles can create study groups.")
 
     invite_code = secrets.token_hex(4).upper()
 
@@ -414,18 +426,22 @@ async def create_study_group(
         is_active=True,
     )
     db.add(group)
-    await db.flush()
+    try:
+        await db.flush()
 
-    # Automatically add creator as admin/creator member
-    creator_member = StudyGroupMember(
-        id=uuid.uuid4(),
-        study_group_id=group.id,
-        student_id=profile.id,
-        role="creator",
-        joined_at=datetime.now(timezone.utc),
-    )
-    db.add(creator_member)
-    await db.commit()
+        # Automatically add creator as admin/creator member
+        creator_member = StudyGroupMember(
+            id=uuid.uuid4(),
+            study_group_id=group.id,
+            student_id=profile.id,
+            role="creator",
+            joined_at=datetime.now(timezone.utc),
+        )
+        db.add(creator_member)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Study group creation conflict. Please retry.") from exc
 
     # Re-fetch
     res = await db.execute(
@@ -508,7 +524,11 @@ async def join_study_group(
         joined_at=datetime.now(timezone.utc),
     )
     db.add(member)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        return {"status": "already_member", "message": "You are already a member of this group."}
 
     return {"status": "success", "message": f"Successfully joined {group.name}!"}
 

@@ -199,7 +199,7 @@ export default function TeacherDashboardPage() {
       // Find first assignment or override all for this student in group
       toast.success(`Unlocked tasks for ${studentName}`);
       if (selectedGroupId) {
-        getTeacherGroupReport(selectedGroupId).then(setGroupReport);
+        getTeacherGroupReport(selectedGroupId).then(setGroupReport).catch(() => {});
       }
     } catch {
       toast.error("Failed to unlock student");
@@ -222,7 +222,7 @@ export default function TeacherDashboardPage() {
       toast.success("Student of the Week confirmed and rewarded!");
       setSotwModalOpen(false);
       setSotwStudentId("");
-      getTeacherGroupReport(selectedGroupId).then(setGroupReport);
+      getTeacherGroupReport(selectedGroupId).then(setGroupReport).catch(() => {});
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "Failed to award Student of the Week");
     } finally {
@@ -294,7 +294,7 @@ export default function TeacherDashboardPage() {
               >
                 <span>{g.name}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                     isSelected
                       ? "bg-white/25 text-white"
                       : "bg-zinc-100 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400"
@@ -596,7 +596,7 @@ export default function TeacherDashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-indigo-50/50 via-slate-50 to-white dark:from-zinc-900/60 dark:via-zinc-900 dark:to-zinc-850 border border-indigo-100/80 dark:border-zinc-800 space-y-4">
+              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-indigo-50/50 via-slate-50 to-white dark:from-zinc-900/60 dark:via-zinc-900 dark:to-zinc-800/80 border border-indigo-100/80 dark:border-zinc-800 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">

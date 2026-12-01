@@ -76,7 +76,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
       <div
         className={`p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-50/60 via-purple-50/40 to-blue-50/60 dark:from-indigo-950/30 dark:via-purple-950/20 dark:to-blue-950/30 border border-indigo-200/80 dark:border-indigo-800/60 shadow-xs space-y-3 ${className}`}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-semibold text-xs uppercase tracking-wider">
             <Sparkles className="w-4 h-4 animate-spin text-indigo-500" />
             <span>AI Automated Examiner</span>
@@ -101,7 +101,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
       <div
         className={`p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 space-y-2.5 ${className}`}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-semibold text-xs">
             <AlertCircle className="w-4 h-4" />
             <span>AI Evaluation Notice</span>
@@ -127,6 +127,9 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
 
   const isSpeaking = feedback.assignment_type === "speaking";
   const criteria = feedback.criteria_scores || {};
+  const numericCriteria = Object.entries(criteria).filter(
+    ([, score]) => typeof score === "number" && Number.isFinite(score)
+  ) as [string, number][];
   const strengths = feedback.strengths || [];
   const improvements = feedback.areas_for_improvement || [];
   const corrections = feedback.detailed_corrections || [];
@@ -148,7 +151,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wider">
                 AI Examiner Report
               </h4>
@@ -184,7 +187,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
 
       <div className="p-4 sm:p-5 space-y-5">
         {/* CEFR Level Summary */}
-        <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900/60 p-2.5 rounded-xl border border-zinc-200/70 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900/60 p-2.5 rounded-xl border border-zinc-200/70 dark:border-zinc-800">
           <span className="font-medium">Estimated Proficiency Tier:</span>
           <span className="font-bold text-indigo-600 dark:text-indigo-400">
             {getCEFRLevel(feedback.band_score)}
@@ -202,14 +205,13 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
         )}
 
         {/* Criteria Breakdown Bars */}
-        {Object.keys(criteria).length > 0 && (
+        {numericCriteria.length > 0 && (
           <div className="space-y-2.5">
             <h5 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Criteria Breakdown (1.0 – 9.0)
             </h5>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {Object.entries(criteria).map(([key, rawVal]) => {
-                const val = typeof rawVal === "number" ? rawVal : Number(rawVal) || 0;
+              {numericCriteria.map(([key, val]) => {
                 const pct = Math.min(100, Math.max(0, (val / 9.0) * 100));
                 return (
                   <div
@@ -240,11 +242,11 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
         {/* Comprehensive In-Depth AI Analysis */}
         {isStandard && (
           <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-purple-500/10 to-indigo-500/10 dark:from-amber-950/40 dark:via-purple-950/30 dark:to-indigo-950/20 border-2 border-amber-400/60 dark:border-amber-600/50 space-y-3.5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">⭐</span>
-                <div>
-                  <h5 className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xl shrink-0">⭐</span>
+                <div className="min-w-0">
+                  <h5 className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider flex flex-wrap items-center gap-1.5">
                     <span>Comprehensive In-Depth AI Analysis</span>
                     <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-200 font-bold">100% Free ✨</span>
                   </h5>
@@ -303,7 +305,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
             <button
               type="button"
               onClick={() => setShowTranscript((prev) => !prev)}
-              className="w-full flex items-center justify-between p-3 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-850 transition"
+              className="w-full flex items-center justify-between p-3 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition"
             >
               <span className="flex items-center gap-1.5">
                 <Volume2 className="w-3.5 h-3.5 text-indigo-500" />
@@ -364,7 +366,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
             <button
               type="button"
               onClick={() => setShowCorrections((prev) => !prev)}
-              className="w-full flex items-center justify-between p-3 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-850 transition"
+              className="w-full flex items-center justify-between p-3 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition"
             >
               <span className="flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-purple-500" />
@@ -373,7 +375,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
               {showCorrections ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
             {showCorrections && (
-              <div className="p-3 bg-white dark:bg-zinc-950/40 space-y-2.5 border-t border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-850">
+              <div className="p-3 bg-white dark:bg-zinc-950/40 space-y-2.5 border-t border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
                 {corrections.map((c, idx) => (
                   <div key={idx} className="pt-2 first:pt-0 space-y-1 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
@@ -399,7 +401,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
 
         {/* Teacher Action: Apply to Grade */}
         {isTeacher && onApplyToGrade && (
-          <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+          <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
               Examiner shortcut: Auto-populate grade & feedback fields.
             </span>

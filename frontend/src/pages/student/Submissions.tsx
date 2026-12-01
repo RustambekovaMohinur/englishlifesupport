@@ -177,7 +177,7 @@ export default function StudentSubmissionsPage() {
                   {s.file_original_name && /\.(mp3|wav|ogg|webm|m4a)$/i.test(s.file_original_name) && (
                     <div className="mt-1 p-2 bg-purple-50 dark:bg-purple-950/40 rounded-lg border border-purple-200 dark:border-purple-800">
                       <p className="text-xs font-semibold text-purple-900 dark:text-purple-300 mb-1">🎙️ Speaking Voice Recording</p>
-                      <AuthenticatedAudio url={s.file_url} className="w-full h-8" />
+                      <AuthenticatedAudio url={s.file_url} className="w-full" />
                     </div>
                   )}
                 </div>

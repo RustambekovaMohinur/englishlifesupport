@@ -98,9 +98,22 @@ export default function DuplicateCompareModal({
   const simPct = data ? Math.round(data.similarity_score * 100) : 0;
   const isExact = simPct >= 99;
 
+  const dedupedLightboxImages = activeLightboxImg
+    ? [
+        ...(data?.current.image_urls || []).map((u, i) => ({
+          url: u,
+          name: `${data?.current.student_name || "Current Student"} - Scan ${i + 1}`,
+        })),
+        ...(data?.original.image_urls || []).map((u, i) => ({
+          url: u,
+          name: `${data?.original.student_name || "Original Student"} - Scan ${i + 1}`,
+        })),
+      ].filter((img, idx, arr) => arr.findIndex((x) => x.url === img.url) === idx)
+    : [];
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -205,7 +218,7 @@ export default function DuplicateCompareModal({
                           {data.current.image_urls.map((imgUrl, i) => (
                             <div
                               key={i}
-                              className="relative group/img rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-black/5 aspect-4/3 cursor-pointer"
+                              className="relative group/img rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-black/5 aspect-[4/3] cursor-pointer"
                               onClick={() => setActiveLightboxImg(imgUrl)}
                             >
                               <AuthenticatedImage
@@ -285,7 +298,7 @@ export default function DuplicateCompareModal({
                           {data.original.image_urls.map((imgUrl, i) => (
                             <div
                               key={i}
-                              className="relative group/img rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-black/5 aspect-4/3 cursor-pointer"
+                              className="relative group/img rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-black/5 aspect-[4/3] cursor-pointer"
                               onClick={() => setActiveLightboxImg(imgUrl)}
                             >
                               <AuthenticatedImage
@@ -383,7 +396,7 @@ export default function DuplicateCompareModal({
             Close
           </button>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
             <button
               type="button"
               disabled={isProcessing || !data}
@@ -410,28 +423,12 @@ export default function DuplicateCompareModal({
       {/* Lightbox for full image viewing */}
       <ImageLightbox
         isOpen={Boolean(activeLightboxImg)}
-        images={
-          activeLightboxImg
-            ? [
-                ...(data?.current.image_urls || []).map((u, i) => ({
-                  url: u,
-                  name: `${data?.current.student_name || "Current Student"} - Scan ${i + 1}`,
-                })),
-                ...(data?.original.image_urls || []).map((u, i) => ({
-                  url: u,
-                  name: `${data?.original.student_name || "Original Student"} - Scan ${i + 1}`,
-                })),
-              ].filter((img, idx, arr) => arr.findIndex((x) => x.url === img.url) === idx)
-            : []
-        }
+        images={dedupedLightboxImages}
         initialIndex={
           activeLightboxImg
             ? Math.max(
                 0,
-                [
-                  ...(data?.current.image_urls || []),
-                  ...(data?.original.image_urls || []),
-                ].findIndex((u) => u === activeLightboxImg)
+                dedupedLightboxImages.findIndex((img) => img.url === activeLightboxImg)
               )
             : 0
         }

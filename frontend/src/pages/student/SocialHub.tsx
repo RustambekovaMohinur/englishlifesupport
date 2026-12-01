@@ -216,7 +216,7 @@ export default function SocialHubPage() {
   const canCreateGroups = true;
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6">
+    <div className="space-y-6 max-w-6xl mx-auto p-0 sm:p-2">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -391,7 +391,7 @@ export default function SocialHubPage() {
                 value={inviteCodeInput}
                 onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
                 maxLength={8}
-                className="input text-xs py-2 w-44 uppercase font-mono"
+                className="input text-xs py-2 flex-1 min-w-0 sm:w-44 uppercase font-mono"
               />
               <button
                 onClick={() => handleJoinGroup(undefined, inviteCodeInput)}
@@ -507,7 +507,7 @@ export default function SocialHubPage() {
       {/* ─── MODAL: CREATE PUBLIC NOTE ──────────────────────────────────── */}
       {isNoteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="card w-full max-w-lg space-y-4">
+          <div className="card w-full max-w-lg max-h-[90dvh] overflow-y-auto space-y-4">
             <h2 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
               <span>✍️</span>
               <span>Post Community Revision Note</span>
@@ -577,7 +577,7 @@ export default function SocialHubPage() {
       {/* ─── MODAL: CREATE STUDY GROUP ─────────────────────────────────── */}
       {isGroupModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="card w-full max-w-lg space-y-4">
+          <div className="card w-full max-w-lg max-h-[90dvh] overflow-y-auto space-y-4">
             <h2 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
               <span>👑</span>
               <span>Create Custom Study Group</span>

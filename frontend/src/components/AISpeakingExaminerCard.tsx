@@ -87,10 +87,14 @@ export function AISpeakingExaminerCard({
 
   const handleCopyTranscript = () => {
     if (!evalData?.transcript) return;
-    navigator.clipboard.writeText(evalData.transcript);
-    setIsCopied(true);
-    toast.success("Transcript copied!");
-    setTimeout(() => setIsCopied(false), 2000);
+    navigator.clipboard
+      ?.writeText(evalData.transcript)
+      .then(() => {
+        setIsCopied(true);
+        toast.success("Transcript copied!");
+        setTimeout(() => setIsCopied(false), 2000);
+      })
+      .catch(() => {});
   };
 
   const handleRunEvaluation = async () => {
@@ -240,7 +244,7 @@ export function AISpeakingExaminerCard({
                 Apply suggested score, Band {evalData.band}, and evaluation report directly in one click.
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {onPreFillGrade && (
                 <button
                   type="button"
@@ -291,7 +295,7 @@ export function AISpeakingExaminerCard({
                   {evalData.wpm} WPM
                 </span>
                 <span
-                  className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${getWpmColorClass(
+                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${getWpmColorClass(
                     evalData.wpm
                   )}`}
                   title="Benchmark: 110-150 WPM"
@@ -312,11 +316,11 @@ export function AISpeakingExaminerCard({
           </div>
 
           {/* Tab Navigation for Detailed Examiner Views */}
-          <div className="flex items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 pt-1">
+          <div className="flex items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 pt-1 overflow-x-auto whitespace-nowrap">
             <button
               type="button"
               onClick={() => setActiveTab("transcript")}
-              className={`px-3 py-1.5 text-xs font-bold rounded-t-lg transition border-b-2 cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 text-xs font-bold rounded-t-lg transition border-b-2 cursor-pointer ${
                 activeTab === "transcript"
                   ? "border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 bg-white dark:bg-zinc-900"
                   : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
@@ -327,7 +331,7 @@ export function AISpeakingExaminerCard({
             <button
               type="button"
               onClick={() => setActiveTab("grammar")}
-              className={`px-3 py-1.5 text-xs font-bold rounded-t-lg transition border-b-2 cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 text-xs font-bold rounded-t-lg transition border-b-2 cursor-pointer ${
                 activeTab === "grammar"
                   ? "border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 bg-white dark:bg-zinc-900"
                   : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
@@ -338,7 +342,7 @@ export function AISpeakingExaminerCard({
             <button
               type="button"
               onClick={() => setActiveTab("pronunciation")}
-              className={`px-3 py-1.5 text-xs font-bold rounded-t-lg transition border-b-2 cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 text-xs font-bold rounded-t-lg transition border-b-2 cursor-pointer ${
                 activeTab === "pronunciation"
                   ? "border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 bg-white dark:bg-zinc-900"
                   : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"

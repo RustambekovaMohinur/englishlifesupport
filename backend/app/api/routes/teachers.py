@@ -39,7 +39,9 @@ async def get_my_teacher_profile(
     profile: TeacherProfile = Depends(get_current_teacher_profile),
     db: AsyncSession = Depends(get_db),
 ):
-    user = (await db.execute(select(User).where(User.id == profile.user_id))).scalar_one()
+    user = (await db.execute(select(User).where(User.id == profile.user_id))).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Teacher user account not found")
     return TeacherProfileOut(
         id=profile.id,
         user_id=profile.user_id,
@@ -68,6 +70,7 @@ async def update_my_teacher_profile(
     - Revokes existing refresh tokens and returns fresh tokens.
     """
     tokens_response: TokenResponse | None = None
+    email_changed = False
 
     if body.full_name is not None:
         profile.full_name = body.full_name
@@ -90,7 +93,7 @@ async def update_my_teacher_profile(
             )
 
         existing_user = (
-            await db.execute(select(User).where(User.email == new_email, User.id != current_user.id))
+            await db.execute(select(User).where(func.lower(User.email) == new_email, User.id != current_user.id))
         ).scalar_one_or_none()
         if existing_user is not None:
             raise HTTPException(
@@ -99,6 +102,7 @@ async def update_my_teacher_profile(
             )
 
         current_user.email = new_email
+        email_changed = True
 
         # Revoke all existing refresh tokens for this user
         existing_tokens = (
@@ -109,8 +113,6 @@ async def update_my_teacher_profile(
         for t in existing_tokens:
             t.revoked = True
 
-        tokens_response = await _issue_tokens(db, current_user, request.headers.get("user-agent"))
-
     try:
         await db.commit()
     except IntegrityError:
@@ -119,6 +121,9 @@ async def update_my_teacher_profile(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email is already registered",
         )
+
+    if email_changed:
+        tokens_response = await _issue_tokens(db, current_user, request.headers.get("user-agent"))
 
     await db.refresh(profile)
     await db.refresh(current_user)
@@ -245,11 +250,12 @@ async def create_new_teacher(
     clean_username = body.username.strip().lower()
     full_name = f"{body.first_name.strip()} {body.last_name.strip()}".strip()
 
-    # Uniqueness check
+    # Uniqueness check (case-insensitive)
     existing_user = (
         await db.execute(
             select(User).where(
-                (User.email == clean_email) | (User.username == clean_username)
+                (func.lower(User.email) == clean_email.lower())
+                | (func.lower(User.username) == clean_username.lower())
             )
         )
     ).scalar_one_or_none()
@@ -271,17 +277,24 @@ async def create_new_teacher(
         is_active=True,
     )
     db.add(new_user)
-    await db.flush()
+    try:
+        await db.flush()
 
-    new_profile = TeacherProfile(
-        id=uuid.uuid4(),
-        user_id=new_user.id,
-        full_name=full_name,
-        phone=body.phone,
-        bio=body.bio,
-    )
-    db.add(new_profile)
-    await db.commit()
+        new_profile = TeacherProfile(
+            id=uuid.uuid4(),
+            user_id=new_user.id,
+            full_name=full_name,
+            phone=body.phone,
+            bio=body.bio,
+        )
+        db.add(new_profile)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A user with this email or username already exists.",
+        ) from exc
 
     return TeacherProfileOut(
         id=new_profile.id,
@@ -360,7 +373,7 @@ async def get_platform_stats(
                 email=u.email if u else "",
                 is_active=u.is_active if u else True,
                 group_count=g_cnt,
-                student_count=s_count if 's_count' in locals() else s_cnt,
+                student_count=s_cnt,
             )
         )
 

@@ -41,12 +41,14 @@ PLAN_PERMISSIONS = {
 }
 
 
-async def _activate_plan(student: StudentProfile, user: User, plan: str, db: AsyncSession | None = None):
+async def _activate_plan(student: StudentProfile | None, user: User | None, plan: str, db: AsyncSession | None = None):
     """Activate 30-day premium plan on student profile and user model."""
     perms = PLAN_PERMISSIONS.get(plan, PLAN_PERMISSIONS["standard"])
     expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=30)
 
     for obj in (student, user):
+        if obj is None:
+            continue
         obj.is_premium = True
         obj.premium_plan = plan
         obj.premium_expires_at = expires_at
@@ -55,7 +57,7 @@ async def _activate_plan(student: StudentProfile, user: User, plan: str, db: Asy
         obj.can_private_chat = perms["can_private_chat"]
         obj.can_create_groups = perms["can_create_groups"]
 
-    if db and plan in ("standard", "pro_vip"):
+    if db and student is not None and plan in ("standard", "pro_vip"):
         try:
             from app.api.routes.social import ensure_global_premium_group
             await ensure_global_premium_group(db, student)
@@ -169,11 +171,14 @@ async def mock_checkout(
     except Exception:
         raise HTTPException(status_code=403, detail="Payment token verification failed.")
 
+    if not tx.student:
+        raise HTTPException(status_code=404, detail="Student profile not found for this order.")
+
     tx.status = "completed"
     tx.completed_at = datetime.datetime.now(datetime.timezone.utc)
 
     # Activate premium plan
-    await _activate_plan(tx.student, tx.student.user, tx.plan, db)
+    await _activate_plan(tx.student, getattr(tx.student, "user", None), tx.plan, db)
 
     await db.commit()
     logger.info("Payment order %s completed successfully. Activated plan=%s for %s", tx.provider_transaction_id, tx.plan, tx.student.full_name)
@@ -222,7 +227,12 @@ async def click_webhook(
     if not tx:
         return {"error": -5, "error_note": "User/Order not found"}
 
-    if int(error) < 0:
+    try:
+        error_code = int(error)
+    except (TypeError, ValueError):
+        error_code = 0
+
+    if error_code < 0:
         tx.status = "failed"
         await db.commit()
         return {"error": -9, "error_note": "Transaction cancelled"}
@@ -241,7 +251,8 @@ async def click_webhook(
     if str(action) == "1":
         tx.status = "completed"
         tx.completed_at = datetime.datetime.now(datetime.timezone.utc)
-        await _activate_plan(tx.student, tx.student.user, tx.plan, db)
+        if tx.student:
+            await _activate_plan(tx.student, getattr(tx.student, "user", None), tx.plan, db)
         await db.commit()
 
         return {
@@ -303,7 +314,8 @@ async def payme_webhook(
 
         tx.status = "completed"
         tx.completed_at = datetime.datetime.now(datetime.timezone.utc)
-        await _activate_plan(tx.student, tx.student.user, tx.plan, db)
+        if tx.student:
+            await _activate_plan(tx.student, getattr(tx.student, "user", None), tx.plan, db)
         await db.commit()
 
         return {
@@ -419,21 +431,25 @@ async def confirm_transfer(
     if tx.status == "rejected":
         raise HTTPException(status_code=400, detail="This order was previously rejected.")
 
+    if not tx.student:
+        raise HTTPException(status_code=404, detail="Student profile not found for this order.")
+
     # Mark as completed and activate plan
     tx.status = "completed"
     tx.completed_at = datetime.datetime.now(datetime.timezone.utc)
-    await _activate_plan(tx.student, tx.student.user, tx.plan, db)
+    await _activate_plan(tx.student, getattr(tx.student, "user", None), tx.plan, db)
     await db.commit()
 
+    student_name = tx.student.full_name or "Student"
     logger.info(
         "Teacher %s confirmed transfer order %s. Activated plan=%s for %s",
-        current_user.username, body.order_id, tx.plan, tx.student.full_name,
+        current_user.username, body.order_id, tx.plan, student_name,
     )
     return {
         "status": "success",
-        "message": f"✅ Plan '{tx.plan}' activated for {tx.student.full_name} (30 days).",
+        "message": f"✅ Plan '{tx.plan}' activated for {student_name} (30 days).",
         "plan": tx.plan,
-        "student_name": tx.student.full_name,
+        "student_name": student_name,
     }
 
 

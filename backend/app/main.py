@@ -557,6 +557,20 @@ async def _run_startup_tasks():
                         await conn.execute(sa.text("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS verification_code_matched BOOLEAN"))
                         await conn.execute(sa.text("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS tampering_detected BOOLEAN NOT NULL DEFAULT FALSE"))
                         await conn.execute(sa.text("ALTER TABLE groups ADD COLUMN IF NOT EXISTS telegram_group_chat_id VARCHAR(64)"))
+                        # Replace rigid global uq_groups_name with per-teacher active case-insensitive uniqueness
+                        try:
+                            await conn.execute(sa.text("ALTER TABLE groups DROP CONSTRAINT IF EXISTS uq_groups_name"))
+                            await conn.execute(sa.text("DROP INDEX IF EXISTS uq_groups_name"))
+                            await conn.execute(sa.text("""
+                                CREATE UNIQUE INDEX IF NOT EXISTS uq_groups_teacher_lower_name
+                                ON groups (
+                                    COALESCE(created_by, '00000000-0000-0000-0000-000000000000'::uuid),
+                                    LOWER(TRIM(name))
+                                )
+                                WHERE is_active = TRUE
+                            """))
+                        except Exception as grp_idx_err:
+                            logger.debug("Group unique index migration note: %s", grp_idx_err)
                         # Ensure spin_prompts table exists
                         await conn.execute(sa.text("""
                             CREATE TABLE IF NOT EXISTS spin_prompts (

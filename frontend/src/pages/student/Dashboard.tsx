@@ -258,10 +258,10 @@ export default function StudentDashboardPage() {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 p-4 text-zinc-900 dark:text-white flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 p-4 text-zinc-900 dark:text-white flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">All Daily Missions Completed!</p>
               <p className="text-xs text-emerald-700 dark:text-slate-300">You are completely up to date with your assigned homework and learning streak.</p>
             </div>
@@ -282,12 +282,12 @@ export default function StudentDashboardPage() {
             ⭐
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-zinc-900 dark:text-white">
                 {feedbackSummary?.average_rating ? `${feedbackSummary.average_rating} / 5.0` : "4.9 / 5.0"}
               </span>
               <div className="flex items-center text-amber-400 text-xs">
-                {"★".repeat(Math.round(feedbackSummary?.average_rating || 5))}
+                {"★".repeat(Math.max(0, Math.min(5, Math.round(feedbackSummary?.average_rating || 5))))}
               </div>
               <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 ({feedbackSummary?.total_reviews ?? 0} reviews)
@@ -514,8 +514,8 @@ export default function StudentDashboardPage() {
                           {skill.icon}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-[10px] font-semibold px-2 py-0.2 rounded-full border ${skill.bg}`}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${skill.bg}`}>
                               {skill.label}
                             </span>
                             <span className="text-[11px] text-zinc-400 dark:text-zinc-500 font-mono">
@@ -576,12 +576,12 @@ export default function StudentDashboardPage() {
                     {recentGradeList.map((g, i) => (
                       <li
                         key={i}
-                        className="py-3 px-2 rounded-lg border-l-2 border-transparent hover:border-emerald-600 hover:bg-neutral-50/70 dark:hover:bg-zinc-800/40 transition-all active:scale-[0.99] flex items-center justify-between text-sm"
+                        className="py-3 px-2 rounded-lg border-l-2 border-transparent hover:border-emerald-600 hover:bg-neutral-50/70 dark:hover:bg-zinc-800/40 transition-all active:scale-[0.99] flex items-center justify-between gap-2 text-sm"
                       >
-                        <span className="font-medium text-neutral-800 dark:text-neutral-200">{g.assignmentTitle ?? g.assignment_title}</span>
-                        <div className="flex items-center gap-2">
+                        <span className="font-medium text-neutral-800 dark:text-neutral-200 min-w-0 truncate">{g.assignmentTitle ?? g.assignment_title}</span>
+                        <div className="flex items-center gap-2 shrink-0">
                           <span className="font-bold text-neutral-900 dark:text-white tabular-nums font-mono">{g.score}/10</span>
-                          <span className="text-amber-500 text-xs">{"⭐".repeat(Math.min(5, Math.max(1, g.stars)))}</span>
+                          <span className="text-amber-500 text-xs">{"⭐".repeat(Math.min(5, Math.max(0, Number(g.stars) || 0)))}</span>
                         </div>
                       </li>
                     ))}

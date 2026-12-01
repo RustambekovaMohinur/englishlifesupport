@@ -5,23 +5,40 @@ interface ThemeToggleProps {
   className?: string;
 }
 
+const PREMIUM_THEME_CLASSES = [
+  "theme-default",
+  "theme-light",
+  "theme-dark",
+  "theme-cyber-purple",
+  "theme-neon-pink",
+  "theme-emerald-green",
+  "theme-golden-sunset",
+];
+
 /**
  * Universal theme toggle that flips the .dark class on <html>,
- * persists the preference to localStorage, and dispatches a 'themechange' event.
+ * clears conflicting ThemeContext classes, persists to localStorage,
+ * and dispatches a 'themechange' event.
  */
 export function toggleTheme() {
   if (typeof window === "undefined") return;
-  const isDark = document.documentElement.classList.contains("dark");
+  const root = document.documentElement;
+  const isDark = root.classList.contains("dark");
+  PREMIUM_THEME_CLASSES.forEach((cls) => root.classList.remove(cls));
   if (isDark) {
-    document.documentElement.classList.remove("dark");
+    root.classList.remove("dark");
+    root.classList.add("theme-light");
     try {
       localStorage.setItem("theme", "light");
-    } catch (e) {}
+      localStorage.setItem("el_premium_theme", "light");
+    } catch {}
   } else {
-    document.documentElement.classList.add("dark");
+    root.classList.add("dark");
+    root.classList.add("theme-dark");
     try {
       localStorage.setItem("theme", "dark");
-    } catch (e) {}
+      localStorage.setItem("el_premium_theme", "dark");
+    } catch {}
   }
   window.dispatchEvent(new Event("themechange"));
 }
@@ -74,7 +91,7 @@ export function ThemeToggle({ className = "" }: ThemeToggleProps) {
       onClick={toggleTheme}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      className={`relative inline-flex items-center justify-center p-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/80 dark:bg-zinc-850/80 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 backdrop-blur-xs transition-all duration-200 active:scale-95 shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer ${className}`}
+      className={`relative inline-flex items-center justify-center p-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 backdrop-blur-sm transition-all duration-200 active:scale-95 shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer ${className}`}
     >
       <span className="relative flex items-center justify-center h-4 w-4 overflow-hidden pointer-events-none">
         <Sun

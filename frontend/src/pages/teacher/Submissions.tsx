@@ -699,7 +699,7 @@ function GradeModal({
                     <button
                       type="button"
                       onClick={() => setShowCorrections((p) => !p)}
-                      className="w-full flex items-center justify-between p-3 bg-zinc-50/60 dark:bg-zinc-850/40 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                      className="w-full flex items-center justify-between p-3 bg-zinc-50/60 dark:bg-zinc-800/80 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                     >
                       <span className="flex items-center gap-1.5">
                         <span>✏️ Grammar Corrections ({aiEval.grammar_corrections.length})</span>
@@ -737,7 +737,7 @@ function GradeModal({
                     <button
                       type="button"
                       onClick={() => setShowVocab((p) => !p)}
-                      className="w-full flex items-center justify-between p-3 bg-zinc-50/60 dark:bg-zinc-850/40 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                      className="w-full flex items-center justify-between p-3 bg-zinc-50/60 dark:bg-zinc-800/80 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                     >
                       <span className="flex items-center gap-1.5">
                         <span>📚 Lexical Resource: C1/B2 Upgrades ({aiEval.vocabulary_improvements.length})</span>
@@ -1105,8 +1105,7 @@ function GradeModal({
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText(currentSub.audio_transcript || "");
-                      toast.success("Transcript copied!");
+                      navigator.clipboard?.writeText(currentSub.audio_transcript || "").then(() => toast.success("Transcript copied!")).catch(() => {});
                     }}
                     className="text-[10px] text-purple-600 dark:text-purple-400 hover:underline"
                   >

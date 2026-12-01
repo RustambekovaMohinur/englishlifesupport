@@ -19,6 +19,7 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   const getSupportedMimeType = (): string => {
     if (typeof MediaRecorder === 'undefined') return '';
@@ -45,18 +46,29 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
     }
   }, [existingAudio, audioUrl]);
 
-  // Stop track streams safely on unmount
+  // Revoke object URL when audioUrl changes or unmounts
   useEffect(() => {
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-      }
       if (audioUrl) {
         URL.revokeObjectURL(audioUrl);
       }
     };
   }, [audioUrl]);
+
+  // Stop track streams, timer, and AudioContext safely on unmount only
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
 
   const startRecording = async () => {
     setMicUnavailable(false);
@@ -64,9 +76,14 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
 
     // Explicit AudioContext activation on user gesture for Mobile Safari (iOS WebKit)
     try {
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
       const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioContextClass) {
         const audioCtx = new AudioContextClass();
+        audioCtxRef.current = audioCtx;
         if (audioCtx.state === 'suspended') {
           await audioCtx.resume();
         }
@@ -143,6 +160,10 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
             streamRef.current.getTracks().forEach((track) => track.stop());
             streamRef.current = null;
           }
+          if (audioCtxRef.current) {
+            audioCtxRef.current.close().catch(() => {});
+            audioCtxRef.current = null;
+          }
           return;
         }
 
@@ -164,6 +185,10 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
         if (streamRef.current) {
           streamRef.current.getTracks().forEach((track) => track.stop());
           streamRef.current = null;
+        }
+        if (audioCtxRef.current) {
+          audioCtxRef.current.close().catch(() => {});
+          audioCtxRef.current = null;
         }
       };
 
@@ -252,8 +277,8 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
             </div>
           ) : (
             <div className="w-full space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#161B22] border border-zinc-200 dark:border-zinc-800">
-                <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white dark:bg-[#161B22] border border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -262,15 +287,14 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
                         audioElementRef.current.pause();
                         setIsPlaying(false);
                       } else {
-                        audioElementRef.current.play();
-                        setIsPlaying(true);
+                        audioElementRef.current.play().then(() => setIsPlaying(true)).catch(() => { setIsPlaying(false); });
                       }
                     }}
-                    className="p-2.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-colors"
+                    className="p-2.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-colors shrink-0"
                   >
                     {isPlaying ? <Pause className="w-4 h-4"/> : <Play className="w-4 h-4 fill-current"/>}
                   </button>
-                  <span className="text-xs font-mono font-semibold text-zinc-800 dark:text-zinc-200">
+                  <span className="text-xs font-mono font-semibold text-zinc-800 dark:text-zinc-200 truncate">
                     Voice recording ready ({formatTime(recordingDuration)})
                   </span>
                 </div>

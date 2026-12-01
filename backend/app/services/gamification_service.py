@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from fastapi import HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.assignment import Assignment, AssignmentStatus
@@ -75,8 +77,12 @@ async def award_stars(
         reference_id=reference_id,
         description=description,
     )
-    db.add(tx)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(tx)
+            await db.flush()
+    except IntegrityError:
+        return False
 
     # Recompute student's total_stars safely so it never drops below 0
     total = (
@@ -90,9 +96,10 @@ async def award_stars(
     total_stars = max(0, int(total))
     student = (
         await db.execute(select(StudentProfile).where(StudentProfile.id == student_id))
-    ).scalar_one()
-    student.total_stars = total_stars
-    await db.flush()
+    ).scalar_one_or_none()
+    if student is not None:
+        student.total_stars = total_stars
+        await db.flush()
     return True
 
 
@@ -125,8 +132,12 @@ async def award_xp(
         reference_id=reference_id,
         description=description,
     )
-    db.add(tx)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(tx)
+            await db.flush()
+    except IntegrityError:
+        return False
 
     total_xp = (
         await db.execute(
@@ -143,13 +154,24 @@ async def award_xp(
     ).scalar_one_or_none()
 
     if xp_row is None:
-        xp_row = StudentXP(student_id=student_id, total_xp=int(total_xp), level=lvl)
-        db.add(xp_row)
+        try:
+            async with db.begin_nested():
+                xp_row = StudentXP(student_id=student_id, total_xp=int(total_xp), level=lvl)
+                db.add(xp_row)
+                await db.flush()
+        except IntegrityError:
+            xp_row = (
+                await db.execute(select(StudentXP).where(StudentXP.student_id == student_id))
+            ).scalar_one_or_none()
+            if xp_row is not None:
+                xp_row.total_xp = int(total_xp)
+                xp_row.level = lvl
+                await db.flush()
     else:
         xp_row.total_xp = int(total_xp)
         xp_row.level = lvl
+        await db.flush()
 
-    await db.flush()
     return True
 
 
@@ -180,12 +202,18 @@ async def award_lightning(
         icon="⚡",
         unlocked_at=utcnow(),
     )
-    db.add(ach)
+    try:
+        async with db.begin_nested():
+            db.add(ach)
+            await db.flush()
+    except IntegrityError:
+        return False
 
     # Increment student's total_lightning count
-    student = (await db.execute(select(StudentProfile).where(StudentProfile.id == student_id))).scalar_one()
-    student.total_lightning = (getattr(student, "total_lightning", 0) or 0) + 1
-    await db.flush()
+    student = (await db.execute(select(StudentProfile).where(StudentProfile.id == student_id))).scalar_one_or_none()
+    if student is not None:
+        student.total_lightning = (getattr(student, "total_lightning", 0) or 0) + 1
+        await db.flush()
     return True
 
 
@@ -217,8 +245,12 @@ async def unlock_achievement(
         icon=icon,
         unlocked_at=utcnow(),
     )
-    db.add(ach)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(ach)
+            await db.flush()
+    except IntegrityError:
+        return False
     return True
 
 
@@ -239,15 +271,23 @@ async def update_student_streak(
     ).scalar_one_or_none()
 
     if streak_row is None:
-        streak_row = StudentStreak(
-            student_id=student_id,
-            current_streak=1,
-            longest_streak=1,
-            last_activity_date=today_str,
-        )
-        db.add(streak_row)
-        await db.flush()
-        return 1
+        try:
+            async with db.begin_nested():
+                streak_row = StudentStreak(
+                    student_id=student_id,
+                    current_streak=1,
+                    longest_streak=1,
+                    last_activity_date=today_str,
+                )
+                db.add(streak_row)
+                await db.flush()
+            return 1
+        except IntegrityError:
+            streak_row = (
+                await db.execute(select(StudentStreak).where(StudentStreak.student_id == student_id))
+            ).scalar_one_or_none()
+            if streak_row is None:
+                return 1
 
     if streak_row.last_activity_date == today_str:
         return streak_row.current_streak
@@ -486,7 +526,10 @@ async def check_and_apply_overdue_penalties(
                 penalties_applied += 1
 
     if penalties_applied > 0:
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
 
     return penalties_applied
 
@@ -510,13 +553,24 @@ async def get_or_create_monthly_free_pass(
     ).scalar_one_or_none()
 
     if fp is None:
-        fp = FreePass(
-            student_id=student_id,
-            month_key=month_key,
-            is_used=False,
-        )
-        db.add(fp)
-        await db.flush()
+        try:
+            async with db.begin_nested():
+                fp = FreePass(
+                    student_id=student_id,
+                    month_key=month_key,
+                    is_used=False,
+                )
+                db.add(fp)
+                await db.flush()
+        except IntegrityError:
+            fp = (
+                await db.execute(
+                    select(FreePass).where(
+                        FreePass.student_id == student_id,
+                        FreePass.month_key == month_key,
+                    )
+                )
+            ).scalar_one()
 
     return fp
 
@@ -530,6 +584,15 @@ async def use_free_pass(
     Uses the 1 Free Pass of the current month on an assignment.
     Prevents/refunds star penalty (-20 ⭐) and unlocks the assignment progression.
     """
+    target_assignment = (
+        await db.execute(select(Assignment.id).where(Assignment.id == assignment_id))
+    ).scalar_one_or_none()
+    if target_assignment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found",
+        )
+
     month_key = utcnow().strftime("%Y-%m")
     fp = await get_or_create_monthly_free_pass(db, student_id, month_key)
     if fp.is_used:
@@ -563,14 +626,28 @@ async def use_free_pass(
     ).scalar_one()
 
     if existing_ovr is None:
-        db.add(
-            TaskLockOverride(
-                student_id=student_id,
-                assignment_id=assignment_id,
-                is_unlocked=True,
-                overridden_by=student.user_id,
-            )
-        )
+        try:
+            async with db.begin_nested():
+                db.add(
+                    TaskLockOverride(
+                        student_id=student_id,
+                        assignment_id=assignment_id,
+                        is_unlocked=True,
+                        overridden_by=student.user_id,
+                    )
+                )
+                await db.flush()
+        except IntegrityError:
+            existing_ovr = (
+                await db.execute(
+                    select(TaskLockOverride).where(
+                        TaskLockOverride.student_id == student_id,
+                        TaskLockOverride.assignment_id == assignment_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing_ovr is not None:
+                existing_ovr.is_unlocked = True
     else:
         existing_ovr.is_unlocked = True
 

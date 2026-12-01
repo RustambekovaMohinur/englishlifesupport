@@ -1,17 +1,19 @@
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import asc, delete, desc, or_, select, update
+from sqlalchemy import asc, desc, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_teacher
 from app.db.session import get_db
 from app.models.assignment import Assignment, SpinPrompt
 from app.models.group import Group
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.assignment import (
     SpinPromptBulkCreate,
     SpinPromptCreate,
@@ -22,7 +24,7 @@ from app.schemas.assignment import (
 router = APIRouter(prefix="/spin-prompts", tags=["spin-prompts"])
 logger = logging.getLogger(__name__)
 
-# Built-in fallback prompt banks (IELTS / CEFR B1–C1)
+# Optional teacher-triggered seed bank (NEVER returned automatically as student fallback)
 DEFAULT_SPEAKING_PROMPTS = [
     ("Describe a memorable journey you took with your family or friends. Where did you go and what happened?", "IELTS Speaking Part 2 / Cue Card"),
     ("Talk about a teacher or mentor who had a strong positive influence on your life. Why do you respect them?", "IELTS Speaking Part 2 / Cue Card"),
@@ -50,160 +52,130 @@ DEFAULT_WRITING_PROMPTS = [
 ]
 
 
+async def _resolve_creator_user_id(db: AsyncSession, current_user: User) -> uuid.UUID:
+    """Resolve a persisted user.id for created_by FK (handles synthetic admin2010 fallback)."""
+    existing = await db.get(User, current_user.id)
+    if existing:
+        return existing.id
+    teacher_user = (
+        await db.execute(select(User.id).where(User.role.in_([UserRole.TEACHER, UserRole.ADMIN])).limit(1))
+    ).scalar_one_or_none()
+    if teacher_user:
+        return teacher_user
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Creator user record not found")
+
+
+async def _resolve_exact_group_id(db: AsyncSession, group_ref: str | None) -> uuid.UUID | None:
+    """Resolve group strictly by UUID or exact normalized group name (LOWER(TRIM(name)))."""
+    if not group_ref or not str(group_ref).strip():
+        return None
+    clean_ref = str(group_ref).strip()
+    try:
+        parsed_uuid = uuid.UUID(clean_ref)
+        grp = await db.get(Group, parsed_uuid)
+        return grp.id if grp else parsed_uuid
+    except (ValueError, TypeError, AttributeError):
+        pass
+
+    norm = clean_ref.lower()
+    grp = (
+        await db.execute(
+            select(Group).where(func.lower(func.trim(Group.name)) == norm)
+        )
+    ).scalars().first()
+    return grp.id if grp else None
+
+
 @router.get("", response_model=list[SpinPromptOut])
 async def list_spin_prompts(
     prompt_type: str | None = Query(default=None, regex="^(speaking|writing)$"),
     group_id: str | None = Query(default=None),
     assignment_id: uuid.UUID | None = Query(default=None),
     active_only: bool = Query(default=True),
-    fallback: bool = Query(default=True),
+    fallback: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """
-    List spin prompts with automatic hierarchical scoping and fallback:
-    1. Auto-resolves student's group_id if querying as a student or group code/name.
-    2. Specifically scoped to assignment_id if provided.
-    3. Specifically scoped to resolved_group_id if provided or auto-resolved.
-    4. Global/shared prompts (group_id is NULL and assignment_id is NULL).
-    5. Fallback to existing prompts in database before built-in IELTS defaults.
+    List spin prompts with strict teacher-group scoping:
+    - Students ONLY receive active prompts belonging to their exact group (by UUID or normalized group name)
+      or explicitly scoped to the requested assignment_id.
+    - NEVER leaks prompts from other groups and NEVER returns hardcoded IELTS defaults.
+    - If a group has 0 prompts for the selected skill, returns [] so the UI displays a clean empty state.
+    - Teachers managing prompts can filter by group_id (exact group) or omit group_id to view global/all prompts.
     """
-    resolved_group_id: uuid.UUID | None = None
-    if group_id:
-        try:
-            resolved_group_id = uuid.UUID(str(group_id))
-        except (ValueError, TypeError, AttributeError):
-            # Try to resolve group by name or prefix (e.g. 'pre', 'Pre-intermediate')
-            grp = (
-                await db.execute(
-                    select(Group).where(
-                        or_(
-                            Group.name.ilike(f"{group_id}%"),
-                            Group.name.ilike(f"%{group_id}%"),
-                        )
-                    )
-                )
-            ).scalars().first()
-            if grp:
-                resolved_group_id = grp.id
+    role_str = str(getattr(current_user, "role", "")).lower()
+    is_student = "student" in role_str
 
-    # Auto-resolve student's group_id if not explicitly provided
-    if resolved_group_id is None:
-        role_str = str(getattr(current_user, "role", "")).lower()
-        if "student" in role_str:
-            from app.models.student import StudentProfile
-            sp = (await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))).scalar_one_or_none()
-            if sp and sp.group_id:
-                resolved_group_id = sp.group_id
+    resolved_group_id: uuid.UUID | None = None
+    if is_student:
+        # Students are strictly bound to their enrolled group
+        from app.models.student import StudentProfile
+        sp = (
+            await db.execute(
+                select(StudentProfile).where(StudentProfile.user_id == current_user.id)
+            )
+        ).scalar_one_or_none()
+        if sp and sp.group_id:
+            resolved_group_id = sp.group_id
+        elif group_id:
+            resolved_group_id = await _resolve_exact_group_id(db, group_id)
+        # Always enforce active_only for students
+        active_only = True
+    else:
+        if group_id:
+            resolved_group_id = await _resolve_exact_group_id(db, group_id)
+            if resolved_group_id is None:
+                return []
 
     conditions = []
     if prompt_type:
         conditions.append(SpinPrompt.prompt_type == prompt_type)
     if active_only:
-        conditions.append(SpinPrompt.is_active == True)
+        conditions.append(SpinPrompt.is_active.is_(True))
 
-    # If assignment_id is specified, prioritize assignment-level prompts
+    # 1. If assignment_id is specified, check assignment-scoped prompts first
     if assignment_id:
         stmt = (
             select(SpinPrompt)
             .where(*conditions, SpinPrompt.assignment_id == assignment_id)
             .order_by(asc(SpinPrompt.order_index), desc(SpinPrompt.created_at))
         )
-        res = await db.execute(stmt)
-        items = list(res.scalars().all())
-        if items or not fallback:
+        items = list((await db.execute(stmt)).scalars().all())
+        if items:
             return items
 
-    # Next check group-level prompts (by UUID or matching cohort name)
-    if resolved_group_id:
+    # 2. Strict group-scoped prompts (exact group UUID match)
+    if resolved_group_id is not None:
         stmt = (
             select(SpinPrompt)
             .where(
                 *conditions,
                 SpinPrompt.group_id == resolved_group_id,
-                SpinPrompt.assignment_id == None,  # noqa: E711
+                SpinPrompt.assignment_id.is_(None),
             )
             .order_by(asc(SpinPrompt.order_index), desc(SpinPrompt.created_at))
         )
-        res = await db.execute(stmt)
-        items = list(res.scalars().all())
-        if items or not fallback:
-            return items
+        items = list((await db.execute(stmt)).scalars().all())
+        return items
 
-        # Fallback: check if the student's group name matches any group with prompts (e.g. 'pre')
-        try:
-            curr_group = await db.get(Group, resolved_group_id)
-            if curr_group and curr_group.name:
-                g_prefix = curr_group.name.strip().split()[0].lower()
-                related_groups_stmt = select(Group.id).where(Group.name.ilike(f"%{g_prefix}%"))
-                related_gids = (await db.execute(related_groups_stmt)).scalars().all()
-                if related_gids:
-                    rel_stmt = (
-                        select(SpinPrompt)
-                        .where(
-                            *conditions,
-                            SpinPrompt.group_id.in_(related_gids),
-                            SpinPrompt.assignment_id == None,  # noqa: E711
-                        )
-                        .order_by(asc(SpinPrompt.order_index), desc(SpinPrompt.created_at))
-                    )
-                    rel_items = list((await db.execute(rel_stmt)).scalars().all())
-                    if rel_items:
-                        return rel_items
-        except Exception:
-            pass
-        if items or not fallback:
-            return items
+    # 3. Students without a group receive empty list (no fake defaults, no other groups' prompts)
+    if is_student:
+        return []
 
-    # Fetch global/shared prompts (or all prompts if teacher is managing without filters)
+    # 4. Teacher management view without group_id filter: return global (group_id IS NULL) prompts
+    #    when active_only=True or fallback=False? For Teacher Manager ("All Cohorts"), return global prompts
+    #    so teachers clearly distinguish global vs cohort-specific prompts.
     global_cond = list(conditions)
-    if resolved_group_id is None and assignment_id is None and not active_only:
-        # Teacher portal management view without group filter: return all
-        pass
-    else:
-        # Student spin or fallback view: fetch prompts where group_id is NULL
-        global_cond.append(SpinPrompt.group_id == None)  # noqa: E711
-        global_cond.append(SpinPrompt.assignment_id == None)  # noqa: E711
+    global_cond.append(SpinPrompt.group_id.is_(None))
+    global_cond.append(SpinPrompt.assignment_id.is_(None))
 
-    stmt = select(SpinPrompt).where(*global_cond).order_by(asc(SpinPrompt.order_index), desc(SpinPrompt.created_at))
-    res = await db.execute(stmt)
-    items = list(res.scalars().all())
-
-    # If student didn't find group-specific or global prompts, check if ANY active prompts exist in DB for this prompt_type
-    if not items and fallback:
-        any_stmt = (
-            select(SpinPrompt)
-            .where(*conditions)
-            .order_by(asc(SpinPrompt.order_index), desc(SpinPrompt.created_at))
-            .limit(20)
-        )
-        any_items = list((await db.execute(any_stmt)).scalars().all())
-        if any_items:
-            return any_items
-
-    # Fallback auto-seed in-memory if DB is completely empty and fallback=True
-    if not items and fallback and prompt_type:
-        now = datetime.now(timezone.utc)
-        default_pairs = DEFAULT_SPEAKING_PROMPTS if prompt_type == "speaking" else DEFAULT_WRITING_PROMPTS
-        mock_items = []
-        user_id = getattr(current_user, "id", None) or uuid.uuid4()
-        for idx, (txt, cat) in enumerate(default_pairs):
-            mock_items.append(
-                SpinPrompt(
-                    id=uuid.uuid4(),
-                    prompt_type=prompt_type,
-                    text=txt,
-                    category=cat,
-                    created_by=user_id,
-                    is_active=True,
-                    order_index=idx,
-                    created_at=now,
-                    updated_at=now,
-                )
-            )
-        return mock_items
-
-    return items
+    stmt = (
+        select(SpinPrompt)
+        .where(*global_cond)
+        .order_by(asc(SpinPrompt.order_index), desc(SpinPrompt.created_at))
+    )
+    return list((await db.execute(stmt)).scalars().all())
 
 
 @router.post("", response_model=SpinPromptOut, status_code=status.HTTP_201_CREATED)
@@ -213,20 +185,19 @@ async def create_spin_prompt(
     current_user: User = Depends(require_teacher),
 ):
     """Teacher creates an individual speaking question or writing topic."""
-    # Verify group_id if provided
     resolved_group_id = body.group_id
     if resolved_group_id:
         grp = await db.get(Group, resolved_group_id)
         if not grp:
-            resolved_group_id = None
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected group not found")
 
-    # Verify assignment_id if provided
     resolved_assignment_id = body.assignment_id
     if resolved_assignment_id:
         asgn = await db.get(Assignment, resolved_assignment_id)
         if not asgn:
-            resolved_assignment_id = None
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected assignment not found")
 
+    creator_id = await _resolve_creator_user_id(db, current_user)
     now = datetime.now(timezone.utc)
     prompt = SpinPrompt(
         prompt_type=body.prompt_type,
@@ -234,14 +205,19 @@ async def create_spin_prompt(
         category=body.category.strip() if body.category else None,
         group_id=resolved_group_id,
         assignment_id=resolved_assignment_id,
-        created_by=current_user.id,
+        created_by=creator_id,
         is_active=body.is_active,
         order_index=body.order_index,
         created_at=now,
         updated_at=now,
     )
     db.add(prompt)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        logger.warning("create_spin_prompt integrity error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Could not save spin prompt due to invalid reference")
     await db.refresh(prompt)
     return prompt
 
@@ -256,27 +232,25 @@ async def bulk_create_spin_prompts(
     Teacher bulk pastes multiple lines of questions or topics.
     Parses each line, strips leading numbering (e.g. '1. ', '• ', 'Q: '), and saves.
     """
-    # Verify group_id if provided
     resolved_group_id = body.group_id
     if resolved_group_id:
         grp = await db.get(Group, resolved_group_id)
         if not grp:
-            resolved_group_id = None
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected group not found")
 
     resolved_assignment_id = body.assignment_id
     if resolved_assignment_id:
         asgn = await db.get(Assignment, resolved_assignment_id)
         if not asgn:
-            resolved_assignment_id = None
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected assignment not found")
 
+    creator_id = await _resolve_creator_user_id(db, current_user)
     raw_lines = body.lines.split("\n")
     created_items: list[SpinPrompt] = []
     now = datetime.now(timezone.utc)
 
     for idx, line in enumerate(raw_lines):
         clean_line = line.strip()
-        # Strip leading numbers or bullets (e.g., '1.', '2)', '•', '-')
-        import re
         clean_text = re.sub(r"^(\d+[\.\)]|[•\-\*]|q\d+:?)\s*", "", clean_line, flags=re.IGNORECASE).strip()
         if len(clean_text) >= 3:
             p = SpinPrompt(
@@ -285,7 +259,7 @@ async def bulk_create_spin_prompts(
                 category=body.category.strip() if body.category else None,
                 group_id=resolved_group_id,
                 assignment_id=resolved_assignment_id,
-                created_by=current_user.id,
+                created_by=creator_id,
                 is_active=True,
                 order_index=idx,
                 created_at=now,
@@ -297,7 +271,12 @@ async def bulk_create_spin_prompts(
     if not created_items:
         raise HTTPException(status_code=400, detail="No valid non-empty prompt lines were provided.")
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        logger.warning("bulk_create_spin_prompts integrity error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Could not save bulk spin prompts")
     for item in created_items:
         await db.refresh(item)
 
@@ -316,20 +295,33 @@ async def update_spin_prompt(
     if not prompt:
         raise HTTPException(status_code=404, detail="Spin prompt not found")
 
+    if body.group_id is not None:
+        grp = await db.get(Group, body.group_id)
+        if not grp:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected group not found")
+        prompt.group_id = body.group_id
+
+    if body.assignment_id is not None:
+        asgn = await db.get(Assignment, body.assignment_id)
+        if not asgn:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected assignment not found")
+        prompt.assignment_id = body.assignment_id
+
     if body.text is not None:
         prompt.text = body.text.strip()
     if body.category is not None:
         prompt.category = body.category.strip() or None
-    if body.group_id is not None:
-        prompt.group_id = body.group_id
-    if body.assignment_id is not None:
-        prompt.assignment_id = body.assignment_id
     if body.order_index is not None:
         prompt.order_index = body.order_index
     if body.is_active is not None:
         prompt.is_active = body.is_active
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        logger.warning("update_spin_prompt integrity error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Could not update spin prompt")
     await db.refresh(prompt)
     return prompt
 
@@ -357,42 +349,61 @@ async def seed_default_spin_prompts(
     current_user: User = Depends(require_teacher),
 ):
     """
-    Convenience endpoint for teachers to pre-populate high-yield
-    IELTS Speaking and Writing prompts into the database.
+    Optional explicit teacher-triggered action to seed standard IELTS prompts
+    into a selected group (deduplicated so repeated clicks never create duplicates).
     """
+    if group_id is not None:
+        grp = await db.get(Group, group_id)
+        if not grp:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected group not found")
+
+    creator_id = await _resolve_creator_user_id(db, current_user)
+
+    existing_stmt = select(SpinPrompt.prompt_type, SpinPrompt.text).where(
+        SpinPrompt.group_id == group_id if group_id is not None else SpinPrompt.group_id.is_(None),
+        SpinPrompt.assignment_id.is_(None),
+    )
+    existing_pairs = {(pt, (txt or "").strip().lower()) for pt, txt in (await db.execute(existing_stmt)).all()}
+
     speaking_count = 0
     writing_count = 0
 
     for idx, (txt, cat) in enumerate(DEFAULT_SPEAKING_PROMPTS):
-        p = SpinPrompt(
-            prompt_type="speaking",
-            text=txt,
-            category=cat,
-            group_id=group_id,
-            created_by=current_user.id,
-            is_active=True,
-            order_index=idx,
+        if ("speaking", txt.strip().lower()) in existing_pairs:
+            continue
+        db.add(
+            SpinPrompt(
+                prompt_type="speaking",
+                text=txt,
+                category=cat,
+                group_id=group_id,
+                created_by=creator_id,
+                is_active=True,
+                order_index=idx,
+            )
         )
-        db.add(p)
         speaking_count += 1
 
     for idx, (txt, cat) in enumerate(DEFAULT_WRITING_PROMPTS):
-        p = SpinPrompt(
-            prompt_type="writing",
-            text=txt,
-            category=cat,
-            group_id=group_id,
-            created_by=current_user.id,
-            is_active=True,
-            order_index=idx,
+        if ("writing", txt.strip().lower()) in existing_pairs:
+            continue
+        db.add(
+            SpinPrompt(
+                prompt_type="writing",
+                text=txt,
+                category=cat,
+                group_id=group_id,
+                created_by=creator_id,
+                is_active=True,
+                order_index=idx,
+            )
         )
-        db.add(p)
         writing_count += 1
 
     await db.commit()
     return {
         "success": True,
-        "message": f"Successfully seeded {speaking_count} Speaking Questions and {writing_count} Writing Topics.",
+        "message": f"Successfully added {speaking_count} Speaking Questions and {writing_count} Writing Topics.",
         "speaking_prompts_seeded": speaking_count,
         "writing_prompts_seeded": writing_count,
     }

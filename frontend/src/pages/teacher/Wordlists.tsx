@@ -1050,7 +1050,7 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
                         <div className="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                           <span>{(selectedFile.size / 1024).toFixed(1)} KB</span>
                           <span>•</span>
-                          <span className="uppercase font-semibold tracking-wider text-[10px] px-1.5 py-0.2 rounded bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300">
+                          <span className="uppercase font-semibold tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300">
                             {selectedFile.name.split(".").pop() || "DOC"}
                           </span>
                         </div>
@@ -1148,7 +1148,7 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
             {/* Editable Preview Table */}
             {previews.length > 0 && (
               <div className="card space-y-4">
-                <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between flex-wrap gap-2 border-b border-zinc-100 dark:border-zinc-800 pb-3">
                   <div>
                     <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
                       Generated Vocabulary Preview ({previews.length} words)
@@ -1158,7 +1158,7 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={handleAddBlankRow}
@@ -1227,7 +1227,7 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
                                 </span>
                               )}
                               {(item.source === "gemini_ai" || item.ai_generated) && (
-                                <span className="inline-flex items-center gap-0.5 text-[9px] px-1 py-0.2 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 font-semibold">
+                                <span className="inline-flex items-center gap-0.5 text-[9px] px-1 py-0.5 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 font-semibold">
                                   ✨ AI
                                 </span>
                               )}

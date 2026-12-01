@@ -1,6 +1,7 @@
 import { FC, useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import {
+  ArrowLeft,
   CheckCheck,
   MessageSquare,
   Send,
@@ -30,6 +31,7 @@ export default function ChatHubPage() {
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [loadingPeerMessages, setLoadingPeerMessages] = useState(false);
   const [sendingPeerMessage, setSendingPeerMessage] = useState(false);
+  const [mobileView, setMobileView] = useState<"list" | "chat">("list");
   const peerMessagesEndRef = useRef<HTMLDivElement>(null);
 
   // Load Peer contacts
@@ -101,7 +103,7 @@ export default function ChatHubPage() {
   };
 
   return (
-    <div className="space-y-4 max-w-6xl mx-auto h-[calc(100vh-6.5rem)] flex flex-col">
+    <div className="space-y-4 max-w-6xl mx-auto h-[calc(100dvh-11.5rem)] lg:h-[calc(100dvh-6.5rem)] flex flex-col">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
         <div>
@@ -116,10 +118,14 @@ export default function ChatHubPage() {
       </div>
 
       {/* ─── PEER CHAT (1-ON-1) ─────────────────────────────────── */}
-      <div className="flex-1 card overflow-hidden p-0 border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 md:grid-cols-3">
+      <div className="flex-1 min-h-0 card overflow-hidden p-0 border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 md:grid-cols-3">
         {/* Contacts List */}
-        <div className="border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto flex flex-col">
-          <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 flex items-center justify-between">
+        <div
+          className={`${
+            mobileView === "chat" ? "hidden md:flex" : "flex"
+          } min-h-0 border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto flex-col`}
+        >
+          <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 flex items-center justify-between shrink-0">
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Classmates & Peers</span>
@@ -129,7 +135,7 @@ export default function ChatHubPage() {
             </span>
           </div>
 
-          <div className="flex-1 divide-y divide-zinc-100 dark:divide-zinc-800/60 overflow-y-auto">
+          <div className="flex-1 min-h-0 divide-y divide-zinc-100 dark:divide-zinc-800/60 overflow-y-auto">
             {loadingContacts ? (
               <div className="p-3">
                 <LoadingRows rows={3} />
@@ -145,7 +151,10 @@ export default function ChatHubPage() {
                 return (
                   <button
                     key={contact.student_id}
-                    onClick={() => setSelectedPeer(contact)}
+                    onClick={() => {
+                      setSelectedPeer(contact);
+                      setMobileView("chat");
+                    }}
                     className={`w-full p-3 flex items-center gap-2.5 text-left transition cursor-pointer ${
                       isSelected
                         ? "bg-blue-50 dark:bg-blue-950/30 border-l-4 border-blue-600"
@@ -179,19 +188,31 @@ export default function ChatHubPage() {
         </div>
 
         {/* Messages Area */}
-        <div className="md:col-span-2 flex flex-col h-full bg-zinc-50/50 dark:bg-zinc-900/30">
+        <div
+          className={`${
+            mobileView === "list" ? "hidden md:flex" : "flex"
+          } min-h-0 md:col-span-2 flex-col h-full bg-zinc-50/50 dark:bg-zinc-900/30`}
+        >
           {selectedPeer ? (
             <>
               {/* Peer Header */}
-              <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161B22] flex items-center gap-2.5">
+              <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161B22] flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileView("list")}
+                  className="md:hidden p-1.5 -ml-1 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0"
+                  aria-label="Back to contacts"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
                 <UserAvatar
                   src={selectedPeer.avatar_url}
                   name={selectedPeer.full_name}
                   size="sm"
                 />
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-zinc-900 dark:text-white">
+                    <span className="text-xs font-bold text-zinc-900 dark:text-white truncate">
                       {selectedPeer.full_name}
                     </span>
                     <PremiumBadge
@@ -206,7 +227,7 @@ export default function ChatHubPage() {
               </div>
 
               {/* Message Log */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2.5">
                 {loadingPeerMessages ? (
                   <LoadingRows rows={3} />
                 ) : peerMessages.length === 0 ? (
@@ -226,7 +247,7 @@ export default function ChatHubPage() {
                             : "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 rounded-tl-none border border-black/[0.05] dark:border-white/[0.05]"
                         }`}
                       >
-                        <p>{m.content}</p>
+                        <p className="break-words">{m.content}</p>
                         <div
                           className={`text-[9px] mt-1 font-mono flex items-center gap-1 ${
                             m.is_me

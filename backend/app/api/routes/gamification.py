@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -133,11 +134,11 @@ async def get_my_gamification_summary(
         try:
             week_start = (utcnow() - timedelta(days=utcnow().weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
             top_xp_res = await db.execute(
-                select(StudentXP.student_id, func.sum(StudentXP.amount).label("sum_xp"))
-                .join(StudentProfile, StudentProfile.id == StudentXP.student_id)
-                .where(StudentProfile.group_id == profile.group_id, StudentXP.created_at >= week_start)
-                .group_by(StudentXP.student_id)
-                .order_by(func.sum(StudentXP.amount).desc())
+                select(XPTransaction.student_id, func.sum(XPTransaction.amount).label("sum_xp"))
+                .join(StudentProfile, StudentProfile.id == XPTransaction.student_id)
+                .where(StudentProfile.group_id == profile.group_id, XPTransaction.created_at >= week_start)
+                .group_by(XPTransaction.student_id)
+                .order_by(func.sum(XPTransaction.amount).desc())
                 .limit(3)
             )
             top_xp_students = [r[0] for r in top_xp_res.all()]
@@ -466,7 +467,14 @@ async def record_vocab_practice(
                 attempt_count = 1
                 best_pct = score_pct
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Vocabulary practice record conflict. Please retry.",
+        ) from exc
 
     return {
         "status": "success",
@@ -492,6 +500,14 @@ async def teacher_override_task_lock(
     """
     Teacher can manually override/unlock a sequential task for a student.
     """
+    student_exists = (await db.execute(select(StudentProfile.id).where(StudentProfile.id == body.student_id))).scalar_one_or_none()
+    if student_exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
+
+    assignment_exists = (await db.execute(select(Assignment.id).where(Assignment.id == body.assignment_id))).scalar_one_or_none()
+    if assignment_exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+
     existing = (
         await db.execute(
             select(TaskLockOverride).where(
@@ -513,7 +529,14 @@ async def teacher_override_task_lock(
         )
         db.add(override)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Task lock override conflict. Please retry.",
+        ) from exc
     return {"status": "success", "is_unlocked": body.is_unlocked}
 
 
@@ -528,6 +551,10 @@ async def confirm_student_of_the_week(
     Teacher confirms Student of the Week for a group.
     Awards +50 to +100 ⭐ (configurable) and persists winner. Cannot duplicate in same week.
     """
+    group_exists = (await db.execute(select(Group.id).where(Group.id == group_id))).scalar_one_or_none()
+    if group_exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
+
     now = utcnow()
     week_key = f"{now.year}-W{now.isocalendar()[1]}"
 
@@ -591,7 +618,14 @@ async def confirm_student_of_the_week(
         icon="👑",
     )
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Student of the Week for {week_key} has already been awarded in this group.",
+        ) from exc
     return SotwOut(
         group_id=group_id,
         student_id=body.student_id,
@@ -739,7 +773,7 @@ async def get_teacher_group_report(
         "locked_students": locked_students,
         "student_of_the_week": {
             "student_id": str(sotw_winner.student_id),
-            "student_name": sotw_winner.student.full_name,
+            "student_name": sotw_winner.student.full_name if sotw_winner.student else "Student",
             "stars_awarded": sotw_winner.stars_awarded,
             "reason": sotw_winner.reason,
         }

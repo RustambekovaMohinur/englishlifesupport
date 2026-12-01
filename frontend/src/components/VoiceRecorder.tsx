@@ -22,6 +22,7 @@ export function VoiceRecorder({
 
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   // Initialize existingAudio URL if supplied
   useEffect(() => {
@@ -43,17 +44,28 @@ export function VoiceRecorder({
     return () => clearInterval(interval);
   }, [recording]);
 
-  // Clean up resources on unmount
+  // Revoke object URL when audioUrl changes or unmounts
   useEffect(() => {
     return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-      }
       if (audioUrl) {
         URL.revokeObjectURL(audioUrl);
       }
     };
   }, [audioUrl]);
+
+  // Clean up mic stream and AudioContext on unmount only
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
 
   const startRecording = async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -67,9 +79,14 @@ export function VoiceRecorder({
 
     // Explicit AudioContext activation on user gesture for iOS Safari (WebKit)
     try {
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
       const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioContextClass) {
         const audioCtx = new AudioContextClass();
+        audioCtxRef.current = audioCtx;
         if (audioCtx.state === "suspended") {
           await audioCtx.resume();
         }
@@ -134,6 +151,10 @@ export function VoiceRecorder({
             streamRef.current.getTracks().forEach((track) => track.stop());
             streamRef.current = null;
           }
+          if (audioCtxRef.current) {
+            audioCtxRef.current.close().catch(() => {});
+            audioCtxRef.current = null;
+          }
           return;
         }
 
@@ -160,6 +181,10 @@ export function VoiceRecorder({
         if (streamRef.current) {
           streamRef.current.getTracks().forEach((track) => track.stop());
           streamRef.current = null;
+        }
+        if (audioCtxRef.current) {
+          audioCtxRef.current.close().catch(() => {});
+          audioCtxRef.current = null;
         }
       };
 
@@ -210,8 +235,8 @@ export function VoiceRecorder({
 
   return (
     <div className="rounded-xl border border-neutral-200 dark:border-zinc-800 bg-neutral-50/50 dark:bg-zinc-900/40 p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-neutral-800 dark:text-zinc-200">🎙️ Speaking Submission (Audio Record)</span>
           {recording && (
             <span className="flex items-center gap-1.5 rounded-full bg-red-100 dark:bg-red-950/40 px-2.5 py-0.5 text-xs font-semibold text-red-600 dark:text-red-400 animate-pulse">

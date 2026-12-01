@@ -94,10 +94,14 @@ export default function StudentProfilePage() {
 
   const copyParentLink = () => {
     if (!parentLink?.telegram_link) return;
-    navigator.clipboard.writeText(parentLink.telegram_link);
-    setIsCopied(true);
-    toast.success("Link copied to clipboard!");
-    setTimeout(() => setIsCopied(false), 2500);
+    navigator.clipboard
+      ?.writeText(parentLink.telegram_link)
+      .then(() => {
+        setIsCopied(true);
+        toast.success("Link copied to clipboard!");
+        setTimeout(() => setIsCopied(false), 2500);
+      })
+      .catch(() => {});
   };
 
   const handleUnlinkParent = async () => {
@@ -117,10 +121,14 @@ export default function StudentProfilePage() {
 
   const copyStudentLink = () => {
     if (!studentLink?.telegram_link) return;
-    navigator.clipboard.writeText(studentLink.telegram_link);
-    setIsStudentCopied(true);
-    toast.success("Student bot link copied to clipboard!");
-    setTimeout(() => setIsStudentCopied(false), 2500);
+    navigator.clipboard
+      ?.writeText(studentLink.telegram_link)
+      .then(() => {
+        setIsStudentCopied(true);
+        toast.success("Student bot link copied to clipboard!");
+        setTimeout(() => setIsStudentCopied(false), 2500);
+      })
+      .catch(() => {});
   };
 
   const handleUnlinkStudent = async () => {
@@ -159,6 +167,7 @@ export default function StudentProfilePage() {
     try {
       const updated = await uploadMyAvatar(file);
       setProfile(updated);
+      updateUser({ avatar_url: updated.avatar_url });
       toast.success("Profile photo updated!");
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "Failed to upload profile photo");
@@ -174,6 +183,7 @@ export default function StudentProfilePage() {
     try {
       const updated = await removeMyAvatar();
       setProfile(updated);
+      updateUser({ avatar_url: updated.avatar_url ?? null });
       toast.success("Profile photo removed");
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "Failed to remove profile photo");
@@ -379,15 +389,15 @@ export default function StudentProfilePage() {
 
         {/* Profile Details List */}
         <div className="divide-y divide-zinc-100 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800 pt-2 text-sm">
-          <div className="flex justify-between py-2.5">
+          <div className="flex flex-wrap justify-between gap-2 py-2.5">
             <span className="text-zinc-500 dark:text-zinc-400">Username</span>
-            <span className="font-semibold text-zinc-800 dark:text-zinc-200 font-mono">@{profile.username}</span>
+            <span className="font-semibold text-zinc-800 dark:text-zinc-200 font-mono break-all">@{profile.username}</span>
           </div>
-          <div className="flex justify-between py-2.5">
+          <div className="flex flex-wrap justify-between gap-2 py-2.5">
             <span className="text-zinc-500 dark:text-zinc-400">Telegram / Phone</span>
-            <span className="font-medium text-zinc-800 dark:text-zinc-200">{profile.telegram_username || profile.phone || "—"}</span>
+            <span className="font-medium text-zinc-800 dark:text-zinc-200 break-all">{profile.telegram_username || profile.phone || "—"}</span>
           </div>
-          <div className="flex justify-between py-2.5">
+          <div className="flex flex-wrap justify-between gap-2 py-2.5">
             <span className="text-zinc-500 dark:text-zinc-400">Assigned Cohort / Group</span>
             <div className="text-right">
               <span className="font-semibold text-zinc-800 dark:text-zinc-200 block">
@@ -400,15 +410,15 @@ export default function StudentProfilePage() {
               )}
             </div>
           </div>
-          <div className="flex justify-between py-2.5">
+          <div className="flex flex-wrap justify-between gap-2 py-2.5">
             <span className="text-zinc-500 dark:text-zinc-400">English Proficiency Level</span>
             <span className="font-medium capitalize text-zinc-800 dark:text-zinc-200">
               {profile.english_level?.replace("_", " ") || "—"}
             </span>
           </div>
-          <div className="flex justify-between py-2.5">
+          <div className="flex flex-wrap justify-between gap-2 py-2.5">
             <span className="text-zinc-500 dark:text-zinc-400">Candidate ID</span>
-            <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500">{profile.user_id}</span>
+            <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500 break-all">{profile.user_id}</span>
           </div>
         </div>
 
@@ -469,12 +479,12 @@ export default function StudentProfilePage() {
           {parentLink?.is_parent_linked ? (
             <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-transparent dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-transparent border-2 border-emerald-400/60 dark:border-emerald-600/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
               <div className="space-y-1 text-xs">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-lg">👨‍👩‍👧</span>
-                  <p className="font-bold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5">
-                    <span>Connected Parent: <strong>{parentLink.parent_name || `@${parentLink.parent_telegram_username}` || "Telegram User"}</strong></span>
+                  <p className="font-bold text-emerald-950 dark:text-emerald-100 flex flex-wrap items-center gap-1.5">
+                    <span>Connected Parent: <strong>{parentLink.parent_name || (parentLink.parent_telegram_username ? `@${parentLink.parent_telegram_username}` : "Telegram User")}</strong></span>
                     {parentLink.parent_telegram_username && (
-                      <span className="font-mono text-emerald-700 dark:text-emerald-300 font-normal">
+                      <span className="font-mono text-emerald-700 dark:text-emerald-300 font-normal break-all">
                         (@{parentLink.parent_telegram_username})
                       </span>
                     )}
@@ -629,7 +639,7 @@ export default function StudentProfilePage() {
       {/* Edit Profile Modal */}
       {isEditing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="card w-full max-w-md space-y-4">
+          <div className="card w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <h3 className="text-lg font-bold text-zinc-900 dark:text-white">Edit Profile</h3>
               <button
@@ -752,7 +762,7 @@ export default function StudentProfilePage() {
       {/* Change Password Modal */}
       {isPasswordModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="card w-full max-w-md space-y-4">
+          <div className="card w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                 <span>🔑</span>

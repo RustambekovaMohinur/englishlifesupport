@@ -504,11 +504,3 @@ async def chat_with_ai(
         status_code=status.HTTP_400_BAD_REQUEST,
         detail="AI Chat has been disabled. Please use peer and instructor messaging.",
     )
-
-
-@router.get("/ai/history", response_model=list[AIChatMessageOut], summary="Get AI chat history (Disabled)")
-async def get_ai_chat_history(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    return []

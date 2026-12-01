@@ -44,7 +44,7 @@ export default function StudentResultsPage() {
                 <tr key={s.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition align-top">
                   <td className="py-3.5 px-4 font-medium text-zinc-900 dark:text-white">{s.assignment_title}</td>
                   <td className="py-3.5 px-4 font-bold font-mono text-brand-600 dark:text-brand-400">{s.grade!.score}/10</td>
-                  <td className="py-3.5 px-4 text-amber-500 font-mono">{"⭐".repeat(Math.min(10, s.grade!.stars))}</td>
+                  <td className="py-3.5 px-4 text-amber-500 font-mono">{"⭐".repeat(Math.max(0, Math.min(10, Number(s.grade!.stars) || 0)))}</td>
                   <td className="py-3.5 px-4 max-w-xs text-zinc-600 dark:text-zinc-400">{s.grade!.feedback ?? "—"}</td>
                   <td className="py-3.5 px-4 text-zinc-500 dark:text-zinc-400 font-mono text-xs">{format(new Date(s.grade!.graded_at), "MMM d, yyyy")}</td>
                 </tr>
