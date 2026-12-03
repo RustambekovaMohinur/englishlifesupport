@@ -369,24 +369,20 @@ export const submitHomework = (
   }
 
   // Documents: send "document_file" and "doc_file"
-  const documentFile = doc_file || (file && !audioBlobOrFile && !(file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(file.name)) ? file : null);
+  const documentFile = doc_file || (file && !audioBlobOrFile && !(file.type.startsWith("image/") || /\.(png|jpe?g|jfif|webp|gif|heic|heif|avif|bmp|svg)$/i.test(file.name)) ? file : null);
   if (!storage_url && documentFile && documentFile instanceof File && documentFile.size > 0) {
     formData.append("document_file", documentFile);
     formData.append("doc_file", documentFile);
   }
 
-  // Images: append under 'images' and handle legacy primary 'file'
-  const attachedPhotos = (images && images.length > 0) ? images : (file && !audioBlobOrFile && !documentFile && (file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(file.name)) ? [file] : []);
+  // Images: append under 'images' cleanly without duplicating the first photo under 'file'
+  const attachedPhotos = (images && images.length > 0) ? images : (file && !audioBlobOrFile && !documentFile && (file.type.startsWith("image/") || /\.(png|jpe?g|jfif|webp|gif|heic|heif|avif|bmp|svg)$/i.test(file.name)) ? [file] : []);
   if (attachedPhotos && attachedPhotos.length > 0) {
     attachedPhotos.forEach((photo) => {
       if (photo instanceof File && photo.size > 0) {
         formData.append("images", photo);
       }
     });
-    // If legacy backend expects the first photo as 'file':
-    if (attachedPhotos[0] instanceof File && attachedPhotos[0].size > 0) {
-      formData.append("file", attachedPhotos[0]);
-    }
   } else if (file && file instanceof File && file.size > 0 && !audioBlobOrFile && !documentFile && !storage_url) {
     formData.append("file", file);
   }

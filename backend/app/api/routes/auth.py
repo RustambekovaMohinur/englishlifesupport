@@ -331,7 +331,7 @@ async def get_login_payload(request: Request) -> LoginRequest:
     response_model=TokenResponse,
     openapi_extra={"requestBody": {"content": {"application/json": {"schema": LoginRequest.model_json_schema()}}}},
 )
-@limiter.limit("60/minute")
+@limiter.limit("200/minute")
 async def login(
     request: Request,
     body: LoginRequest = Depends(get_login_payload),
@@ -475,7 +475,14 @@ async def login(
         return await _issue_tokens(db, user, request.headers.get("user-agent"))
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
+        from app.db.session import is_db_quota_error
+        if is_db_quota_error(exc):
+            logger.warning("Transient DB connection/cold-start error during login: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Server is waking up. Please wait 3 seconds and tap Login again.",
+            )
         logger.exception("Unexpected error during login")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -484,7 +491,7 @@ async def login(
 
 
 @router.post("/refresh", response_model=AccessTokenResponse)
-@limiter.limit("60/minute")
+@limiter.limit("200/minute")
 async def refresh(request: Request, body: dict, db: AsyncSession = Depends(get_db)):
     """
     Accepts {"refresh_token": "..."}. Validates the token signature/expiry,

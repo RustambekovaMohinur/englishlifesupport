@@ -356,7 +356,7 @@ function GradeModal({
     existing.forEach((img, idx) => {
       list.push({
         id: img.id || `img-${idx}`,
-        url: img.url || img.file_url || `/api/submissions/${currentSub.id}/files/${img.id}`,
+        url: img.url || img.file_url || `/api/v1/submissions/${currentSub.id}/images/${img.id}`,
         file_url: img.file_url || img.url,
         original_name: img.original_name || `Notebook Page ${idx + 1}`,
       });
@@ -364,13 +364,13 @@ function GradeModal({
 
     if (currentSub.file_url) {
       const isImg = (
-        /\.(jpe?g|png|webp|gif|svg|bmp)$/i.test(currentSub.file_original_name || currentSub.file_url) ||
+        /\.(jpe?g|jfif|png|webp|gif|svg|bmp|heic|heif|avif)(\?.*)?$/i.test(currentSub.file_original_name || currentSub.file_url) ||
         Boolean(currentSub.file_content_type && currentSub.file_content_type.startsWith("image/"))
       );
       if (isImg) {
         const fileFullUrl = currentSub.file_url.startsWith("http")
           ? currentSub.file_url
-          : `/api/submissions/${currentSub.id}/file`;
+          : `/api/v1/submissions/${currentSub.id}/file`;
         const alreadyInList = list.some((item) => (item.file_url && item.file_url === currentSub.file_url) || item.url === fileFullUrl);
         if (!alreadyInList) {
           list.unshift({
@@ -391,7 +391,7 @@ function GradeModal({
     const url = currentSub.file_url.toLowerCase();
     const mime = (currentSub.file_content_type || "").toLowerCase();
     return (
-      /\.(mp3|wav|ogg|webm|m4a|aac|flac|opus|3gp)$/i.test(name || url) ||
+      /\.(mp3|wav|ogg|webm|m4a|aac|flac|opus|3gp)(\?.*)?$/i.test(name || url) ||
       mime.startsWith("audio/") ||
       name.includes("voice") ||
       name.includes("audio") ||
@@ -406,12 +406,14 @@ function GradeModal({
     if (!currentSub?.file_url) return false;
     const name = (currentSub.file_original_name || "").toLowerCase();
     const mime = (currentSub.file_content_type || "").toLowerCase();
-    return /\.pdf$/i.test(name) || mime === "application/pdf" || currentSub.file_url.toLowerCase().endsWith(".pdf");
+    return /\.pdf(\?.*)?$/i.test(name) || mime === "application/pdf" || /\.pdf(\?.*)?$/i.test(currentSub.file_url.toLowerCase());
   }, [currentSub]);
 
   const isOtherDoc = useMemo(() => {
     if (!currentSub?.file_url) return false;
-    const isImg = /\.(jpe?g|png|webp|gif|svg|bmp)$/i.test(currentSub.file_original_name || currentSub.file_url);
+    const isImg =
+      /\.(jpe?g|jfif|png|webp|gif|svg|bmp|heic|heif|avif)(\?.*)?$/i.test(currentSub.file_original_name || currentSub.file_url) ||
+      Boolean(currentSub.file_content_type && currentSub.file_content_type.startsWith("image/"));
     return !isImg && !isAudioFile && !isPdfFile;
   }, [currentSub, isAudioFile, isPdfFile]);
 

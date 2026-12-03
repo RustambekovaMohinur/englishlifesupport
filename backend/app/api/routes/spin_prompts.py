@@ -58,7 +58,7 @@ async def _resolve_creator_user_id(db: AsyncSession, current_user: User) -> uuid
     if existing:
         return existing.id
     teacher_user = (
-        await db.execute(select(User.id).where(User.role.in_([UserRole.TEACHER, UserRole.ADMIN])).limit(1))
+        await db.execute(select(User.id).where(User.role == UserRole.TEACHER).limit(1))
     ).scalar_one_or_none()
     if teacher_user:
         return teacher_user

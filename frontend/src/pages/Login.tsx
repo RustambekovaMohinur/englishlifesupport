@@ -23,7 +23,20 @@ export default function LoginPage() {
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const user = await login(username, password);
+      const cleanUser = username.trim();
+      let user;
+      try {
+        user = await login(cleanUser, password);
+      } catch (firstErr: any) {
+        const st = firstErr?.response?.status;
+        const isTransient = !st || st === 502 || st === 503 || st === 504;
+        if (isTransient) {
+          await new Promise((r) => setTimeout(r, 1500));
+          user = await login(cleanUser, password);
+        } else {
+          throw firstErr;
+        }
+      }
       if (user.username === "admin2010" || user.role === "admin") {
         localStorage.setItem("el_admin_auth", "true");
         localStorage.setItem("el_admin_token", tokenStorage.getAccess() || "");
@@ -41,7 +54,7 @@ export default function LoginPage() {
         }
         if (err.response?.data) {
           const data = err.response.data;
-          const errObj = data.error;
+          const errObj = data.error || (typeof data.detail === "object" ? data.detail : null);
           if (errObj && errObj.code) {
             if (errObj.code === "ACCOUNT_PENDING_APPROVAL") {
               const msg = errObj.message || "Your account is waiting for teacher approval.";
@@ -56,14 +69,14 @@ export default function LoginPage() {
               return;
             }
           }
-          const message = data.detail ?? "Invalid username or password";
+          const message = typeof data.detail === "string" ? data.detail : data.detail?.message ?? "Invalid username or password";
           const finalMsg = typeof message === "string" ? message : "Invalid username or password";
           setErrorMessage(finalMsg);
           toast.error(finalMsg);
           return;
         }
       }
-      const genericMsg = "Something went wrong. Please check your connection and try again.";
+      const genericMsg = "Server is waking up or connection dropped. Please tap Login again.";
       setErrorMessage(genericMsg);
       toast.error(genericMsg);
     } finally {

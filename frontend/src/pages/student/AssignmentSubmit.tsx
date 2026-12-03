@@ -593,12 +593,12 @@ export default function StudentAssignmentSubmitPage() {
 
     setIsSubmitting(true);
     try {
-      // Ensure all images are compressed before submission
+      // Ensure all images are compressed cleanly before mobile upload (under ~450KB each)
       const finalImages: File[] = [];
       for (const img of submissionImages) {
-        if (img.size > 800 * 1024) {
+        if (img.size > 450 * 1024) {
           try {
-            const comp = await compressImage(img, 1280, 0.78);
+            const comp = await compressImage(img, 1200, 0.74);
             finalImages.push(comp);
           } catch {
             finalImages.push(img);
@@ -659,17 +659,31 @@ export default function StudentAssignmentSubmitPage() {
         }
       }
 
-      await submitHomework(
-        assignment.id,
-        combinedText,
-        directStorageUrl ? null : primaryFile,
-        finalImages,
-        directStorageUrl ? null : (voiceFile && voiceFile.size > 0 ? voiceFile : null),
-        directStorageUrl ? null : docFile,
-        directStorageUrl,
-        directFileName,
-        tabSwitchCount
-      );
+      const doSubmit = () =>
+        submitHomework(
+          assignment.id,
+          combinedText,
+          directStorageUrl ? null : primaryFile,
+          finalImages,
+          directStorageUrl ? null : (voiceFile && voiceFile.size > 0 ? voiceFile : null),
+          directStorageUrl ? null : docFile,
+          directStorageUrl,
+          directFileName,
+          tabSwitchCount
+        );
+
+      try {
+        await doSubmit();
+      } catch (firstErr: any) {
+        const st = firstErr?.response?.status;
+        const isTransient = !st || st === 502 || st === 503 || st === 504;
+        if (isTransient) {
+          await new Promise((r) => setTimeout(r, 1500));
+          await doSubmit();
+        } else {
+          throw firstErr;
+        }
+      }
 
       // Clean up saved draft on successful submission
       try {
@@ -713,7 +727,7 @@ export default function StudentAssignmentSubmitPage() {
       } else if (err?.message && !err.message.includes("Network Error")) {
         errorMsg = `An error occurred: ${err.message}`;
       } else {
-        errorMsg = "Failed to submit assignment. Please try again.";
+        errorMsg = "Connection interrupted while uploading your homework. Please check your internet connection and try again.";
       }
 
       toast.error(errorMsg, { id: "submit-homework-error", duration: 5000 });

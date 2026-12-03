@@ -288,22 +288,41 @@ class StorageService:
         """Asynchronously check if an object exists in B2."""
         return await asyncio.to_thread(self._sync_exists, object_key)
 
-    def _sync_generate_presigned_url(self, object_key: str, expires_in: int = 3600) -> str:
+    def _sync_generate_presigned_url(
+        self,
+        object_key: str,
+        expires_in: int = 3600,
+        content_type: Optional[str] = None,
+        inline: bool = True,
+    ) -> str:
         norm_key = object_key.replace("\\", "/").lstrip("/")
         client = self.get_s3_client()
+        params: dict = {"Bucket": self.bucket_name, "Key": norm_key}
+        if inline:
+            params["ResponseContentDisposition"] = "inline"
+        if content_type and content_type != "application/octet-stream":
+            params["ResponseContentType"] = content_type
         try:
             return client.generate_presigned_url(
                 "get_object",
-                Params={"Bucket": self.bucket_name, "Key": norm_key},
+                Params=params,
                 ExpiresIn=expires_in,
             )
         except Exception as e:
             logger.error("B2 presigned URL generation failed for key '%s': %s", norm_key, e)
             raise StorageError(f"Failed to generate presigned URL: {e}") from e
 
-    async def generate_presigned_url(self, object_key: str, expires_in: int = 3600) -> str:
-        """Generates a presigned GET URL for a private B2 object (default 1 hour / 3600s TTL)."""
-        return await asyncio.to_thread(self._sync_generate_presigned_url, object_key, expires_in)
+    async def generate_presigned_url(
+        self,
+        object_key: str,
+        expires_in: int = 3600,
+        content_type: Optional[str] = None,
+        inline: bool = True,
+    ) -> str:
+        """Generates a presigned GET URL for a private B2 object with inline rendering headers."""
+        return await asyncio.to_thread(
+            self._sync_generate_presigned_url, object_key, expires_in, content_type, inline
+        )
 
     def generate_presigned_upload_url(
         self, object_name: str, content_type: str = "application/octet-stream", expires_in: int = 3600

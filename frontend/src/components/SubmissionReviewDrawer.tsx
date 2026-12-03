@@ -196,13 +196,20 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
   }
 
   const isAudio = Boolean(
-    submission?.file_original_name &&
-      /\.(mp3|wav|m4a|aac|ogg|webm)$/i.test(submission.file_original_name)
+    submission?.file_url &&
+      (/\.(mp3|wav|m4a|aac|ogg|webm|flac|opus|3gp)(\?.*)?$/i.test(
+        submission.file_original_name || submission.file_url
+      ) ||
+        Boolean(submission.file_content_type && submission.file_content_type.startsWith("audio/")))
   );
 
   const isImageFile = Boolean(
-    submission?.file_original_name &&
-      /\.(jpg|jpeg|png|gif|webp|heic|heif|bmp|svg)$/i.test(submission.file_original_name)
+    submission?.file_url &&
+      !isAudio &&
+      (/\.(jpe?g|jfif|png|gif|webp|heic|heif|avif|bmp|svg)(\?.*)?$/i.test(
+        submission.file_original_name || submission.file_url
+      ) ||
+        Boolean(submission.file_content_type && submission.file_content_type.startsWith("image/")))
   );
 
   return (

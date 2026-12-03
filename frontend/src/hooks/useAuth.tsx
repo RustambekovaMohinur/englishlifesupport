@@ -1,8 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import { CurrentUser } from "@/types";
-import { tokenStorage } from "@/services/api";
+import { CurrentUser, UserProfileOut } from "@/types";
+import { api, tokenStorage } from "@/services/api";
 import * as authService from "@/services/authService";
-import { getMyUnifiedProfile } from "@/services/lmsService";
 import { apiCache } from "@/services/apiCache";
 
 interface AuthContextValue {
@@ -29,7 +28,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const enrichUser = async (baseUser: CurrentUser): Promise<CurrentUser> => {
     try {
-      const profile = await getMyUnifiedProfile();
+      // Always fetch fresh /profile/me bypassing apiCache so switching accounts never leaks a previous user's name
+      const { data: profile } = await api.get<UserProfileOut>("/profile/me", {
+        headers: { "Cache-Control": "no-cache" },
+      });
+      if (profile && profile.role && baseUser.role && profile.role !== baseUser.role) {
+        return baseUser;
+      }
       return {
         ...baseUser,
         approval_status: profile.approval_status || baseUser.approval_status || "approved",
@@ -112,6 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (username: string, password: string) => {
+    // Clear any cached responses from a previous user before logging in
+    apiCache.invalidate();
     const res = await authService.login(username, password);
     const token = res?.access_token || res?.token || tokenStorage.getAccess();
     if (token) {
@@ -130,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     phone?: string,
     groupId?: string
   ) => {
+    apiCache.invalidate();
     const res = await authService.register(username, password, fullNameOrData, phone, groupId);
     const token = res?.access_token || res?.token || tokenStorage.getAccess();
     if (token) {

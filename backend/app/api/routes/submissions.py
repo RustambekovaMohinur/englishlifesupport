@@ -148,7 +148,7 @@ def _detect_audio_mime_type(filename: str = "", default_mime: str = "") -> str:
 def _detect_file_mime_type(filename: str = "", default_mime: str = "") -> str:
     fn = (filename or "").lower().split("?")[0].split("#")[0]
     dm = (default_mime or "").lower()
-    if fn.endswith(".jpg") or fn.endswith(".jpeg") or "jpeg" in dm or "jpg" in dm:
+    if fn.endswith(".jpg") or fn.endswith(".jpeg") or fn.endswith(".jfif") or "jpeg" in dm or "jpg" in dm:
         return "image/jpeg"
     if fn.endswith(".png") or "png" in dm:
         return "image/png"
@@ -158,6 +158,8 @@ def _detect_file_mime_type(filename: str = "", default_mime: str = "") -> str:
         return "image/gif"
     if fn.endswith(".heic") or fn.endswith(".heif") or "heic" in dm or "heif" in dm:
         return "image/heic"
+    if fn.endswith(".avif") or "avif" in dm:
+        return "image/avif"
     if fn.endswith(".svg") or "svg" in dm:
         return "image/svg+xml"
     if fn.endswith(".bmp") or "bmp" in dm:
@@ -328,6 +330,7 @@ def _submission_to_out(sub: Submission, vocab_attempt: VocabAttemptOut | None = 
 @router.post("", response_model=SubmissionOut, status_code=status.HTTP_201_CREATED)
 @router.post("/", response_model=SubmissionOut, status_code=status.HTTP_201_CREATED)
 async def submit_homework(
+    background_tasks: BackgroundTasks,
     assignment_id: str = Form(...),
     text_answer: str | None = Form(default=None),
     content: str | None = Form(default=None),
@@ -351,7 +354,6 @@ async def submit_homework(
     tab_switch_count: int = Form(default=0),
     verification_code: str | None = Form(default=None),
     profile: StudentProfile = Depends(get_current_student_profile),
-    background_tasks: BackgroundTasks = BackgroundTasks(),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -435,8 +437,11 @@ async def submit_homework(
             detail="Maximum 10 images allowed per submission",
         )
 
-    ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".bmp"}
-    ALLOWED_IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/bmp"}
+    ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif", ".svg", ".bmp", ".heic", ".heif", ".avif"}
+    ALLOWED_IMAGE_MIMES = {
+        "image/jpeg", "image/pjpeg", "image/png", "image/x-png", "image/webp",
+        "image/gif", "image/svg+xml", "image/bmp", "image/heic", "image/heif", "image/avif",
+    }
     ALLOWED_AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".webm", ".aac", ".flac", ".opus", ".oga", ".weba", ".3gp"}
     ALLOWED_AUDIO_MIMES = {
         "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
@@ -458,10 +463,10 @@ async def submit_homework(
     for img in valid_images:
         ext = Path(img.filename or "").suffix.lower()
         mime = (img.content_type or "").split(";")[0].strip().lower()
-        if ext not in ALLOWED_IMAGE_EXTS and mime not in ALLOWED_IMAGE_MIMES:
+        if ext not in ALLOWED_IMAGE_EXTS and mime not in ALLOWED_IMAGE_MIMES and not mime.startswith("image/"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Faqat rasm formatidagi fayllar qabul qilinadi (JPEG, PNG, WebP). '{img.filename}' qabul qilinmaydi.",
+                detail=f"Faqat rasm formatidagi fayllar qabul qilinadi (JPEG, PNG, WebP, HEIC). '{img.filename}' qabul qilinmaydi.",
             )
 
     # Validate primary_file (if provided): can be image, voice audio, or document (PDF/DOCX)
@@ -732,84 +737,88 @@ async def submit_homework(
             except Exception as e:
                 logger.warning("Error running verification code inspection: %s", e)
 
-    # Gamification calculations
-    if is_new_submission:
-        if is_late:
-            # -20 ⭐ late/missed deadline (idempotent, only applied once per assignment)
-            await award_stars(
-                db,
-                student_id=profile.id,
-                amount=-20,
-                reason=StarTransactionReason.LATE_PENALTY,
-                reference_id=str(assignment_uuid),
-                description=f"Late submission penalty for '{assignment.title}'",
-            )
-            # Check comeback achievement if student completed a previously late task
-            await check_comeback_achievement(db, profile.id, assignment_uuid)
-        else:
-            # +10 ⭐ on-time assignment completion
-            await award_stars(
-                db,
-                student_id=profile.id,
-                amount=10,
-                reason=StarTransactionReason.ON_TIME_SUBMISSION,
-                reference_id=str(assignment_uuid),
-                description=f"On-time completion for '{assignment.title}'",
-            )
-            # +25 XP for assignment completion
-            await award_xp(
-                db,
-                student_id=profile.id,
-                amount=25,
-                activity_type="assignment_completed",
-                reference_id=str(assignment_uuid),
-                description=f"XP for completing '{assignment.title}'",
-            )
-            # 100% completion awards 1 ⚡ lightning (idempotent, never duplicates)
-            await award_lightning(
-                db,
-                student_id=profile.id,
-                assignment_id=assignment_uuid,
-            )
-            # Unlock assignment completion achievement
-            await unlock_achievement(
-                db,
-                student_id=profile.id,
-                badge_key="first_assignment",
-                title="Homework Hero",
-                description="Completed and submitted an assignment on time!",
-                icon="📝",
-            )
-
-            # Early submission check: submitted at least 24 hours before deadline gives +5 ⭐ and Early Bird
-            if as_utc(assignment.deadline) - now >= timedelta(hours=24):
-                awarded_early = await award_stars(
-                    db,
-                    student_id=profile.id,
-                    amount=5,
-                    reason=StarTransactionReason.EARLY_SUBMISSION,
-                    reference_id=str(assignment_uuid),
-                    description=f"Early bird bonus for '{assignment.title}'",
-                )
-                if awarded_early:
+    # Gamification calculations (non-fatal: never block homework submission on a gamification hiccup)
+    try:
+        async with db.begin_nested():
+            if is_new_submission:
+                if is_late:
+                    # -20 ⭐ late/missed deadline (idempotent, only applied once per assignment)
+                    await award_stars(
+                        db,
+                        student_id=profile.id,
+                        amount=-20,
+                        reason=StarTransactionReason.LATE_PENALTY,
+                        reference_id=str(assignment_uuid),
+                        description=f"Late submission penalty for '{assignment.title}'",
+                    )
+                    # Check comeback achievement if student completed a previously late task
+                    await check_comeback_achievement(db, profile.id, assignment_uuid)
+                else:
+                    # +10 ⭐ on-time assignment completion
+                    await award_stars(
+                        db,
+                        student_id=profile.id,
+                        amount=10,
+                        reason=StarTransactionReason.ON_TIME_SUBMISSION,
+                        reference_id=str(assignment_uuid),
+                        description=f"On-time completion for '{assignment.title}'",
+                    )
+                    # +25 XP for assignment completion
+                    await award_xp(
+                        db,
+                        student_id=profile.id,
+                        amount=25,
+                        activity_type="assignment_completed",
+                        reference_id=str(assignment_uuid),
+                        description=f"XP for completing '{assignment.title}'",
+                    )
+                    # 100% completion awards 1 ⚡ lightning (idempotent, never duplicates)
+                    await award_lightning(
+                        db,
+                        student_id=profile.id,
+                        assignment_id=assignment_uuid,
+                    )
+                    # Unlock assignment completion achievement
                     await unlock_achievement(
                         db,
                         student_id=profile.id,
-                        badge_key="early_bird",
-                        title="Early Bird",
-                        description="Submitted homework at least 24 hours before deadline!",
-                        icon="🚀",
+                        badge_key="first_assignment",
+                        title="Homework Hero",
+                        description="Completed and submitted an assignment on time!",
+                        icon="📝",
                     )
 
-            # Update ⚡ streak
-            await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))
+                    # Early submission check: submitted at least 24 hours before deadline gives +5 ⭐ and Early Bird
+                    if as_utc(assignment.deadline) - now >= timedelta(hours=24):
+                        awarded_early = await award_stars(
+                            db,
+                            student_id=profile.id,
+                            amount=5,
+                            reason=StarTransactionReason.EARLY_SUBMISSION,
+                            reference_id=str(assignment_uuid),
+                            description=f"Early bird bonus for '{assignment.title}'",
+                        )
+                        if awarded_early:
+                            await unlock_achievement(
+                                db,
+                                student_id=profile.id,
+                                badge_key="early_bird",
+                                title="Early Bird",
+                                description="Submitted homework at least 24 hours before deadline!",
+                                icon="🚀",
+                            )
 
-            # Check Perfect Week
-            if profile.group_id:
-                await check_and_award_perfect_week(db, profile.id, profile.group_id)
-    else:
-        # On resubmission/update, maintain streak without duplicating stars/XP
-        await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))
+                    # Update ⚡ streak
+                    await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))
+
+                    # Check Perfect Week
+                    if profile.group_id:
+                        await check_and_award_perfect_week(db, profile.id, profile.group_id)
+            else:
+                # On resubmission/update, maintain streak without duplicating stars/XP
+                await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))
+    except Exception as gam_exc:
+        logger.warning("Non-fatal gamification error during submit_homework for student %s: %s", profile.id, gam_exc)
 
     try:
         await db.commit()
@@ -1237,7 +1246,12 @@ async def download_submission_file(
         try:
             storage_service = get_storage_service()
             if getattr(storage_service, "is_configured", False):
-                presigned_url = await storage_service.generate_presigned_url(norm_key, expires_in=7200)
+                presigned_url = await storage_service.generate_presigned_url(
+                    norm_key,
+                    expires_in=7200,
+                    content_type=media_type,
+                    inline=is_previewable,
+                )
                 return RedirectResponse(
                     url=presigned_url,
                     status_code=status.HTTP_307_TEMPORARY_REDIRECT,
@@ -1640,13 +1654,27 @@ async def get_submission_image(
             },
         )
 
-    # Fast Path: Redirect to Backblaze B2 presigned URL for direct high-speed CDN delivery
+    media_type = _detect_file_mime_type(f"{orig_name or ''} {target_path or ''}", content_type or "")
+    is_previewable = (
+        media_type.startswith("image/")
+        or media_type.startswith("audio/")
+        or media_type.startswith("video/")
+        or media_type == "application/pdf"
+    )
+    disposition = "inline" if is_previewable else "attachment"
+
+    # Fast Path: Redirect to Backblaze B2 presigned URL for direct high-speed inline CDN delivery
     if redirect:
         norm_key = target_path.replace("\\", "/").lstrip("/")
         try:
             storage_service = get_storage_service()
             if getattr(storage_service, "is_configured", False):
-                presigned_url = await storage_service.generate_presigned_url(norm_key, expires_in=7200)
+                presigned_url = await storage_service.generate_presigned_url(
+                    norm_key,
+                    expires_in=7200,
+                    content_type=media_type,
+                    inline=is_previewable,
+                )
                 return RedirectResponse(
                     url=presigned_url,
                     status_code=status.HTTP_307_TEMPORARY_REDIRECT,
@@ -1661,11 +1689,11 @@ async def get_submission_image(
             logger.warning("B2 presigned redirect failed for attachment %s: %s", image_id, e)
 
     path = await resolve_submission_file_async(target_path, db=db, fallback_name=orig_name)
-    media_type = _detect_file_mime_type(orig_name or "", content_type or "")
     return FileResponse(
         path=path,
         media_type=media_type,
         filename=orig_name or "attachment",
+        content_disposition_type=disposition,
         headers={
             "Accept-Ranges": "bytes",
             "Cache-Control": "private, max-age=86400, immutable",
