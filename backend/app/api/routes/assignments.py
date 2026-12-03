@@ -731,16 +731,12 @@ async def _build_student_assignments(
             is_locked = False
             lock_reason = None
         elif submission is not None:
-            # If student has already submitted this task, it can never be locked!
+            # If THIS student has already submitted this task, it can never be locked!
             is_locked = False
             lock_reason = None
         else:
+            # Strict per-student explicit prerequisite check (NO implicit N-1 chain locking!)
             assign_cycle = getattr(assignment, "cycle_number", 1) or 1
-            c_list = cycle_assignments_map.get(assign_cycle, [])
-            idx = next((i for i, a in enumerate(c_list) if a.id == assignment.id), None)
-
-            if not prereq_id and idx is not None and idx > 0:
-                prereq_id = c_list[idx - 1].id
 
             if prereq_id and prereq_id != assignment.id:
                 prereq = assign_map.get(prereq_id)
@@ -766,8 +762,8 @@ async def _build_student_assignments(
                 is_locked = False
                 lock_reason = None
 
-        # Check time-based / curriculum-offset release
-        if not is_locked and submission is None:
+        # Check time-based / curriculum-offset release (respects teacher unlock/exemption override!)
+        if not is_locked and submission is None and not is_ovr_unlocked and not is_ovr_exempted:
             assign_unlock_at = getattr(assignment, "unlock_at", None)
             if assign_unlock_at and now < ensure_utc(assign_unlock_at):
                 is_locked = True

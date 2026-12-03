@@ -134,6 +134,11 @@ export interface GroupStudentDetail {
   total_cycle_count?: number;
   cycle_completion_percentage?: number;
   overdue_assignments_count?: number;
+  wordlist_submitted?: boolean;
+  wordlist_completed_sets?: number;
+  wordlist_total_sets?: number;
+  wordlist_latest_title?: string | null;
+  wordlist_best_score?: number | null;
   assignments: AssignmentItemOverview[];
 }
 

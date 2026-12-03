@@ -368,11 +368,8 @@ async def student_dashboard(
                 is_locked = False
                 lock_reason = None
                 if not is_sub and not is_ovr:
+                    # Strict per-student explicit prerequisite check (no implicit N-1 lock)
                     prereq_id = a.prerequisite_id
-                    if not prereq_id:
-                        idx = next((i for i, item in enumerate(all_cycle_sorted) if item.id == a.id), None)
-                        if idx is not None and idx > 0:
-                            prereq_id = all_cycle_sorted[idx - 1].id
                     if prereq_id and prereq_id != a.id:
                         prereq_ovr = override_map.get(prereq_id)
                         prereq_sat = (

@@ -504,7 +504,8 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
     student_ids = [s.id for s, _ in student_rows]
 
     submissions_map: dict[tuple[uuid.UUID, uuid.UUID], Submission] = {}
-    overrides_set: set[tuple[uuid.UUID, uuid.UUID]] = set()
+    overrides_unlocked_set: set[tuple[uuid.UUID, uuid.UUID]] = set()
+    overrides_exempted_set: set[tuple[uuid.UUID, uuid.UUID]] = set()
     if assignment_ids and student_ids:
         subs_res = await db.execute(
             select(Submission)
@@ -522,19 +523,58 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
 
         from app.models.gamification import TaskLockOverride
         ov_res = await db.execute(
-            select(TaskLockOverride.assignment_id, TaskLockOverride.student_id)
-            .where(
+            select(
+                TaskLockOverride.assignment_id,
+                TaskLockOverride.student_id,
+                TaskLockOverride.is_unlocked,
+                TaskLockOverride.is_exempted,
+            ).where(
                 TaskLockOverride.assignment_id.in_(assignment_ids),
                 TaskLockOverride.student_id.in_(student_ids),
-                TaskLockOverride.is_unlocked == True,
             )
         )
-        overrides_set = {(r[0], r[1]) for r in ov_res.all()}
+        for a_id, st_id, is_unl, is_exm in ov_res.all():
+            if is_unl or is_exm:
+                overrides_unlocked_set.add((a_id, st_id))
+            if is_exm:
+                overrides_exempted_set.add((a_id, st_id))
+
+    # Fetch group wordlist sets and per-student quiz attempts in bulk (zero N+1)
+    from app.models.wordlist import WordlistQuizAttempt, WordlistSet
+    wl_sets_res = await db.execute(
+        select(WordlistSet.id, WordlistSet.title)
+        .where(WordlistSet.group_id == group_id)
+        .order_by(WordlistSet.created_at.desc())
+    )
+    wl_sets = wl_sets_res.all()
+    wl_set_ids = [r[0] for r in wl_sets]
+    latest_wl_set_id = wl_sets[0][0] if wl_sets else None
+    latest_wl_title = wl_sets[0][1] if wl_sets else None
+    wl_total_sets = len(wl_sets)
+
+    # Map student_id -> {set_id -> best_score_percentage}
+    student_wl_scores: dict[uuid.UUID, dict[uuid.UUID, int]] = defaultdict(dict)
+    if wl_set_ids and student_ids:
+        wl_attempts_res = await db.execute(
+            select(
+                WordlistQuizAttempt.student_id,
+                WordlistQuizAttempt.set_id,
+                func.max(WordlistQuizAttempt.score_percentage),
+            )
+            .where(
+                WordlistQuizAttempt.set_id.in_(wl_set_ids),
+                WordlistQuizAttempt.student_id.in_(student_ids),
+            )
+            .group_by(WordlistQuizAttempt.student_id, WordlistQuizAttempt.set_id)
+        )
+        for st_id, set_id, best_sc in wl_attempts_res.all():
+            student_wl_scores[st_id][set_id] = int(best_sc or 0)
 
     student_details: list[GroupStudentDetail] = []
     for st_profile, st_user in student_rows:
         student_assignments: list[AssignmentItemOverview] = []
         active_completed_count = 0
+        active_exempted_count = 0
         overdue_count = 0
 
         for a in assignments:
@@ -547,6 +587,7 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
             a_cycle = getattr(a, "cycle_number", 1) or 1
             is_past_dl = as_utc(a.deadline) < now_dt
             is_active_cohort_task = a.id in active_assignment_ids
+            is_exempted = (a.id, st_profile.id) in overrides_exempted_set
 
             # A submission is valid if non-archived
             is_valid_sub = (
@@ -568,13 +609,19 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
                     active_completed_count += 1
             else:
                 comp_pct = 0
-                if is_past_dl and is_active_cohort_task:
+                if is_exempted and is_active_cohort_task:
+                    active_exempted_count += 1
+                elif is_past_dl and is_active_cohort_task:
                     overdue_count += 1
 
-            # Determine lock status
+            # Strict per-student prerequisite lock: ONLY locked for THIS student if explicit prerequisite_id
+            # is set (and != a.id), this student has not submitted it, and has no teacher override/exemption.
             is_locked = False
-            if a.prerequisite_id and not has_sub:
-                if (a.id, st_profile.id) not in overrides_set:
+            if a.prerequisite_id and a.prerequisite_id != a.id and not has_sub:
+                if (
+                    (a.id, st_profile.id) not in overrides_unlocked_set
+                    and (a.prerequisite_id, st_profile.id) not in overrides_unlocked_set
+                ):
                     prereq_sub = submissions_map.get((a.prerequisite_id, st_profile.id))
                     prereq_active = (
                         prereq_sub is not None
@@ -601,17 +648,35 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
                     score=score,
                     stars=stars,
                     has_submission=has_sub,
-                    is_overdue=is_past_dl and not has_sub,
+                    is_overdue=is_past_dl and not has_sub and not is_exempted,
                     is_locked=is_locked,
                     submitted_at=sub_at,
                 )
             )
 
+        effective_total_tasks = max(0, total_active_tasks - active_exempted_count)
         progress_pct = (
-            int(round((active_completed_count / total_active_tasks) * 100))
-            if total_active_tasks > 0
-            else 0
+            int(round((active_completed_count / effective_total_tasks) * 100))
+            if effective_total_tasks > 0
+            else (100 if active_exempted_count > 0 else 0)
         )
+
+        # Compute per-student wordlist submission status
+        st_wl_map = student_wl_scores.get(st_profile.id, {})
+        wl_completed_sets = len(st_wl_map)
+        if latest_wl_set_id is not None:
+            wl_submitted = latest_wl_set_id in st_wl_map
+            wl_best_score = st_wl_map.get(latest_wl_set_id)
+            if wl_best_score is None and st_wl_map:
+                wl_best_score = max(st_wl_map.values())
+        else:
+            # Fallback to vocab/wordlist-titled assignments if group has no WordlistSets yet
+            wl_assign_items = [
+                sa_item for sa_item in student_assignments
+                if any(k in (sa_item.title or "").lower() for k in ("vocab", "word", "glossary", "wordlist"))
+            ]
+            wl_submitted = bool(wl_assign_items and all(sa_item.has_submission for sa_item in wl_assign_items))
+            wl_best_score = None
 
         student_details.append(
             GroupStudentDetail(
@@ -626,12 +691,17 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
                 total_stars=st_profile.total_stars,
                 total_lightning=getattr(st_profile, "total_lightning", 0),
                 completed_assignments_count=active_completed_count,
-                total_assignments_count=total_active_tasks,
+                total_assignments_count=effective_total_tasks,
                 overall_completion_percentage=progress_pct,
                 completed_cycle_count=active_completed_count,
-                total_cycle_count=total_active_tasks,
+                total_cycle_count=effective_total_tasks,
                 cycle_completion_percentage=progress_pct,
                 overdue_assignments_count=overdue_count,
+                wordlist_submitted=wl_submitted,
+                wordlist_completed_sets=wl_completed_sets,
+                wordlist_total_sets=wl_total_sets,
+                wordlist_latest_title=latest_wl_title,
+                wordlist_best_score=wl_best_score,
                 assignments=student_assignments,
             )
         )

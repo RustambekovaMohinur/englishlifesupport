@@ -7,6 +7,7 @@ import {
   Star,
   FileText,
   CheckCircle2,
+  XCircle,
   AlertCircle,
   ArrowRightLeft,
   Key,
@@ -591,35 +592,41 @@ export default function GroupDetailPage() {
                     {/* Wordlist Status Column */}
                     <td className="py-3.5 px-4 text-center">
                       {(() => {
-                        const wlAssigns = Array.isArray(student.assignments)
-                          ? student.assignments.filter((a) => {
-                              const t = (a.title || "").toLowerCase();
-                              return t.includes("vocab") || t.includes("word") || t.includes("glossary") || t.includes("wordlist");
-                            })
-                          : [];
-                        const hasWl = wlAssigns.length > 0;
-                        const wlDone = hasWl && wlAssigns.every((a) => a.completion_percentage >= 100 || (a as any).has_submission);
-                        const wlPartial = hasWl && !wlDone && wlAssigns.some((a) => a.completion_percentage > 0);
-                        if (!hasWl) {
-                          return <span className="text-[11px] text-zinc-400 dark:text-zinc-600 font-mono">—</span>;
-                        }
-                        if (wlDone) {
+                        const wlSubmitted = Boolean(student.wordlist_submitted);
+                        const wlTotal = student.wordlist_total_sets ?? 0;
+                        const wlDoneCount = student.wordlist_completed_sets ?? 0;
+                        const wlTitle = student.wordlist_latest_title;
+                        const wlScore = student.wordlist_best_score;
+
+                        const tooltip = wlTotal > 0
+                          ? wlSubmitted
+                            ? `Submitted "${wlTitle || "Latest Wordlist"}"${wlScore != null ? ` (${wlScore}%)` : ""} · ${wlDoneCount}/${wlTotal} sets completed`
+                            : `Not submitted for "${wlTitle || "Latest Wordlist"}" (${wlDoneCount}/${wlTotal} sets completed)`
+                          : wlSubmitted
+                          ? "Wordlist submitted"
+                          : "No wordlist submitted";
+
+                        if (wlSubmitted) {
                           return (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 font-bold text-[11px]">
-                              ✓ Done
-                            </span>
-                          );
-                        }
-                        if (wlPartial) {
-                          return (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-400 font-bold text-[11px]">
-                              ⟳ Partial
+                            <span
+                              title={tooltip}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 font-bold text-[11px]"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>True</span>
+                              {wlScore != null && (
+                                <span className="font-mono text-[10px] opacity-80">({wlScore}%)</span>
+                              )}
                             </span>
                           );
                         }
                         return (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 font-bold text-[11px]">
-                            ✗ Pending
+                          <span
+                            title={tooltip}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 font-bold text-[11px]"
+                          >
+                            <XCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>False</span>
                           </span>
                         );
                       })()}
@@ -756,32 +763,25 @@ export default function GroupDetailPage() {
 
                 {/* Wordlist Completion Quick Badge */}
                 {(() => {
-                  const vocabAssignments = studentAssignments.filter((a) => {
-                    const title = (a.title || "").toLowerCase();
-                    return title.includes("vocab") || title.includes("word") || title.includes("glossary");
-                  });
-                  const hasVocab = vocabAssignments.length > 0;
-                  const vocabDone = hasVocab && vocabAssignments.every((a) => a.completion_percentage >= 100 || (a as any).has_submission);
+                  const wlSubmitted = Boolean(student.wordlist_submitted);
+                  const wlTitle = student.wordlist_latest_title;
+                  const wlScore = student.wordlist_best_score;
 
                   return (
-                    <div className="mt-3 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/60 dark:border-zinc-700/60 text-xs">
-                      <span className="text-zinc-600 dark:text-zinc-400 font-medium flex items-center gap-1.5">
+                    <div className="mt-3 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/60 dark:border-zinc-700/60 text-xs">
+                      <span className="text-zinc-600 dark:text-zinc-400 font-medium flex items-center gap-1.5 min-w-0 truncate">
                         <span>📖</span>
-                        <span>Wordlist Status</span>
+                        <span className="truncate">{wlTitle ? `Wordlist (${wlTitle})` : "Wordlist Status"}</span>
                       </span>
-                      {hasVocab ? (
-                        vocabDone ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded text-[11px]">
-                            <span>✔️ Completed</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded text-[11px]">
-                            <span>❌ Incomplete</span>
-                          </span>
-                        )
+                      {wlSubmitted ? (
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded text-[11px] shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>True{wlScore != null ? ` (${wlScore}%)` : ""}</span>
+                        </span>
                       ) : (
-                        <span className="text-[11px] text-zinc-400 dark:text-zinc-500 font-mono">
-                          No wordlist
+                        <span className="inline-flex items-center gap-1 font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded text-[11px] shrink-0">
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>False</span>
                         </span>
                       )}
                     </div>

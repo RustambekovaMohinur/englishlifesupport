@@ -382,34 +382,12 @@ async def is_assignment_locked_for_student(
             if now < calc_unlock:
                 return True, f"Locked: Day {assignment.day_offset} lesson unlocks on {calc_unlock.strftime('%b %d, %Y')}"
 
-    # 4. Determine prerequisite assignment (explicit or chronological N-1)
+    # 4. Strict per-student explicit prerequisite check (NEVER fabricate implicit N-1 chain locks!)
     prereq_id = assignment.prerequisite_id
-    if prereq_id == assignment.id:
-        prereq_id = None
-
-    assign_cycle = getattr(assignment, "cycle_number", 1) or 1
-
-    if not prereq_id:
-        cohort_assignments = (
-            await db.execute(
-                select(Assignment).where(
-                    Assignment.group_id == assignment.group_id,
-                    Assignment.cycle_number == assign_cycle,
-                    Assignment.status == AssignmentStatus.PUBLISHED,
-                )
-            )
-        ).scalars().all()
-
-        cohort_assignments.sort(
-            key=lambda a: (getattr(a, "order_index", 0) or 0, a.deadline, a.created_at)
-        )
-        idx = next((i for i, a in enumerate(cohort_assignments) if a.id == assignment.id), None)
-        if idx is not None and idx > 0:
-            prereq_id = cohort_assignments[idx - 1].id
-
-    # The very first assignment (N=1) is always unlocked by default
     if not prereq_id or prereq_id == assignment.id:
         return False, None
+
+    assign_cycle = getattr(assignment, "cycle_number", 1) or 1
 
     # 5. Load prerequisite assignment
     prereq = (
@@ -423,14 +401,13 @@ async def is_assignment_locked_for_student(
     if prereq_cycle < assign_cycle:
         return False, None
 
-    # 6. Check if prerequisite is satisfied (submitted, manually unlocked, or exempted)
+    # 6. Check if THIS specific student satisfied the prerequisite (submitted, manually unlocked, or exempted)
     prereq_sub = (
         await db.execute(
             select(Submission.id).where(
                 Submission.assignment_id == prereq_id,
                 Submission.student_id == student_id,
                 Submission.is_archived.is_(False),
-                Submission.cycle_number == prereq_cycle,
             )
         )
     ).first()

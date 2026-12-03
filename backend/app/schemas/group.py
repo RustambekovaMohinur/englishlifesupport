@@ -221,6 +221,11 @@ class GroupStudentDetail(BaseModel):
     total_cycle_count: int = 0
     cycle_completion_percentage: int = 0
     overdue_assignments_count: int = 0
+    wordlist_submitted: bool = False
+    wordlist_completed_sets: int = 0
+    wordlist_total_sets: int = 0
+    wordlist_latest_title: str | None = None
+    wordlist_best_score: int | None = None
     assignments: list[AssignmentItemOverview] = []
 
 
