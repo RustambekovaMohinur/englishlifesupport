@@ -450,12 +450,17 @@ function GradeModal({
 
   function handlePreFillFromAI() {
     if (!aiEval) return;
-    const scoreVal = Math.max(0, Math.min(10, Math.round(aiEval.suggested_score / 10)));
-    setScore(scoreVal);
-    setStars(scoreVal);
-    const text = `✨ [AI Examiner - Band ${aiEval.band} (${aiEval.suggested_score}/100)]\n${aiEval.summary}${aiEval.coherence_feedback ? `\n\nCoherence & Flow: ${aiEval.coherence_feedback}` : ""}`;
-    setFeedback(text);
-    toast.success("Score and feedback applied to grading form!");
+    const parts: string[] = [
+      `✨ [AI Writing Feedback]\n${aiEval.feedback?.overview || aiEval.summary || ""}`.trim(),
+    ];
+    if (aiEval.grammar?.summary) {
+      parts.push(`Grammar: ${aiEval.grammar.summary}`);
+    }
+    if (aiEval.vocabulary?.summary) {
+      parts.push(`Vocabulary: ${aiEval.vocabulary.summary}`);
+    }
+    setFeedback(parts.filter(Boolean).join("\n\n"));
+    toast.success("AI feedback copied to grading form!");
   }
 
   async function handleSave() {
@@ -613,22 +618,16 @@ function GradeModal({
                   <h4 className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                     <span>AI Writing Examiner</span>
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
-                      IELTS & CEFR Rubric
+                      Feedback · Grammar · Vocabulary
                     </span>
                   </h4>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Automated grammar, lexical resource, and coherence analysis
+                    Band 9.0 Task 1 checklist guidance (no numerical or band score)
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {aiEval && (
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800 text-xs font-bold font-mono shadow-2xs">
-                    <Award className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                    <span>Band {aiEval.band} ({aiEval.suggested_score}/100)</span>
-                  </div>
-                )}
                 <button
                   type="button"
                   onClick={handleRunAIEvaluation}
@@ -643,14 +642,14 @@ function GradeModal({
 
             {aiEval ? (
               <div className="space-y-4 pt-1">
-                {/* 1-Click Approve Bar */}
+                {/* Copy / Save Feedback Action Bar (No AI Band Score) */}
                 <div className="p-3.5 rounded-xl bg-violet-500/10 dark:bg-violet-950/40 border border-violet-500/30 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-xs font-bold text-violet-950 dark:text-violet-200 block">
-                      ✨ 1-Click Approval: {Math.round(aiEval.suggested_score / 10)}/10 pts (+{Math.round(aiEval.suggested_score / 10)} ⭐)
+                      ✨ Qualitative Writing Review Ready
                     </span>
                     <span className="text-[11px] text-violet-700/80 dark:text-violet-300/80">
-                      Apply recommended score and pedagogical feedback directly in one click.
+                      Copy the Feedback, Grammar &amp; Vocabulary notes into your teacher feedback field.
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -659,7 +658,7 @@ function GradeModal({
                       onClick={handlePreFillFromAI}
                       className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 transition active:scale-95 shadow-2xs"
                     >
-                      📝 Fill in Form
+                      📝 Copy Feedback to Form
                     </button>
                     <button
                       type="button"
@@ -668,35 +667,47 @@ function GradeModal({
                       className="px-4 py-1.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white transition active:scale-95 shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>{isApprovingAI ? "Saving..." : "Approve AI Grade (1-Click)"}</span>
+                      <span>{isApprovingAI ? "Saving..." : "Publish AI Feedback"}</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Summary & Coherence */}
+                {/* 1. Feedback (Overview, Task Achievement & Coherence) */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 space-y-1">
+                  <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
                     <span className="font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                      Overall Summary & Evaluation
+                      1. Feedback &amp; Task Achievement
                     </span>
                     <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                      {aiEval.summary}
+                      {aiEval.feedback?.overview || aiEval.summary}
                     </p>
+                    {aiEval.feedback?.task_achievement && (
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+                        <strong className="text-zinc-700 dark:text-zinc-300">Task Achievement:</strong> {aiEval.feedback.task_achievement}
+                      </p>
+                    )}
                   </div>
-                  <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 space-y-1">
+                  <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
                     <span className="font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
                       <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                      Coherence & Logical Flow
+                      Coherence, Strengths &amp; Next Steps
                     </span>
                     <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                      {aiEval.coherence_feedback || "Logical flow and paragraph structures are clearly developed."}
+                      {aiEval.feedback?.coherence_cohesion || aiEval.coherence_feedback || "Logical flow and paragraph structures are clearly developed."}
                     </p>
+                    {aiEval.feedback?.improvements && aiEval.feedback.improvements.length > 0 && (
+                      <ul className="space-y-1 pt-1 border-t border-zinc-100 dark:border-zinc-800 text-[11px] text-amber-700 dark:text-amber-300">
+                        {aiEval.feedback.improvements.map((imp, i) => (
+                          <li key={i}>→ {imp}</li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 </div>
 
-                {/* Grammar Corrections */}
-                {aiEval.grammar_corrections && aiEval.grammar_corrections.length > 0 && (
+                {/* 2. Grammar Corrections */}
+                {(aiEval.grammar?.summary || (aiEval.grammar_corrections && aiEval.grammar_corrections.length > 0)) && (
                   <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
                     <button
                       type="button"
@@ -704,13 +715,18 @@ function GradeModal({
                       className="w-full flex items-center justify-between p-3 bg-zinc-50/60 dark:bg-zinc-800/80 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                     >
                       <span className="flex items-center gap-1.5">
-                        <span>✏️ Grammar Corrections ({aiEval.grammar_corrections.length})</span>
+                        <span>✏️ 2. Grammar ({aiEval.grammar_corrections?.length || 0})</span>
                       </span>
                       {showCorrections ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
                     {showCorrections && (
                       <div className="p-3 space-y-2 divide-y divide-zinc-100 dark:divide-zinc-800/80">
-                        {aiEval.grammar_corrections.map((corr, idx) => (
+                        {aiEval.grammar?.summary && (
+                          <p className="text-xs text-zinc-600 dark:text-zinc-300 pb-2">
+                            {aiEval.grammar.summary}
+                          </p>
+                        )}
+                        {(aiEval.grammar_corrections || []).map((corr, idx) => (
                           <div key={idx} className="pt-2 first:pt-0 space-y-1 text-xs">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="line-through text-rose-600 dark:text-rose-400 font-mono bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
@@ -733,8 +749,8 @@ function GradeModal({
                   </div>
                 )}
 
-                {/* Vocabulary Upgrades */}
-                {aiEval.vocabulary_improvements && aiEval.vocabulary_improvements.length > 0 && (
+                {/* 3. Vocabulary Upgrades */}
+                {(aiEval.vocabulary?.summary || (aiEval.vocabulary_improvements && aiEval.vocabulary_improvements.length > 0)) && (
                   <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
                     <button
                       type="button"
@@ -742,30 +758,47 @@ function GradeModal({
                       className="w-full flex items-center justify-between p-3 bg-zinc-50/60 dark:bg-zinc-800/80 text-xs font-bold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                     >
                       <span className="flex items-center gap-1.5">
-                        <span>📚 Lexical Resource: C1/B2 Upgrades ({aiEval.vocabulary_improvements.length})</span>
+                        <span>📚 3. Vocabulary ({aiEval.vocabulary_improvements?.length || 0})</span>
                       </span>
                       {showVocab ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
                     {showVocab && (
                       <div className="p-3 space-y-2 divide-y divide-zinc-100 dark:divide-zinc-800/80">
-                        {aiEval.vocabulary_improvements.map((voc, idx) => (
-                          <div key={idx} className="pt-2 first:pt-0 flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded font-mono">
-                              "{voc.word}"
-                            </span>
-                            <span className="text-zinc-400">instead of:</span>
-                            <div className="flex flex-wrap gap-1">
-                              {voc.suggestions.map((sug, sIdx) => (
-                                <span
-                                  key={sIdx}
-                                  className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-medium"
-                                >
-                                  {sug}
-                                </span>
-                              ))}
+                        {aiEval.vocabulary?.summary && (
+                          <p className="text-xs text-zinc-600 dark:text-zinc-300 pb-2">
+                            {aiEval.vocabulary.summary}
+                          </p>
+                        )}
+                        {(aiEval.vocabulary_improvements || []).map((voc, idx) => (
+                          <div key={idx} className="pt-2 first:pt-0 space-y-1 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded font-mono">
+                                "{voc.word}"
+                              </span>
+                              <span className="text-zinc-400">→</span>
+                              <div className="flex flex-wrap gap-1">
+                                {voc.suggestions.map((sug, sIdx) => (
+                                  <span
+                                    key={sIdx}
+                                    className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-medium"
+                                  >
+                                    {sug}
+                                  </span>
+                                ))}
+                              </div>
                             </div>
+                            {voc.reason && (
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pl-1">
+                                {voc.reason}
+                              </p>
+                            )}
                           </div>
                         ))}
+                        {aiEval.vocabulary?.register_notes && (
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pt-2">
+                            <strong className="text-zinc-700 dark:text-zinc-300">Register &amp; Collocations:</strong> {aiEval.vocabulary.register_notes}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>

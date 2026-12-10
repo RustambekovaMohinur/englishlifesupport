@@ -74,6 +74,8 @@ ALLOWED_CONTENT_TYPES = {
     "video/x-matroska": ".mkv",
     "text/csv": ".csv",
     "text/plain": ".txt",
+    "text/html": ".html",
+    "application/xhtml+xml": ".html",
 }
 
 # Files allowed for vocabulary document parsing (teacher uploads only)

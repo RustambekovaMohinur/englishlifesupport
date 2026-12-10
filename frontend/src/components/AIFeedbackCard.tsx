@@ -127,18 +127,51 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
 
   const isSpeaking = feedback.assignment_type === "speaking";
   const criteria = feedback.criteria_scores || {};
-  const numericCriteria = Object.entries(criteria).filter(
-    ([, score]) => typeof score === "number" && Number.isFinite(score)
-  ) as [string, number][];
-  const strengths = feedback.strengths || [];
-  const improvements = feedback.areas_for_improvement || [];
-  const corrections = feedback.detailed_corrections || [];
-
   const anyCrit = (criteria as any) || {};
+  const isNoScoreWriting = !isSpeaking;
+
+  const numericCriteria = isNoScoreWriting
+    ? []
+    : (Object.entries(criteria).filter(
+        ([, score]) => typeof score === "number" && Number.isFinite(score)
+      ) as [string, number][]);
+
+  const writingFeedbackSec = (anyCrit.feedback as {
+    overview?: string;
+    strengths?: string[];
+    improvements?: string[];
+    task_achievement?: string;
+    coherence_cohesion?: string;
+  }) || {};
+  const writingGrammarSec = (anyCrit.grammar as {
+    summary?: string;
+    corrections?: Array<{ original: string; corrected?: string; correction?: string; explanation?: string }>;
+  }) || {};
+  const writingVocabSec = (anyCrit.vocabulary as {
+    summary?: string;
+    improvements?: Array<{ word: string; suggestions: string[]; reason?: string }>;
+    register_notes?: string;
+  }) || {};
+
+  const strengths = (feedback.strengths && feedback.strengths.length > 0)
+    ? feedback.strengths
+    : (writingFeedbackSec.strengths || []);
+  const improvements = (feedback.areas_for_improvement && feedback.areas_for_improvement.length > 0)
+    ? feedback.areas_for_improvement
+    : (writingFeedbackSec.improvements || []);
+  const corrections = (feedback.detailed_corrections && feedback.detailed_corrections.length > 0)
+    ? feedback.detailed_corrections
+    : (writingGrammarSec.corrections || []).map((c) => ({
+        original: c.original,
+        correction: c.correction || c.corrected || "",
+        explanation: c.explanation || "",
+      }));
+  const vocabUpgrades = writingVocabSec.improvements || [];
+
   const premiumVocab = (anyCrit.premium_vocabulary_upgrades as Array<{ word: string; advanced: string; context: string }>) || [];
   const premiumSyntax = anyCrit.premium_syntax_analysis as string | undefined;
   const premiumPhonetics = (anyCrit.premium_phonetics as string[]) || [];
-  const isStandard = Boolean(anyCrit.is_standard_tier || premiumVocab.length > 0 || premiumSyntax || premiumPhonetics.length > 0);
+  const isStandard = isSpeaking && Boolean(anyCrit.is_standard_tier || premiumVocab.length > 0 || premiumSyntax || premiumPhonetics.length > 0);
 
   return (
     <section
@@ -153,54 +186,100 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wider">
-                AI Examiner Report
+                {isNoScoreWriting ? "AI Writing Review" : "AI Examiner Report"}
               </h4>
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                {isSpeaking ? "Speaking & Audio" : "Writing & Composition"}
+                {isSpeaking ? "Speaking & Audio" : "Feedback · Grammar · Vocabulary"}
               </span>
             </div>
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              IELTS / CEFR Benchmark Assessment
+              {isNoScoreWriting
+                ? "Constructive Task 1 writing guidance (no band score)"
+                : "IELTS / CEFR Benchmark Assessment"}
             </p>
           </div>
         </div>
 
-        {/* Score Pills */}
-        <div className="flex items-center gap-2 shrink-0">
-          {feedback.band_score !== null && feedback.band_score !== undefined && (
-            <div
-              className={`px-3 py-1 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow-2xs ${getBandColor(
-                feedback.band_score
-              )}`}
+        {/* Score Pills (Speaking Only — Never Shown for Writing) */}
+        {isSpeaking ? (
+          <div className="flex items-center gap-2 shrink-0">
+            {feedback.band_score !== null && feedback.band_score !== undefined && (
+              <div
+                className={`px-3 py-1 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow-2xs ${getBandColor(
+                  feedback.band_score
+                )}`}
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>Band {feedback.band_score.toFixed(1)}</span>
+              </div>
+            )}
+            {feedback.scaled_score_10 !== null && feedback.scaled_score_10 !== undefined && (
+              <div className="px-2.5 py-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 text-xs font-mono font-bold">
+                {feedback.scaled_score_10.toFixed(1)} / 10
+              </div>
+            )}
+          </div>
+        ) : (
+          onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={isRetrying}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-zinc-900/70 hover:bg-white dark:hover:bg-zinc-800 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition disabled:opacity-50"
             >
-              <Award className="w-3.5 h-3.5" />
-              <span>Band {feedback.band_score.toFixed(1)}</span>
-            </div>
-          )}
-          {feedback.scaled_score_10 !== null && feedback.scaled_score_10 !== undefined && (
-            <div className="px-2.5 py-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 text-xs font-mono font-bold">
-              {feedback.scaled_score_10.toFixed(1)} / 10
-            </div>
-          )}
-        </div>
+              <RefreshCw className={`w-3 h-3 ${isRetrying ? "animate-spin" : ""}`} />
+              <span>{isRetrying ? "Refreshing..." : "Refresh Review"}</span>
+            </button>
+          )
+        )}
       </div>
 
       <div className="p-4 sm:p-5 space-y-5">
-        {/* CEFR Level Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900/60 p-2.5 rounded-xl border border-zinc-200/70 dark:border-zinc-800">
-          <span className="font-medium">Estimated Proficiency Tier:</span>
-          <span className="font-bold text-indigo-600 dark:text-indigo-400">
-            {getCEFRLevel(feedback.band_score)}
-          </span>
-        </div>
-
-        {/* Overall Feedback Summary */}
-        {feedback.overall_feedback && (
-          <div className="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 rounded-xl border border-indigo-100 dark:border-indigo-900/30">
-            <span className="font-bold text-indigo-900 dark:text-indigo-300 block mb-1">
-              Examiner Overview:
+        {/* CEFR Level Summary (Speaking Only) */}
+        {isSpeaking && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900/60 p-2.5 rounded-xl border border-zinc-200/70 dark:border-zinc-800">
+            <span className="font-medium">Estimated Proficiency Tier:</span>
+            <span className="font-bold text-indigo-600 dark:text-indigo-400">
+              {getCEFRLevel(feedback.band_score)}
             </span>
-            {feedback.overall_feedback}
+          </div>
+        )}
+
+        {/* SECTION 1 (WRITING): FEEDBACK / OVERVIEW */}
+        {(feedback.overall_feedback || writingFeedbackSec.overview) && (
+          <div className="space-y-2.5">
+            {isNoScoreWriting && (
+              <h5 className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                <Lightbulb className="w-3.5 h-3.5" />
+                <span>1. Feedback</span>
+              </h5>
+            )}
+            <div className="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 rounded-xl border border-indigo-100 dark:border-indigo-900/30 space-y-2">
+              <span className="font-bold text-indigo-900 dark:text-indigo-300 block">
+                {isNoScoreWriting ? "Overall Clarity & Task Summary:" : "Examiner Overview:"}
+              </span>
+              <p>{feedback.overall_feedback || writingFeedbackSec.overview}</p>
+              {isNoScoreWriting && (writingFeedbackSec.task_achievement || writingFeedbackSec.coherence_cohesion) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2 border-t border-indigo-200/50 dark:border-indigo-900/40">
+                  {writingFeedbackSec.task_achievement && (
+                    <div className="bg-white/70 dark:bg-zinc-900/60 p-2.5 rounded-lg border border-indigo-100/80 dark:border-indigo-900/40">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block mb-0.5">
+                        Task Achievement (Overview & Data)
+                      </span>
+                      <p className="text-xs text-zinc-700 dark:text-zinc-300">{writingFeedbackSec.task_achievement}</p>
+                    </div>
+                  )}
+                  {writingFeedbackSec.coherence_cohesion && (
+                    <div className="bg-white/70 dark:bg-zinc-900/60 p-2.5 rounded-lg border border-indigo-100/80 dark:border-indigo-900/40">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block mb-0.5">
+                        Coherence & Cohesion
+                      </span>
+                      <p className="text-xs text-zinc-700 dark:text-zinc-300">{writingFeedbackSec.coherence_cohesion}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -360,64 +439,143 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
           )}
         </div>
 
-        {/* Detailed Corrections */}
-        {corrections.length > 0 && (
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowCorrections((prev) => !prev)}
-              className="w-full flex items-center justify-between p-3 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition"
-            >
-              <span className="flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-purple-500" />
-                <span>Line-by-Line Corrections ({corrections.length})</span>
-              </span>
-              {showCorrections ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-            {showCorrections && (
-              <div className="p-3 bg-white dark:bg-zinc-950/40 space-y-2.5 border-t border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
-                {corrections.map((c, idx) => (
-                  <div key={idx} className="pt-2 first:pt-0 space-y-1 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="line-through text-rose-600 dark:text-rose-400 font-mono bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
-                        {c.original}
-                      </span>
-                      <span className="text-zinc-400">→</span>
-                      <span className="text-emerald-700 dark:text-emerald-300 font-semibold font-mono bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
-                        {c.correction}
-                      </span>
-                    </div>
-                    {c.explanation && (
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pl-1">
-                        💡 {c.explanation}
-                      </p>
-                    )}
+        {/* Detailed Corrections (Section 2: Grammar for Writing) */}
+        {(isNoScoreWriting || corrections.length > 0) && (
+          <div className="space-y-2">
+            {isNoScoreWriting && (
+              <h5 className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5" />
+                <span>2. Grammar</span>
+              </h5>
+            )}
+            {isNoScoreWriting && writingGrammarSec.summary && (
+              <p className="text-xs text-zinc-700 dark:text-zinc-300 bg-purple-50/40 dark:bg-purple-950/20 p-3 rounded-xl border border-purple-100 dark:border-purple-900/40 leading-relaxed">
+                {writingGrammarSec.summary}
+              </p>
+            )}
+            {corrections.length > 0 && (
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowCorrections((prev) => !prev)}
+                  className="w-full flex items-center justify-between p-3 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-purple-500" />
+                    <span>Grammar &amp; Sentence Corrections ({corrections.length})</span>
+                  </span>
+                  {showCorrections ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+                {showCorrections && (
+                  <div className="p-3 bg-white dark:bg-zinc-950/40 space-y-2.5 border-t border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {corrections.map((c, idx) => (
+                      <div key={idx} className="pt-2 first:pt-0 space-y-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="line-through text-rose-600 dark:text-rose-400 font-mono bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
+                            {c.original}
+                          </span>
+                          <span className="text-zinc-400">→</span>
+                          <span className="text-emerald-700 dark:text-emerald-300 font-semibold font-mono bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
+                            {c.correction}
+                          </span>
+                        </div>
+                        {c.explanation && (
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pl-1">
+                            💡 {c.explanation}
+                          </p>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* Teacher Action: Apply to Grade */}
+        {/* Section 3 (Writing): Vocabulary */}
+        {isNoScoreWriting && (writingVocabSec.summary || vocabUpgrades.length > 0 || writingVocabSec.register_notes) && (
+          <div className="space-y-2.5">
+            <h5 className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>3. Vocabulary</span>
+            </h5>
+            <div className="p-3.5 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 space-y-2.5">
+              {writingVocabSec.summary && (
+                <p className="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                  {writingVocabSec.summary}
+                </p>
+              )}
+              {vocabUpgrades.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {vocabUpgrades.map((v, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-lg bg-white/80 dark:bg-zinc-900/70 border border-emerald-100 dark:border-emerald-900/40 space-y-1 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded line-through">
+                          {v.word}
+                        </span>
+                        <span className="text-zinc-400">→</span>
+                        <div className="flex flex-wrap gap-1">
+                          {(v.suggestions || []).map((sug, sIdx) => (
+                            <span
+                              key={sIdx}
+                              className="px-1.5 py-0.5 rounded bg-emerald-100/80 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 font-semibold text-[11px]"
+                            >
+                              {sug}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      {v.reason && (
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {v.reason}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {writingVocabSec.register_notes && (
+                <p className="text-[11px] text-emerald-900/80 dark:text-emerald-200/80 border-t border-emerald-200/60 dark:border-emerald-900/40 pt-2">
+                  <span className="font-semibold">Academic Register &amp; Collocations:</span> {writingVocabSec.register_notes}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Teacher Action: Apply to Grade / Copy Feedback */}
         {isTeacher && onApplyToGrade && (
           <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Examiner shortcut: Auto-populate grade & feedback fields.
+              {isNoScoreWriting
+                ? "Copy constructive Feedback, Grammar & Vocabulary notes into the teacher feedback field."
+                : "Examiner shortcut: Auto-populate grade & feedback fields."}
             </span>
             <button
               type="button"
               onClick={() => {
-                const rawScore = feedback.scaled_score_10 ?? (feedback.band_score ? Math.round((feedback.band_score / 9.0) * 10) : 8);
+                const rawScore = isNoScoreWriting
+                  ? 10
+                  : (feedback.scaled_score_10 ?? (feedback.band_score ? Math.round((feedback.band_score / 9.0) * 10) : 8));
                 const scoreInt = Math.max(0, Math.min(10, Math.round(rawScore)));
-                const stars = scoreInt; // 1:1 star mapping for grade
-                const fbText = feedback.overall_feedback || "Good effort. Review the AI corrections and recommendations.";
-                onApplyToGrade(scoreInt, stars, fbText);
+                const stars = scoreInt;
+                const fbParts = [feedback.overall_feedback || writingFeedbackSec.overview || "Good effort. Review the AI feedback, grammar, and vocabulary notes."];
+                if (isNoScoreWriting && writingGrammarSec.summary) {
+                  fbParts.push(`Grammar: ${writingGrammarSec.summary}`);
+                }
+                if (isNoScoreWriting && writingVocabSec.summary) {
+                  fbParts.push(`Vocabulary: ${writingVocabSec.summary}`);
+                }
+                onApplyToGrade(scoreInt, stars, fbParts.join("\n\n"));
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs transition active:scale-95 shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Apply to Grade & Feedback</span>
+              <span>{isNoScoreWriting ? "Copy AI Feedback" : "Apply to Grade & Feedback"}</span>
             </button>
           </div>
         )}

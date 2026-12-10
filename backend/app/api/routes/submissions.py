@@ -1889,8 +1889,44 @@ async def ai_evaluate_submission(
     eval_result = await evaluate_writing_submission(prompt_topic, sub.text_answer)
 
     sub.ai_evaluation_json = json.dumps(eval_result)
-    sub.ai_grade_suggested = float(eval_result.get("suggested_score", 85))
+    raw_suggested = eval_result.get("suggested_score")
+    sub.ai_grade_suggested = float(raw_suggested) if raw_suggested is not None else None
     sub.ai_evaluated_at = utcnow()
+
+    fb_section = eval_result.get("feedback") if isinstance(eval_result.get("feedback"), dict) else {}
+    gr_section = eval_result.get("grammar") if isinstance(eval_result.get("grammar"), dict) else {}
+    vc_section = eval_result.get("vocabulary") if isinstance(eval_result.get("vocabulary"), dict) else {}
+    existing_fb = (
+        await db.execute(select(SubmissionAIFeedback).where(SubmissionAIFeedback.submission_id == sub.id))
+    ).scalar_one_or_none()
+    if existing_fb is None:
+        existing_fb = SubmissionAIFeedback(submission_id=sub.id, assignment_type="writing")
+        db.add(existing_fb)
+    existing_fb.assignment_type = "writing"
+    existing_fb.status = AIEvaluationStatus.COMPLETED.value
+    existing_fb.band_score = None
+    existing_fb.scaled_score_10 = None
+    existing_fb.overall_feedback = fb_section.get("overview") or eval_result.get("summary")
+    existing_fb.strengths = fb_section.get("strengths") or []
+    existing_fb.areas_for_improvement = fb_section.get("improvements") or []
+    existing_fb.detailed_corrections = [
+        {
+            "original": c.get("original", ""),
+            "correction": c.get("corrected") or c.get("correction") or "",
+            "explanation": c.get("explanation", ""),
+        }
+        for c in (gr_section.get("corrections") or eval_result.get("grammar_corrections") or [])
+        if isinstance(c, dict)
+    ]
+    existing_fb.criteria_scores = {
+        "no_score_mode": True,
+        "rubric": "CHECKLIST FOR BAND 9.0 IN TASK 1",
+        "feedback": fb_section,
+        "grammar": gr_section,
+        "vocabulary": vc_section,
+    }
+    existing_fb.ai_raw_response = eval_result
+    existing_fb.error_message = None
 
     await db.commit()
     await db.refresh(sub)
@@ -1928,7 +1964,8 @@ async def approve_ai_grade(
         from app.services.ai_examiner import evaluate_writing_submission
         eval_result = await evaluate_writing_submission(prompt_topic, sub.text_answer)
         sub.ai_evaluation_json = json.dumps(eval_result)
-        sub.ai_grade_suggested = float(eval_result.get("suggested_score", 85))
+        raw_suggested = eval_result.get("suggested_score")
+        sub.ai_grade_suggested = float(raw_suggested) if raw_suggested is not None else None
         sub.ai_evaluated_at = utcnow()
     else:
         try:
@@ -1936,17 +1973,28 @@ async def approve_ai_grade(
         except Exception:
             eval_result = {}
 
-    suggested_score = sub.ai_grade_suggested if sub.ai_grade_suggested is not None else float(eval_result.get("suggested_score", 80))
-    # Convert 0-100 to LMS 0-10 scale
-    score_10 = max(0, min(10, round(suggested_score / 10.0)))
+    raw_score = sub.ai_grade_suggested if sub.ai_grade_suggested is not None else eval_result.get("suggested_score")
+    if raw_score is not None:
+        score_10 = max(0, min(10, round(float(raw_score) / 10.0)))
+    elif sub.grade is not None:
+        score_10 = sub.grade.score
+    else:
+        score_10 = 10
     stars = score_10
 
-    summary = eval_result.get("summary", "")
-    band = eval_result.get("band", "")
-    coherence = eval_result.get("coherence_feedback", "")
-    ai_feedback_text = f"✨ [AI Examiner - Band {band} ({int(suggested_score)}/100)]\n{summary}"
-    if coherence:
-        ai_feedback_text += f"\n\nCoherence & Flow: {coherence}"
+    fb_section = eval_result.get("feedback") if isinstance(eval_result.get("feedback"), dict) else {}
+    gr_section = eval_result.get("grammar") if isinstance(eval_result.get("grammar"), dict) else {}
+    vc_section = eval_result.get("vocabulary") if isinstance(eval_result.get("vocabulary"), dict) else {}
+    summary = fb_section.get("overview") or eval_result.get("summary") or ""
+    grammar_note = gr_section.get("summary") or ""
+    vocab_note = vc_section.get("summary") or ""
+
+    parts = [f"✨ [AI Writing Feedback]\n{summary}".strip()]
+    if grammar_note:
+        parts.append(f"Grammar: {grammar_note}")
+    if vocab_note:
+        parts.append(f"Vocabulary: {vocab_note}")
+    ai_feedback_text = "\n\n".join(p for p in parts if p)
 
     now = datetime.now(timezone.utc)
     if sub.grade is not None:

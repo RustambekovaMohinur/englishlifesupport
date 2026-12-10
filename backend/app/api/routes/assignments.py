@@ -1048,8 +1048,19 @@ async def download_assignment_file(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
 
     path = await resolve_submission_file_async(assignment.file_path, db=db, fallback_name=assignment.file_original_name)
-    media_type = assignment.file_content_type or "application/octet-stream"
-    is_previewable = media_type.startswith("image/") or media_type.startswith("audio/") or media_type == "application/pdf"
+    orig_name_lower = (assignment.file_original_name or "").lower()
+    is_html_file = (
+        orig_name_lower.endswith(".html")
+        or orig_name_lower.endswith(".htm")
+        or (assignment.file_content_type or "").lower().startswith("text/html")
+    )
+    media_type = "text/html; charset=utf-8" if is_html_file else (assignment.file_content_type or "application/octet-stream")
+    is_previewable = (
+        is_html_file
+        or media_type.startswith("image/")
+        or media_type.startswith("audio/")
+        or media_type == "application/pdf"
+    )
     return FileResponse(
         path=path,
         media_type=media_type,

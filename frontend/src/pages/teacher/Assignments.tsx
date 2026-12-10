@@ -1019,14 +1019,14 @@ export default function AssignmentsPage() {
                           <div>
                             <input
                               type="file"
-                              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
+                              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.html,.htm,text/html"
                               className="input text-xs"
                               onChange={(e) => {
                                 e.stopPropagation();
                                 handleUpdateTask(task.id, { file: e.target.files?.[0] ?? null });
                               }}
                             />
-                            <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">PDF, DOC, DOCX, XLS, PPT (max 10MB)</p>
+                            <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">PDF, HTML (Split-Screen Task), DOC, DOCX, XLS, PPT (max 10MB)</p>
                           </div>
                         )}
                       </div>

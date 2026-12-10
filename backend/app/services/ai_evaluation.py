@@ -110,85 +110,46 @@ async def evaluate_writing(
     assignment_prompt: str,
 ) -> dict:
     """
-    Evaluates an essay/writing response against IELTS/CEFR academic writing standards.
+    Evaluates a writing response strictly against the CHECKLIST FOR BAND 9.0 IN TASK 1.
+    Never assigns a numerical score or IELTS band score — returns Feedback, Grammar, and Vocabulary only.
     """
-    api_key = get_gemini_api_key()
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY is not configured on the server.")
+    from app.services.ai_examiner import evaluate_writing_submission
 
-    system_prompt = (
-        "You are a certified Cambridge English & IELTS Senior Examiner. "
-        "Your task is to thoroughly evaluate the student's written homework submission against the assignment instructions. "
-        "Score on a standard IELTS 1.0 to 9.0 Band Scale (with 0.5 increments) across 4 core criteria:\n"
-        "1. Task Achievement / Response (How well the response answers all parts of the prompt with developed ideas)\n"
-        "2. Coherence & Cohesion (Logical flow, paragraphing, sentence connectors, and discourse structure)\n"
-        "3. Lexical Resource (Vocabulary variety, precision, collocations, and spelling accuracy)\n"
-        "4. Grammatical Range & Accuracy (Sentence structures, punctuation, syntax, and grammatical correctness)\n\n"
-        "Calculate the overall band_score (1.0 - 9.0, rounded to nearest 0.5).\n"
-        "Calculate scaled_score_10 = round((band_score / 9.0) * 10, 1) on a 0.0 to 10.0 scale for school grading.\n\n"
-        "Provide:\n"
-        "- 'overall_feedback': A motivating, pedagogical paragraph highlighting the student's main achievement and key advice.\n"
-        "- 'strengths': 2 to 4 bullet points of what the student did well with specific examples from their text.\n"
-        "- 'areas_for_improvement': 2 to 4 actionable, concrete recommendations for next time.\n"
-        "- 'detailed_corrections': Array of specific mistakes found in their text: "
-        "[{\"original\": \"student's text\", \"correction\": \"corrected version\", \"explanation\": \"clear pedagogical reason why\"}].\n\n"
-        "Return STRICT valid JSON with this exact schema:\n"
-        "{\n"
-        '  "band_score": 6.5,\n'
-        '  "scaled_score_10": 7.2,\n'
-        '  "criteria_scores": {\n'
-        '    "task_achievement": 6.5,\n'
-        '    "coherence_cohesion": 6.0,\n'
-        '    "lexical_resource": 7.0,\n'
-        '    "grammatical_range": 6.5\n'
-        "  },\n"
-        '  "strengths": ["...", "..."],\n'
-        '  "areas_for_improvement": ["...", "..."],\n'
-        '  "detailed_corrections": [\n'
-        '    {"original": "...", "correction": "...", "explanation": "..."}\n'
-        "  ],\n"
-        '  "overall_feedback": "..."\n'
-        "}"
+    topic = assignment_title or "Writing Task"
+    if assignment_prompt:
+        topic = f"{topic}\n{assignment_prompt}"
+
+    result = await evaluate_writing_submission(
+        prompt_topic=topic,
+        student_text=submission_text,
     )
+    fb = result.get("feedback") if isinstance(result.get("feedback"), dict) else {}
+    gr = result.get("grammar") if isinstance(result.get("grammar"), dict) else {}
+    vc = result.get("vocabulary") if isinstance(result.get("vocabulary"), dict) else {}
 
-    user_content = (
-        f"ASSIGNMENT TITLE: {assignment_title}\n"
-        f"ASSIGNMENT PROMPT/INSTRUCTIONS:\n{assignment_prompt}\n\n"
-        f"STUDENT WRITTEN SUBMISSION:\n\"\"\"\n{submission_text}\n\"\"\""
-    )
-
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": f"{system_prompt}\n\n{user_content}"}
-                ]
-            }
-        ],
-        "generationConfig": {
-            "responseMimeType": "application/json",
-            "temperature": 0.2,
+    return {
+        "band_score": None,
+        "scaled_score_10": None,
+        "criteria_scores": {
+            "no_score_mode": True,
+            "rubric": "CHECKLIST FOR BAND 9.0 IN TASK 1",
+            "feedback": fb,
+            "grammar": gr,
+            "vocabulary": vc,
         },
+        "strengths": fb.get("strengths") or [],
+        "areas_for_improvement": fb.get("improvements") or [],
+        "detailed_corrections": [
+            {
+                "original": c.get("original", ""),
+                "correction": c.get("corrected") or c.get("correction") or "",
+                "explanation": c.get("explanation", ""),
+            }
+            for c in (gr.get("corrections") or result.get("grammar_corrections") or [])
+        ],
+        "overall_feedback": fb.get("overview") or result.get("summary") or "",
+        "raw": result,
     }
-
-    resp, last_err = await execute_gemini_generate_content(payload=payload, api_key=api_key, timeout=35.0)
-
-    if not resp or resp.status_code != 200:
-        logger.error("Gemini writing evaluation failed: %s", last_err)
-        raise RuntimeError(last_err or f"Gemini API returned status {resp.status_code if resp else 'None'}")
-
-    data = resp.json()
-
-    candidates = data.get("candidates", [])
-    if not candidates:
-        raise ValueError("Gemini returned empty candidate response.")
-
-    raw_text = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-    parsed = clean_llm_json(raw_text)
-    if not isinstance(parsed, dict) or "band_score" not in parsed:
-        raise ValueError("Failed to obtain structured evaluation JSON from Gemini.")
-
-    return parsed
 
 
 async def evaluate_speaking(
@@ -440,7 +401,7 @@ async def evaluate_submission_background(submission_id: uuid.UUID) -> None:
                 feedback_record.status = AIEvaluationStatus.COMPLETED.value
                 feedback_record.error_message = None
 
-            # ----------------- WRITING EVALUATION -----------------
+            # ----------------- WRITING EVALUATION (NO BAND SCORE — FEEDBACK, GRAMMAR & VOCABULARY ONLY) -----------------
             elif has_text:
                 feedback_record.assignment_type = "writing"
                 writing_eval = None
@@ -457,41 +418,44 @@ async def evaluate_submission_background(submission_id: uuid.UUID) -> None:
                     from app.services.ai_examiner import _evaluate_writing_locally
                     writing_eval = _evaluate_writing_locally(topic, submission.text_answer.strip())
 
+                fb_section = writing_eval.get("feedback") if isinstance(writing_eval.get("feedback"), dict) else {}
+                gr_section = writing_eval.get("grammar") if isinstance(writing_eval.get("grammar"), dict) else {}
+                vc_section = writing_eval.get("vocabulary") if isinstance(writing_eval.get("vocabulary"), dict) else {}
+
                 submission.ai_evaluation_json = json.dumps(writing_eval)
-                submission.ai_grade_suggested = float(writing_eval.get("suggested_score", 85))
+                # Never assign numerical/band scores for Writing
+                submission.ai_grade_suggested = None
                 submission.ai_evaluated_at = utcnow()
 
-                try:
-                    feedback_record.band_score = float(writing_eval.get("band", 6.5))
-                except (ValueError, TypeError):
-                    feedback_record.band_score = 6.5
-                feedback_record.scaled_score_10 = round(float(writing_eval.get("suggested_score", 85)) / 10.0, 1)
-                feedback_record.overall_feedback = writing_eval.get("summary")
+                feedback_record.band_score = None
+                feedback_record.scaled_score_10 = None
+                feedback_record.overall_feedback = fb_section.get("overview") or writing_eval.get("summary")
 
-                crit = {
-                    "task_achievement": writing_eval.get("task_achievement_band", feedback_record.band_score),
-                    "coherence_cohesion": writing_eval.get("coherence_band", feedback_record.band_score),
-                    "lexical_resource": writing_eval.get("lexical_band", feedback_record.band_score),
-                    "grammatical_range": writing_eval.get("grammar_band", feedback_record.band_score),
-                    "is_standard_tier": is_standard,
+                feedback_record.criteria_scores = {
+                    "no_score_mode": True,
+                    "rubric": "CHECKLIST FOR BAND 9.0 IN TASK 1",
+                    "feedback": fb_section,
+                    "grammar": gr_section,
+                    "vocabulary": vc_section,
                 }
-                if is_standard:
-                    crit["premium_vocabulary_upgrades"] = [
-                        {"word": "good", "advanced": "exceptional / exemplary", "context": "Elevate general adjectives to C1/C2 descriptors."},
-                        {"word": "important", "advanced": "paramount / imperative", "context": "Use formal stance adverbs and academic adjectives."},
-                        {"word": "help", "advanced": "facilitate / bolster", "context": "Employ precise action verbs in academic writing."},
-                    ]
-                    crit["premium_syntax_analysis"] = "Strong compound and complex sentence density. Integrating inversion or cleft sentences will push score to Band 8.5."
-
-                feedback_record.criteria_scores = crit
+                feedback_record.strengths = fb_section.get("strengths") or []
                 feedback_record.areas_for_improvement = (
-                    [writing_eval.get("coherence_feedback", "")]
-                    if writing_eval.get("coherence_feedback")
-                    else ["Expand thesis statement with concrete supporting evidence."]
+                    fb_section.get("improvements")
+                    or (
+                        [writing_eval.get("coherence_feedback", "")]
+                        if writing_eval.get("coherence_feedback")
+                        else []
+                    )
                 )
+                raw_corrections = gr_section.get("corrections") or writing_eval.get("grammar_corrections") or []
                 feedback_record.detailed_corrections = [
-                    {"original": c.get("original", ""), "correction": c.get("corrected", ""), "explanation": c.get("explanation", "")}
-                    for c in writing_eval.get("grammar_corrections", [])
+                    {
+                        "original": c.get("original", ""),
+                        "correction": c.get("corrected") or c.get("correction") or "",
+                        "explanation": c.get("explanation", ""),
+                    }
+                    for c in raw_corrections
+                    if isinstance(c, dict)
                 ]
                 feedback_record.transcription = None
                 feedback_record.ai_raw_response = writing_eval
@@ -503,17 +467,21 @@ async def evaluate_submission_background(submission_id: uuid.UUID) -> None:
                 feedback_record.overall_feedback = "Submission acknowledged. Please upload text or audio response for detailed examiner analysis."
 
             await db.commit()
-            logger.info("Successfully saved instant AI evaluation for submission %s: band=%s", submission_id, feedback_record.band_score)
+            logger.info("Successfully saved instant AI evaluation for submission %s: type=%s band=%s", submission_id, feedback_record.assignment_type, feedback_record.band_score)
 
         except Exception as e:
             logger.exception("Error during instant AI evaluation for submission %s: %s", submission_id, e)
             try:
                 if feedback_record:
-                    # Provide local fallback rather than failing
+                    # Provide safe fallback without assigning fake band scores to writing
                     feedback_record.status = AIEvaluationStatus.COMPLETED.value
-                    feedback_record.overall_feedback = "Your submission has been safely received and processed by English Life LMS AI examiner."
-                    feedback_record.band_score = 6.5
-                    feedback_record.scaled_score_10 = 7.2
+                    feedback_record.overall_feedback = "Your submission has been safely received. Please click Retry to generate detailed Feedback, Grammar, and Vocabulary guidance."
+                    if feedback_record.assignment_type == "writing":
+                        feedback_record.band_score = None
+                        feedback_record.scaled_score_10 = None
+                    else:
+                        feedback_record.band_score = 6.5
+                        feedback_record.scaled_score_10 = 7.2
                     feedback_record.error_message = None
                     await db.commit()
             except Exception:

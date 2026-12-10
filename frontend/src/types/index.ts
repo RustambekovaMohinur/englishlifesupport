@@ -692,12 +692,36 @@ export interface AIWritingCorrection {
 export interface AIVocabImprovement {
   word: string;
   suggestions: string[];
+  reason?: string;
+}
+
+export interface AIWritingFeedbackSection {
+  overview?: string;
+  strengths?: string[];
+  improvements?: string[];
+  task_achievement?: string;
+  coherence_cohesion?: string;
+}
+
+export interface AIWritingGrammarSection {
+  summary?: string;
+  corrections?: AIWritingCorrection[];
+}
+
+export interface AIWritingVocabularySection {
+  summary?: string;
+  improvements?: AIVocabImprovement[];
+  register_notes?: string;
 }
 
 export interface AIWritingEvaluation {
-  suggested_score: number;
-  band: string;
+  no_score_mode?: boolean;
+  suggested_score?: number | null;
+  band?: string | null;
   summary: string;
+  feedback?: AIWritingFeedbackSection;
+  grammar?: AIWritingGrammarSection;
+  vocabulary?: AIWritingVocabularySection;
   grammar_corrections: AIWritingCorrection[];
   vocabulary_improvements: AIVocabImprovement[];
   coherence_feedback: string;

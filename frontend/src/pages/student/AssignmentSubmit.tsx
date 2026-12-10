@@ -58,6 +58,7 @@ import {
 } from "@/services/lmsService";
 import { AssignmentForStudent, SubmissionOut } from "@/types";
 import { AIFeedbackCard } from "@/components/AIFeedbackCard";
+import { HtmlTaskSplitView } from "@/components/HtmlTaskSplitView";
 import { TopicSpinWheel } from "@/components/TopicSpinWheel";
 import { safeCompressImage, compressImage, compressImages, fileToBase64, base64ToFile } from "@/utils/imageCompressor";
 import toast from "react-hot-toast";
@@ -386,8 +387,13 @@ export default function StudentAssignmentSubmitPage() {
 
       if (found) {
         setAssignment(found);
+        const isHtmlAttached = Boolean(
+          found.file_url &&
+            (/\.(html?)$/i.test(found.file_original_name || "") ||
+              /\.(html?)(\?.*)?$/i.test(found.file_url))
+        );
         const skill = getSkillBadge(found.title);
-        setActiveTab(skill.defaultTab);
+        setActiveTab(isHtmlAttached ? "text" : skill.defaultTab);
 
         if (found.submission_id) {
           getSubmissionFresh(found.submission_id)
@@ -794,6 +800,11 @@ export default function StudentAssignmentSubmitPage() {
   const isGraded = assignment.submission_status === "graded";
   const isPastDeadline = isElapsedDeadline;
   const isAudioFile = assignment.file_original_name && /\.(mp3|wav|ogg|webm|m4a)$/i.test(assignment.file_original_name);
+  const isHtmlTaskFile = Boolean(
+    assignment.file_url &&
+      (/\.(html?)$/i.test(assignment.file_original_name || "") ||
+        /\.(html?)(\?.*)?$/i.test(assignment.file_url))
+  );
 
   const galleryImages = (assignment.images || []).map((img) => ({
     url: `/api/assignments/${assignment.id}/images/${img.id}`,
@@ -878,7 +889,7 @@ export default function StudentAssignmentSubmitPage() {
       </header>
 
       {/* 2. Main Central Canvas */}
-      <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 md:p-8 space-y-6">
+      <main className={`flex-1 ${isHtmlTaskFile ? "max-w-6xl" : "max-w-4xl"} w-full mx-auto p-4 sm:p-6 md:p-8 space-y-6`}>
         {/* Prerequisite Lock Notice & Free Pass */}
         {isTaskLocked && (
           <div className="rounded-2xl border border-amber-300 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 p-5 space-y-3">
@@ -1074,20 +1085,35 @@ export default function StudentAssignmentSubmitPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-brand-900 dark:text-brand-200">
-                      {isAudioFile ? "Listening / Speaking Audio Prompt" : "Attached Homework Document"}
+                      {isAudioFile
+                        ? "Listening / Speaking Audio Prompt"
+                        : isHtmlTaskFile
+                          ? "Interactive Split-Screen Writing Task (HTML)"
+                          : "Attached Homework Document"}
                     </p>
                     <p className="text-xs text-brand-700 dark:text-brand-300 truncate">
                       {assignment.file_original_name}
                     </p>
                   </div>
                 </div>
-                <FileDownloadButton
-                  url={assignment.file_url}
-                  filename={assignment.file_original_name}
-                  className="btn-sm btn-primary text-xs shrink-0"
-                >
-                  Download File
-                </FileDownloadButton>
+                <div className="flex items-center gap-2 shrink-0">
+                  {isHtmlTaskFile && activeTab !== "text" && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("text")}
+                      className="btn-sm bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition"
+                    >
+                      Open Split-Screen Workspace
+                    </button>
+                  )}
+                  <FileDownloadButton
+                    url={assignment.file_url}
+                    filename={assignment.file_original_name}
+                    className="btn-sm btn-primary text-xs shrink-0"
+                  >
+                    Download File
+                  </FileDownloadButton>
+                </div>
               </div>
 
               {isAudioFile && (
@@ -1668,93 +1694,106 @@ export default function StudentAssignmentSubmitPage() {
               {/* TAB 4: ESSAY / WRITTEN TEXT */}
               {activeTab === "text" && (
                 <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                        <PenLine className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-                        Essay & Written Response
-                      </h3>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        Type your complete essay, composition, or exercise answers below
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs font-mono">
-                      <span className="font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded">
-                        {wordCount} words
-                      </span>
-                      <span className="text-zinc-400 dark:text-zinc-500">
-                        {charCount} chars
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Submission Integrity Shield Warning Banner */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/20 text-xs">
-                    <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-medium">
-                      <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span>Academic Honesty: Direct pasting is disabled. Please type independently.</span>
-                    </div>
-                    {tabSwitchCount > 0 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 font-mono">
-                        ⚠️ Switched tabs {tabSwitchCount}x
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Pinned Writing Topic or Quick-Spin Prompt Invitation */}
-                  {selectedSpunPrompt ? (
-                    <div className="p-3 bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 dark:from-purple-950/30 dark:via-zinc-900 dark:to-purple-950/30 rounded-xl border border-purple-200 dark:border-purple-800 text-xs space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px] text-purple-800 dark:text-purple-300 font-mono">
-                          <span>✍️</span> Selected Writing Topic:
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedSpunPrompt(null)}
-                          className="text-[10px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 underline cursor-pointer"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                      <p className="font-semibold text-zinc-900 dark:text-white leading-relaxed">
-                        "{selectedSpunPrompt}"
-                      </p>
-                    </div>
+                  {isHtmlTaskFile && assignment.file_url ? (
+                    <HtmlTaskSplitView
+                      fileUrl={assignment.file_url}
+                      fileName={assignment.file_original_name}
+                      value={textAnswer}
+                      onChange={setTextAnswer}
+                      disabled={isTaskLocked || isGraded}
+                      targetWords={150}
+                    />
                   ) : (
-                    <div className="p-3 bg-gradient-to-r from-purple-50/80 via-indigo-50/60 to-white dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-zinc-900 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-xl shrink-0">✍️</span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-zinc-900 dark:text-white">Looking for an IELTS essay prompt or writing topic?</p>
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Spin the topic wheel to auto-insert a teacher-configured essay topic.</p>
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
+                            <PenLine className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                            Essay & Written Response
+                          </h3>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            Type your complete essay, composition, or exercise answers below
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-mono">
+                          <span className="font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded">
+                            {wordCount} words
+                          </span>
+                          <span className="text-zinc-400 dark:text-zinc-500">
+                            {charCount} chars
+                          </span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          document.getElementById("topic-spin-wheel")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                        }}
-                        className="btn-primary text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5 shrink-0 font-semibold cursor-pointer"
-                      >
-                        <span>🎡</span>
-                        <span>Spin Topic</span>
-                      </button>
-                    </div>
-                  )}
 
-                  <textarea
-                    rows={10}
-                    value={textAnswer}
-                    onChange={(e) => setTextAnswer(e.target.value)}
-                    onPaste={(e) => {
-                      e.preventDefault();
-                      toast.error("Academic Honesty: Direct pasting is disabled. Please type independently.", {
-                        id: "no-paste-warning",
-                      });
-                    }}
-                    placeholder="Write your complete essay or homework text response here... (Copy-paste disabled)"
-                    className="input text-sm w-full bg-white dark:bg-zinc-900 font-sans resize-y leading-relaxed p-4"
-                  />
+                      {/* Submission Integrity Shield Warning Banner */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/20 text-xs">
+                        <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-medium">
+                          <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span>Academic Honesty: Direct pasting is disabled. Please type independently.</span>
+                        </div>
+                        {tabSwitchCount > 0 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 font-mono">
+                            ⚠️ Switched tabs {tabSwitchCount}x
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Pinned Writing Topic or Quick-Spin Prompt Invitation */}
+                      {selectedSpunPrompt ? (
+                        <div className="p-3 bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 dark:from-purple-950/30 dark:via-zinc-900 dark:to-purple-950/30 rounded-xl border border-purple-200 dark:border-purple-800 text-xs space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px] text-purple-800 dark:text-purple-300 font-mono">
+                              <span>✍️</span> Selected Writing Topic:
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedSpunPrompt(null)}
+                              className="text-[10px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 underline cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                          <p className="font-semibold text-zinc-900 dark:text-white leading-relaxed">
+                            "{selectedSpunPrompt}"
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="p-3 bg-gradient-to-r from-purple-50/80 via-indigo-50/60 to-white dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-zinc-900 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-xl shrink-0">✍️</span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-zinc-900 dark:text-white">Looking for an IELTS essay prompt or writing topic?</p>
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Spin the topic wheel to auto-insert a teacher-configured essay topic.</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              document.getElementById("topic-spin-wheel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }}
+                            className="btn-primary text-xs py-1.5 px-3 rounded-lg flex items-center gap-1.5 shrink-0 font-semibold cursor-pointer"
+                          >
+                            <span>🎡</span>
+                            <span>Spin Topic</span>
+                          </button>
+                        </div>
+                      )}
+
+                      <textarea
+                        rows={10}
+                        value={textAnswer}
+                        onChange={(e) => setTextAnswer(e.target.value)}
+                        onPaste={(e) => {
+                          e.preventDefault();
+                          toast.error("Academic Honesty: Direct pasting is disabled. Please type independently.", {
+                            id: "no-paste-warning",
+                          });
+                        }}
+                        placeholder="Write your complete essay or homework text response here... (Copy-paste disabled)"
+                        className="input text-sm w-full bg-white dark:bg-zinc-900 font-sans resize-y leading-relaxed p-4"
+                      />
+                    </>
+                  )}
                 </div>
               )}
             </div>
