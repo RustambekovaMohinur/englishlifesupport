@@ -17,6 +17,7 @@ import {
   Type,
 } from "lucide-react";
 import { api } from "@/services/api";
+import { useAuth } from "@/hooks/useAuth";
 import { Spinner } from "@/components/ui";
 
 type CdiContrast = "white" | "yellow-black" | "blue-white";
@@ -27,6 +28,7 @@ interface HtmlTaskSplitViewProps {
   fileUrl: string;
   fileName?: string | null;
   assignmentTitle?: string | null;
+  studentName?: string | null;
   value: string;
   onChange: (nextValue: string) => void;
   disabled?: boolean;
@@ -63,8 +65,10 @@ function formatTimer(totalSeconds: number): string {
 function sanitizeHtmlForSplitPane(
   rawHtml: string,
   initialContrast: CdiContrast,
-  initialSize: CdiTextSize
+  initialSize: CdiTextSize,
+  candidateName: string
 ): string {
+  const safeCandidateName = JSON.stringify(candidateName || "Candidate");
   const neutralizerScript = `
 <script data-lms-neutralizer="true">
 (function () {
@@ -148,7 +152,36 @@ function sanitizeHtmlForSplitPane(
   function cleanupEmbeddedChrome() {
     applyCdiAppearance("${initialContrast}", "${initialSize}");
 
+    var candidateName = ${safeCandidateName};
+
+    // Prefill candidate name fields & display labels from logged-in student profile
+    try {
+      document.querySelectorAll(
+        "#candidate-name, #student-name, #name-input, input[name*='name' i], input[id*='candidate' i], #login-overlay input[type='text']"
+      ).forEach(function (inp) {
+        if (inp && "value" in inp && !inp.value) {
+          inp.value = candidateName;
+        }
+      });
+      document.querySelectorAll(
+        "#display-name, #candidate-display, #header-candidate-name, .candidate-name"
+      ).forEach(function (el) {
+        if (el && !el.textContent.trim()) {
+          el.textContent = candidateName;
+        }
+      });
+    } catch (e) {}
+
+    // Auto-hide login overlay, cheat-lock overlay, and any anti-cheat / invigilator lock screens
     var lockSelectors = [
+      "#login-overlay",
+      "#cheat-lock-overlay",
+      "[id*='login-overlay' i]",
+      "[class*='login-overlay' i]",
+      "[id*='start-overlay' i]",
+      "[class*='start-overlay' i]",
+      "[id*='cheat-lock' i]",
+      "[class*='cheat-lock' i]",
       "[id*='lock' i]",
       "[class*='lock-screen' i]",
       "[class*='lockscreen' i]",
@@ -169,6 +202,37 @@ function sanitizeHtmlForSplitPane(
     try {
       document.querySelectorAll(lockSelectors.join(",")).forEach(function (el) {
         el.style.setProperty("display", "none", "important");
+        el.style.setProperty("visibility", "hidden", "important");
+        el.style.setProperty("pointer-events", "none", "important");
+      });
+    } catch (e) {}
+
+    // Ensure the main exam prompt/workspace container is immediately visible & unblurred
+    try {
+      document.querySelectorAll(
+        "#exam-container, #exam-workspace, #main-content, #workspace, #test-container, .exam-container, .exam-workspace, main"
+      ).forEach(function (el) {
+        if (!el) return;
+        el.classList.remove("hidden", "d-none", "blurred", "blur", "locked");
+        if (el.style) {
+          if (el.style.display === "none") el.style.display = "block";
+          el.style.filter = "none";
+          el.style.pointerEvents = "auto";
+        }
+      });
+      if (document.body) {
+        document.body.classList.remove("locked", "overflow-hidden");
+        document.body.style.filter = "none";
+      }
+    } catch (e) {}
+
+    // Prevent any residual login form submission from reloading/blocking the iframe
+    try {
+      document.querySelectorAll("#login-overlay form, [id*='login' i] form").forEach(function (f) {
+        f.onsubmit = function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          return false;
+        };
       });
     } catch (e) {}
 
@@ -290,6 +354,10 @@ function sanitizeHtmlForSplitPane(
     height: auto !important;
     overflow: visible !important;
   }
+  #login-overlay, #cheat-lock-overlay,
+  [id*="login-overlay" i], [class*="login-overlay" i],
+  [id*="cheat-lock" i], [class*="cheat-lock" i],
+  [id*="start-overlay" i], [class*="start-overlay" i],
   [id*="lock" i], [class*="lock-screen" i], [class*="lockscreen" i], [id*="invigilator" i], [class*="invigilator" i] {
     display: none !important;
     visibility: hidden !important;
@@ -332,11 +400,14 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
   fileUrl,
   fileName,
   assignmentTitle,
+  studentName,
   value,
   onChange,
   disabled = false,
   targetWords,
 }) => {
+  const { user } = useAuth();
+  const resolvedCandidateName = studentName || user?.full_name || "Candidate";
   const [rawHtml, setRawHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -406,8 +477,8 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
 
   const sanitizedSrcDoc = useMemo(() => {
     if (!rawHtml) return "";
-    return sanitizeHtmlForSplitPane(rawHtml, contrast, textSize);
-  }, [rawHtml]); // eslint-disable-line react-hooks/exhaustive-deps
+    return sanitizeHtmlForSplitPane(rawHtml, contrast, textSize, resolvedCandidateName);
+  }, [rawHtml, resolvedCandidateName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync contrast & text size live to the iframe without reloading it
   useEffect(() => {
@@ -715,7 +786,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                   ref={iframeRef}
                   title={fileName || "IELTS CDI Writing Task"}
                   srcDoc={sanitizedSrcDoc}
-                  sandbox="allow-scripts"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
                   onLoad={() => {
                     try {
                       iframeRef.current?.contentWindow?.postMessage(
