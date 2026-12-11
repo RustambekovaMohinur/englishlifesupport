@@ -118,37 +118,44 @@ async def teacher_dashboard(
         recent = []
 
         if assignment_ids:
-            sub_count_q = (
-                select(
-                    func.count(Submission.id).label("total"),
-                    func.count(func.nullif(Submission.status == SubmissionStatus.GRADED, True)).label("pending"),
-                ).where(Submission.assignment_id.in_(assignment_ids))
-            )
-            sc_row = (await db.execute(sub_count_q)).one()
-            total_submissions = sc_row.total or 0
-            pending_submissions = sc_row.pending or 0
-
-            late_q = (
-                select(func.count(func.distinct(Submission.student_id)))
-                .where(
-                    Submission.assignment_id.in_(assignment_ids),
-                    Submission.status == SubmissionStatus.LATE,
+            sub_rows = (
+                await db.execute(
+                    select(Submission.assignment_id, Submission.student_id, Submission.status).where(
+                        Submission.assignment_id.in_(assignment_ids),
+                        Submission.is_archived.is_(False),
+                    )
                 )
-            )
-            late_students = (await db.execute(late_q)).scalar() or 0
+            ).all()
+            unique_valid_pairs: set[tuple[uuid.UUID, uuid.UUID]] = set()
+            pending_submissions = 0
+            late_student_ids: set[uuid.UUID] = set()
+            for aid, sid, sub_st in sub_rows:
+                st_str = (sub_st.value if hasattr(sub_st, "value") else str(sub_st or "")).lower()
+                if st_str in ("draft", "rejected"):
+                    continue
+                unique_valid_pairs.add((aid, sid))
+                if st_str != "graded":
+                    pending_submissions += 1
+                if st_str == "late":
+                    late_student_ids.add(sid)
+            total_submissions = len(unique_valid_pairs)
+            late_students = len(late_student_ids)
 
             recent = (
                 await db.execute(
                     select(Submission)
                     .options(selectinload(Submission.assignment), selectinload(Submission.student))
-                    .where(Submission.assignment_id.in_(assignment_ids))
+                    .where(
+                        Submission.assignment_id.in_(assignment_ids),
+                        Submission.is_archived.is_(False),
+                    )
                     .order_by(Submission.submitted_at.desc())
                     .limit(10)
                 )
             ).scalars().all()
 
         potential_total = total_students * published_assignments
-        completion_rate = int(round((total_submissions / potential_total) * 100)) if potential_total > 0 else 100
+        completion_rate = min(100, int(round((total_submissions / potential_total) * 100))) if potential_total > 0 else 100
 
         # Teacher wordlists count
         wordlists_count = 0
@@ -294,29 +301,16 @@ async def student_dashboard(
             group_obj = (await db.execute(select(Group).where(Group.id == profile.group_id))).scalar_one_or_none()
             current_cycle = getattr(group_obj, "current_cycle", 1) or 1
 
-            # Current cycle assignments for the student's cohort
+            # All published assignments for the student's current cohort (consistent with GroupDetail & Student Stats)
             cycle_assignments = (
                 await db.execute(
                     select(Assignment)
                     .where(
                         Assignment.group_id == profile.group_id,
                         Assignment.status == AssignmentStatus.PUBLISHED,
-                        Assignment.cycle_number == current_cycle,
                     )
                 )
             ).scalars().all()
-
-            # If no assignments tagged with current_cycle, fallback to all published
-            if not cycle_assignments:
-                cycle_assignments = (
-                    await db.execute(
-                        select(Assignment)
-                        .where(
-                            Assignment.group_id == profile.group_id,
-                            Assignment.status == AssignmentStatus.PUBLISHED,
-                        )
-                    )
-                ).scalars().all()
 
             # Query task lock overrides to exclude exempted tasks from progress denominator
             from app.models.gamification import TaskLockOverride

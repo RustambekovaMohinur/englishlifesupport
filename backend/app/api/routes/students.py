@@ -158,48 +158,54 @@ async def list_students(
     rows = (await db.execute(query)).all()
 
     # Calculate active assignment counts and completed submissions for the fetched students
+    # Consistent with GroupDetail & Student Stats: count ALL published assignments in each student's
+    # current group (standard + IELTS Writing Mocks) and ALL valid non-archived submissions by unique
+    # (assignment_id, student_id) pair — never excluding valid work due to cycle_number drift.
     st_ids = [profile.id for profile, *_ in rows]
     grp_ids = list({grp_id for *_, grp_id, _, _ in rows if grp_id})
 
-    total_assignments_map: dict[uuid.UUID, int] = {}
     active_assign_ids_by_group: dict[uuid.UUID, set[uuid.UUID]] = {}
     if grp_ids:
         group_asgn_query = (
-            select(Assignment.id, Assignment.group_id, Assignment.cycle_number, Group.current_cycle)
-            .join(Group, Assignment.group_id == Group.id)
+            select(Assignment.id, Assignment.group_id)
             .where(Assignment.group_id.in_(grp_ids), Assignment.status == AssignmentStatus.PUBLISHED)
         )
         group_asgn_res = await db.execute(group_asgn_query)
-        all_published_by_group: dict[uuid.UUID, set[uuid.UUID]] = {}
-        for a_id, gid, a_cycle, g_cycle in group_asgn_res.all():
-            all_published_by_group.setdefault(gid, set()).add(a_id)
-            if (a_cycle or 1) == (g_cycle or 1):
-                active_assign_ids_by_group.setdefault(gid, set()).add(a_id)
+        for a_id, gid in group_asgn_res.all():
+            active_assign_ids_by_group.setdefault(gid, set()).add(a_id)
 
-        for gid in grp_ids:
-            active_ids = active_assign_ids_by_group.get(gid, set())
-            if not active_ids:
-                active_ids = all_published_by_group.get(gid, set())
-                active_assign_ids_by_group[gid] = active_ids
-            total_assignments_map[gid] = len(active_ids)
+    # Fetch per-student exempted task overrides so exempted tasks don't penalize completion %
+    exempted_by_student: dict[uuid.UUID, set[uuid.UUID]] = {}
+    if st_ids:
+        from app.models.gamification import TaskLockOverride
+        ov_res = await db.execute(
+            select(TaskLockOverride.student_id, TaskLockOverride.assignment_id).where(
+                TaskLockOverride.student_id.in_(st_ids),
+                TaskLockOverride.is_exempted.is_(True),
+            )
+        )
+        for sid, aid in ov_res.all():
+            exempted_by_student.setdefault(sid, set()).add(aid)
 
-    completed_submissions_map: dict[uuid.UUID, int] = {}
+    # Fetch unique (student_id, assignment_id) valid non-archived submissions for all published group tasks
+    submitted_aids_by_student: dict[uuid.UUID, set[uuid.UUID]] = {}
     if st_ids:
         all_active_a_ids = [aid for s in active_assign_ids_by_group.values() for aid in s]
         if all_active_a_ids:
             st_sub_query = (
-                select(Submission.student_id, func.count(func.distinct(Submission.assignment_id)))
-                .join(Assignment, Assignment.id == Submission.assignment_id)
+                select(Submission.student_id, Submission.assignment_id, Submission.status)
                 .where(
                     Submission.student_id.in_(st_ids),
                     Submission.assignment_id.in_(all_active_a_ids),
-                    Submission.is_archived == False,
-                    Submission.cycle_number == Assignment.cycle_number,
+                    Submission.is_archived.is_(False),
                 )
-                .group_by(Submission.student_id)
             )
             st_sub_res = await db.execute(st_sub_query)
-            completed_submissions_map = {sid: count for sid, count in st_sub_res.all()}
+            for sid, aid, sub_status in st_sub_res.all():
+                st_str = (sub_status.value if hasattr(sub_status, "value") else str(sub_status or "")).lower()
+                if st_str in ("draft", "rejected"):
+                    continue
+                submitted_aids_by_student.setdefault(sid, set()).add(aid)
 
     items = []
     for profile, email, username, is_active, appr_status, user_created_at, grp_id, grp_name, grp_level in rows:
@@ -210,11 +216,19 @@ async def list_students(
             display_group_name = "Unassigned"
             group_brief = None
         else:
-            total_asgns = total_assignments_map.get(grp_id, 0)
-            completed_asgns = completed_submissions_map.get(profile.id, 0)
+            grp_assign_ids = active_assign_ids_by_group.get(grp_id, set())
+            st_exempt = exempted_by_student.get(profile.id, set()) & grp_assign_ids
+            effective_assign_ids = grp_assign_ids - st_exempt
+            total_asgns = len(effective_assign_ids)
+            st_submitted = submitted_aids_by_student.get(profile.id, set()) & effective_assign_ids
+            completed_asgns = len(st_submitted)
             if completed_asgns > total_asgns and total_asgns > 0:
                 completed_asgns = total_asgns
-            pct = int(round((completed_asgns / total_asgns) * 100)) if total_asgns > 0 else 0
+            pct = (
+                int(round((completed_asgns / total_asgns) * 100))
+                if total_asgns > 0
+                else (100 if len(st_exempt) > 0 else 0)
+            )
             display_group_name = grp_name or "Unassigned"
             group_brief = StudentGroupBrief(
                 id=grp_id,
@@ -880,11 +894,19 @@ async def get_student_history(
                 )
                 .order_by(Submission.is_archived.asc(), Submission.submitted_at.desc(), Submission.id.desc())
             )
-            for s in subs_res.scalars().all():
+            all_subs = subs_res.scalars().all()
+            # First pass: prefer submissions matching the assignment's current cycle
+            for s in all_subs:
                 target_assign = assignment_map.get(s.assignment_id)
                 target_cycle = (getattr(target_assign, "cycle_number", 1) or 1) if target_assign else 1
                 if (getattr(s, "cycle_number", 1) or 1) == target_cycle:
                     if s.assignment_id not in submissions_map:
+                        submissions_map[s.assignment_id] = s
+            # Second pass: include any non-archived valid submission even if cycle_number drifted
+            for s in all_subs:
+                if s.assignment_id not in submissions_map and not getattr(s, "is_archived", False):
+                    st_str = (s.status.value if hasattr(s.status, "value") else str(s.status or "")).lower()
+                    if st_str not in ("draft", "rejected"):
                         submissions_map[s.assignment_id] = s
 
             va_res = await db.execute(

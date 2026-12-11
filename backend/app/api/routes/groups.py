@@ -589,10 +589,16 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
             is_active_cohort_task = a.id in active_assignment_ids
             is_exempted = (a.id, st_profile.id) in overrides_exempted_set
 
-            # A submission is valid if non-archived
+            # A submission is valid if non-archived and in any valid submitted/graded/late/reviewed state
+            sub_status_str = (
+                (sub.status.value if hasattr(sub.status, "value") else str(sub.status or "")).lower()
+                if sub is not None
+                else ""
+            )
             is_valid_sub = (
                 sub is not None
                 and not getattr(sub, "is_archived", False)
+                and sub_status_str not in ("draft", "rejected")
             )
 
             if is_valid_sub:

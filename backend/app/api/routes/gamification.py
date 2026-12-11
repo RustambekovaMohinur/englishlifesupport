@@ -289,10 +289,13 @@ async def get_weekly_leaderboard(
     )
     streak_map = {row[0]: row[1] for row in streak_res.all()}
 
-    # 4. Completed submissions batch
+    # 4. Completed submissions batch (unique non-archived assignments per student)
     sub_res = await db.execute(
-        select(Submission.student_id, func.count())
-        .where(Submission.student_id.in_(student_ids))
+        select(Submission.student_id, func.count(func.distinct(Submission.assignment_id)))
+        .where(
+            Submission.student_id.in_(student_ids),
+            Submission.is_archived.is_(False),
+        )
         .group_by(Submission.student_id)
     )
     sub_map = {row[0]: row[1] for row in sub_res.all()}
@@ -685,20 +688,30 @@ async def get_teacher_group_report(
     student_scores = {}
     locked_students = []
 
+    group_assignment_ids = {a.id for a in assignments}
     for s in students:
         s_subs = (
             (
                 await db.execute(
                     select(Submission)
                     .options(selectinload(Submission.grade))
-                    .where(Submission.student_id == s.id)
+                    .where(
+                        Submission.student_id == s.id,
+                        Submission.is_archived.is_(False),
+                    )
                 )
             )
             .scalars()
             .all()
         )
-        total_submissions += len(s_subs)
-        lates = sum(1 for sub in s_subs if sub.status == SubmissionStatus.LATE)
+        valid_group_aids = {
+            sub.assignment_id
+            for sub in s_subs
+            if sub.assignment_id in group_assignment_ids
+            and (sub.status.value if hasattr(sub.status, "value") else str(sub.status or "")).lower() not in ("draft", "rejected")
+        }
+        total_submissions += len(valid_group_aids)
+        lates = sum(1 for sub in s_subs if sub.assignment_id in group_assignment_ids and sub.status == SubmissionStatus.LATE)
         late_submissions += lates
 
         for sub in s_subs:
@@ -733,7 +746,7 @@ async def get_teacher_group_report(
             locked_students.append({"id": str(s.id), "name": s.full_name})
 
     possible_submissions = len(students) * len(assignments)
-    completion_rate = int(round((total_submissions / possible_submissions) * 100)) if possible_submissions > 0 else 100
+    completion_rate = min(100, int(round((total_submissions / possible_submissions) * 100))) if possible_submissions > 0 else 100
     avg_score = round(sum(scores) / len(scores), 1) if scores else None
     top_performer = max(student_scores.items(), key=lambda x: x[1])[0] if student_scores else (students[0].full_name if students else None)
 
