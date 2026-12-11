@@ -126,14 +126,23 @@ async def evaluate_writing(
     fb = result.get("feedback") if isinstance(result.get("feedback"), dict) else {}
     gr = result.get("grammar") if isinstance(result.get("grammar"), dict) else {}
     vc = result.get("vocabulary") if isinstance(result.get("vocabulary"), dict) else {}
+    cb = result.get("criteria_bands") if isinstance(result.get("criteria_bands"), dict) else {}
+    cr = result.get("criterion_rationale") if isinstance(result.get("criterion_rationale"), dict) else {}
+    overall_band = result.get("overall_band")
+    scaled_10 = round((float(overall_band) / 9.0) * 10.0, 1) if overall_band is not None else None
 
     return {
-        "band_score": None,
-        "scaled_score_10": None,
+        "band_score": float(overall_band) if overall_band is not None else None,
+        "scaled_score_10": scaled_10,
         "criteria_scores": {
-            "no_score_mode": True,
             "task_type": result.get("task_type") or "task1",
             "rubric": "Official IELTS Writing Band Descriptors (May 2023)",
+            "word_count": result.get("word_count"),
+            "min_word_count": result.get("min_word_count"),
+            "under_word_limit": result.get("under_word_limit"),
+            "overall_band": overall_band,
+            "criteria_bands": cb,
+            "criterion_rationale": cr,
             "feedback": fb,
             "grammar": gr,
             "vocabulary": vc,
@@ -422,20 +431,31 @@ async def evaluate_submission_background(submission_id: uuid.UUID) -> None:
                 fb_section = writing_eval.get("feedback") if isinstance(writing_eval.get("feedback"), dict) else {}
                 gr_section = writing_eval.get("grammar") if isinstance(writing_eval.get("grammar"), dict) else {}
                 vc_section = writing_eval.get("vocabulary") if isinstance(writing_eval.get("vocabulary"), dict) else {}
+                cb_section = writing_eval.get("criteria_bands") if isinstance(writing_eval.get("criteria_bands"), dict) else {}
+                cr_section = writing_eval.get("criterion_rationale") if isinstance(writing_eval.get("criterion_rationale"), dict) else {}
+
+                overall_band = writing_eval.get("overall_band")
+                raw_suggested = writing_eval.get("suggested_score")
 
                 submission.ai_evaluation_json = json.dumps(writing_eval)
-                # Never assign numerical/band scores for Writing
-                submission.ai_grade_suggested = None
+                submission.ai_grade_suggested = float(raw_suggested) if raw_suggested is not None else None
                 submission.ai_evaluated_at = utcnow()
 
-                feedback_record.band_score = None
-                feedback_record.scaled_score_10 = None
+                feedback_record.band_score = float(overall_band) if overall_band is not None else None
+                feedback_record.scaled_score_10 = (
+                    round((float(overall_band) / 9.0) * 10.0, 1) if overall_band is not None else None
+                )
                 feedback_record.overall_feedback = fb_section.get("overview") or writing_eval.get("summary")
 
                 feedback_record.criteria_scores = {
-                    "no_score_mode": True,
                     "task_type": writing_eval.get("task_type") or "task1",
                     "rubric": "Official IELTS Writing Band Descriptors (May 2023)",
+                    "word_count": writing_eval.get("word_count"),
+                    "min_word_count": writing_eval.get("min_word_count"),
+                    "under_word_limit": writing_eval.get("under_word_limit"),
+                    "overall_band": overall_band,
+                    "criteria_bands": cb_section,
+                    "criterion_rationale": cr_section,
                     "feedback": fb_section,
                     "grammar": gr_section,
                     "vocabulary": vc_section,

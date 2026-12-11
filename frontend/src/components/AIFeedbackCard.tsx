@@ -128,9 +128,29 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
   const isSpeaking = feedback.assignment_type === "speaking";
   const criteria = feedback.criteria_scores || {};
   const anyCrit = (criteria as any) || {};
-  const isNoScoreWriting = !isSpeaking;
+  const isWritingMode = !isSpeaking;
+  const isTask2 = anyCrit.task_type === "task2";
 
-  const numericCriteria = isNoScoreWriting
+  const writingWordCount: number | null =
+    typeof anyCrit.word_count === "number" ? anyCrit.word_count : null;
+  const writingMinWords: number =
+    typeof anyCrit.min_word_count === "number" ? anyCrit.min_word_count : isTask2 ? 250 : 150;
+  const writingUnderLimit: boolean =
+    typeof anyCrit.under_word_limit === "boolean"
+      ? anyCrit.under_word_limit
+      : writingWordCount !== null
+        ? writingWordCount < writingMinWords
+        : false;
+  const writingOverallBand: number | null =
+    typeof anyCrit.overall_band === "number"
+      ? anyCrit.overall_band
+      : typeof feedback.band_score === "number"
+        ? feedback.band_score
+        : null;
+  const writingCriteriaBands = (anyCrit.criteria_bands as Record<string, number>) || {};
+  const writingCriterionRationale = (anyCrit.criterion_rationale as Record<string, string>) || {};
+
+  const numericCriteria = isWritingMode
     ? []
     : (Object.entries(criteria).filter(
         ([, score]) => typeof score === "number" && Number.isFinite(score)
@@ -145,7 +165,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
   }) || {};
   const writingGrammarSec = (anyCrit.grammar as {
     summary?: string;
-    corrections?: Array<{ original: string; corrected?: string; correction?: string; explanation?: string }>;
+    corrections?: Array<{ original: string; corrected?: string; correction?: string; explanation?: string; category?: string }>;
   }) || {};
   const writingVocabSec = (anyCrit.vocabulary as {
     summary?: string;
@@ -172,6 +192,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
   const premiumSyntax = anyCrit.premium_syntax_analysis as string | undefined;
   const premiumPhonetics = (anyCrit.premium_phonetics as string[]) || [];
   const isStandard = isSpeaking && Boolean(anyCrit.is_standard_tier || premiumVocab.length > 0 || premiumSyntax || premiumPhonetics.length > 0);
+  const isNoScoreWriting = isWritingMode;
 
   return (
     <section
@@ -186,15 +207,15 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wider">
-                {isNoScoreWriting ? "AI Writing Review" : "AI Examiner Report"}
+                {isWritingMode ? "IELTS Writing AI Examiner" : "AI Examiner Report"}
               </h4>
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                {isSpeaking ? "Speaking & Audio" : "Feedback · Grammar · Vocabulary"}
+                {isSpeaking ? "Speaking & Audio" : isTask2 ? "Writing Task 2 · May 2023" : "Writing Task 1 · May 2023"}
               </span>
             </div>
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              {isNoScoreWriting
-                ? `Official May 2023 IELTS ${anyCrit.task_type === "task2" ? "Task 2" : "Task 1"} guidance (no band score)`
+              {isWritingMode
+                ? "Official May 2023 IELTS Writing Band Descriptors · Feedback, Corrections & Examiner Band"
                 : "IELTS / CEFR Benchmark Assessment"}
             </p>
           </div>
@@ -445,7 +466,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
             {isNoScoreWriting && (
               <h5 className="text-[11px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5" />
-                <span>2. Grammar</span>
+                <span>2. Errors &amp; Corrections (Teach the Right Form)</span>
               </h5>
             )}
             {isNoScoreWriting && writingGrammarSec.summary && (
@@ -544,6 +565,83 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
                 </p>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Final Examiner Summary Block (Writing): Word Count & Official IELTS Overall Band */}
+        {isWritingMode && (writingWordCount !== null || writingOverallBand !== null) && (
+          <div className="rounded-2xl border-2 border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/60 dark:from-indigo-950/40 dark:via-zinc-900 dark:to-violet-950/30 p-4 space-y-3.5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Word Count */}
+              {writingWordCount !== null && (
+                <div className="flex items-center gap-2.5">
+                  <div className={`px-3 py-2 rounded-xl border text-xs font-mono font-bold ${
+                    writingUnderLimit
+                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                      : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
+                  }`}>
+                    <span className="block text-[10px] uppercase tracking-wider opacity-75 font-sans">Word Count</span>
+                    <span className="text-sm">
+                      {writingWordCount} words
+                    </span>
+                    <span className="ml-1.5 text-[10px] font-normal">
+                      ({writingUnderLimit ? `Below ${writingMinWords}-word min` : `Meets ${writingMinWords}+ min`})
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* IELTS Examiner Overall Band */}
+              {writingOverallBand !== null && (
+                <div className={`px-4 py-2 rounded-xl border-2 flex items-center gap-2.5 shadow-2xs ${getBandColor(writingOverallBand)}`}>
+                  <Award className="w-5 h-5 shrink-0" />
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider font-bold opacity-80">
+                      IELTS Examiner Overall Band
+                    </span>
+                    <span className="text-base sm:text-lg font-extrabold font-mono leading-tight">
+                      Band {writingOverallBand.toFixed(1)} <span className="text-xs font-semibold opacity-70">/ 9.0</span>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 4-Criterion Breakdown & Rationale */}
+            {Object.keys(writingCriteriaBands).length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-indigo-200/60 dark:border-indigo-900/50">
+                {(
+                  [
+                    { key: "task_achievement", label: isTask2 ? "Task Response" : "Task Achievement" },
+                    { key: "coherence_cohesion", label: "Coherence & Cohesion" },
+                    { key: "lexical_resource", label: "Lexical Resource" },
+                    { key: "grammatical_range", label: "Grammatical Range & Accuracy" },
+                  ] as const
+                ).map(({ key, label }) => {
+                  const score = writingCriteriaBands[key];
+                  if (typeof score !== "number") return null;
+                  const rationale = writingCriterionRationale[key];
+                  return (
+                    <div
+                      key={key}
+                      className="p-2.5 rounded-xl bg-white/85 dark:bg-zinc-900/70 border border-indigo-100 dark:border-indigo-900/40 space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-zinc-800 dark:text-zinc-200">{label}</span>
+                        <span className="font-mono font-extrabold text-indigo-600 dark:text-indigo-400">
+                          {score.toFixed(1)}
+                        </span>
+                      </div>
+                      {rationale && (
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug line-clamp-2">
+                          {rationale}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

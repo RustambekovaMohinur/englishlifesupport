@@ -420,6 +420,10 @@ async def resolve_submission_file_async(
         (clean_name or relative_path).lower().endswith(ext)
         for ext in [".mp3", ".wav", ".m4a", ".webm", ".ogg", ".aac", ".opus"]
     )
+    is_html = any(
+        (clean_name or relative_path).lower().endswith(ext)
+        for ext in [".html", ".htm"]
+    )
 
     # If file exists on disk, verify it's not a dummy placeholder from an earlier failed run
     if candidate.is_file() and candidate.stat().st_size > 0:
@@ -494,6 +498,13 @@ async def resolve_submission_file_async(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Audio recording file not found in storage",
+        )
+
+    if is_html:
+        # NEVER write a dummy "English Life LMS Attachment" placeholder for HTML task files
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="HTML task file not found on disk or cloud storage",
         )
 
     # For general non-audio documents:

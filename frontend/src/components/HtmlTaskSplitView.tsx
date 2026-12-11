@@ -458,8 +458,11 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
         transformResponse: [(data: string) => data],
       });
       const content = typeof res.data === "string" ? res.data : String(res.data ?? "");
-      if (!content.trim()) {
-        setError("The uploaded HTML task file appears to be empty.");
+      const trimmed = content.trim();
+      if (!trimmed || trimmed.startsWith("English Life LMS Attachment")) {
+        setError(
+          "The HTML task content could not be retrieved from storage. Please ask your teacher to re-upload the .html file once so it is saved permanently."
+        );
         setRawHtml(null);
       } else {
         setRawHtml(content);
@@ -786,7 +789,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                   ref={iframeRef}
                   title={fileName || "IELTS CDI Writing Task"}
                   srcDoc={sanitizedSrcDoc}
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+                  sandbox="allow-scripts allow-forms allow-modals allow-popups"
                   onLoad={() => {
                     try {
                       iframeRef.current?.contentWindow?.postMessage(

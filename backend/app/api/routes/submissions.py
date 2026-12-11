@@ -1916,6 +1916,10 @@ async def ai_evaluate_submission(
     fb_section = eval_result.get("feedback") if isinstance(eval_result.get("feedback"), dict) else {}
     gr_section = eval_result.get("grammar") if isinstance(eval_result.get("grammar"), dict) else {}
     vc_section = eval_result.get("vocabulary") if isinstance(eval_result.get("vocabulary"), dict) else {}
+    cb_section = eval_result.get("criteria_bands") if isinstance(eval_result.get("criteria_bands"), dict) else {}
+    cr_section = eval_result.get("criterion_rationale") if isinstance(eval_result.get("criterion_rationale"), dict) else {}
+    overall_band = eval_result.get("overall_band")
+
     existing_fb = (
         await db.execute(select(SubmissionAIFeedback).where(SubmissionAIFeedback.submission_id == sub.id))
     ).scalar_one_or_none()
@@ -1924,8 +1928,10 @@ async def ai_evaluate_submission(
         db.add(existing_fb)
     existing_fb.assignment_type = "writing"
     existing_fb.status = AIEvaluationStatus.COMPLETED.value
-    existing_fb.band_score = None
-    existing_fb.scaled_score_10 = None
+    existing_fb.band_score = float(overall_band) if overall_band is not None else None
+    existing_fb.scaled_score_10 = (
+        round((float(overall_band) / 9.0) * 10.0, 1) if overall_band is not None else None
+    )
     existing_fb.overall_feedback = fb_section.get("overview") or eval_result.get("summary")
     existing_fb.strengths = fb_section.get("strengths") or []
     existing_fb.areas_for_improvement = fb_section.get("improvements") or []
@@ -1939,9 +1945,14 @@ async def ai_evaluate_submission(
         if isinstance(c, dict)
     ]
     existing_fb.criteria_scores = {
-        "no_score_mode": True,
         "task_type": eval_result.get("task_type") or "task1",
         "rubric": "Official IELTS Writing Band Descriptors (May 2023)",
+        "word_count": eval_result.get("word_count"),
+        "min_word_count": eval_result.get("min_word_count"),
+        "under_word_limit": eval_result.get("under_word_limit"),
+        "overall_band": overall_band,
+        "criteria_bands": cb_section,
+        "criterion_rationale": cr_section,
         "feedback": fb_section,
         "grammar": gr_section,
         "vocabulary": vc_section,

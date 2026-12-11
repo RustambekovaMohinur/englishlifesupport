@@ -622,12 +622,21 @@ function GradeModal({
                     </span>
                   </h4>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Official May 2023 IELTS Task 1 &amp; Task 2 guidance (no numerical or band score)
+                    Official May 2023 IELTS Task 1 &amp; Task 2 Examiner · Feedback, Corrections, Word Count &amp; Overall Band
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
+                {aiEval && (aiEval.overall_band != null || aiEval.band) && (
+                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800 text-xs font-bold font-mono shadow-2xs">
+                    <Award className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                    <span>
+                      Band {aiEval.overall_band != null ? aiEval.overall_band.toFixed(1) : aiEval.band}
+                      {typeof aiEval.word_count === "number" ? ` · ${aiEval.word_count}w` : ""}
+                    </span>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleRunAIEvaluation}

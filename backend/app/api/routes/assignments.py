@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import delete, func, inspect as sa_inspect, or_, select, update, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -157,6 +157,72 @@ async def _get_assignment_with_relations(db: AsyncSession, assignment_id: uuid.U
         .where(Assignment.id == assignment_id)
     )
     return (await db.execute(query)).scalars().first()
+
+
+def _extract_embedded_html(description: str | None) -> str | None:
+    """Returns embedded full UTF-8 HTML task content stored permanently in PostgreSQL description JSON, if any."""
+    raw_desc = (description or "").strip()
+    if not (raw_desc.startswith("[") or raw_desc.startswith("{")):
+        return None
+    try:
+        parsed = json.loads(raw_desc)
+        blocks = parsed if isinstance(parsed, list) else [parsed]
+        for blk in blocks:
+            if isinstance(blk, dict):
+                html_val = blk.get("html_content")
+                if isinstance(html_val, str) and html_val.strip() and "English Life LMS Attachment" not in html_val[:120]:
+                    return html_val
+    except Exception:
+        pass
+    return None
+
+
+def _embed_html_in_description(description: str, html_text: str, filename: str) -> str:
+    """
+    Embeds uploaded .html/.htm task content permanently inside assignment.description JSON
+    so HTML tasks survive ephemeral container restarts on Render even if cloud storage is unavailable.
+    """
+    if not html_text or not html_text.strip() or len(html_text) > 1_500_000:
+        return description
+    raw_desc = (description or "").strip()
+    blocks: list[dict] = []
+    if raw_desc.startswith("["):
+        try:
+            parsed = json.loads(raw_desc)
+            if isinstance(parsed, list):
+                blocks = [b for b in parsed if isinstance(b, dict)]
+        except Exception:
+            blocks = []
+    elif raw_desc.startswith("{"):
+        try:
+            parsed = json.loads(raw_desc)
+            if isinstance(parsed, dict):
+                blocks = [parsed]
+        except Exception:
+            blocks = []
+    elif raw_desc:
+        blocks = [{"type": "writing", "content": raw_desc}]
+
+    updated = False
+    for blk in blocks:
+        if blk.get("type") == "ielts_writing_mock" or blk.get("is_writing_mock") is True:
+            blk["html_content"] = html_text
+            blk["html_filename"] = filename
+            updated = True
+            break
+
+    if not updated:
+        lower = filename.lower()
+        tt = "task2" if ("task 2" in lower or "task_2" in lower or "task2" in lower or "essay" in lower) else "task1"
+        blocks.append({
+            "type": "ielts_writing_mock",
+            "is_writing_mock": True,
+            "task_type": tt,
+            "html_filename": filename,
+            "html_content": html_text,
+        })
+
+    return json.dumps(blocks)
 
 
 def _extract_mock_meta(assignment: Assignment) -> dict:
@@ -474,6 +540,13 @@ async def create_assignment(
 
     if file is not None and file.filename:
         file_path, file_orig_name, file_content_type, file_size = await save_assignment_file(file, group_uuid, db=db)
+        if file_orig_name and (file_orig_name.lower().endswith(".html") or file_orig_name.lower().endswith(".htm")):
+            try:
+                saved_disk_path = await resolve_submission_file_async(file_path, db=db, fallback_name=file_orig_name)
+                html_text = saved_disk_path.read_text(encoding="utf-8", errors="replace")
+                clean_description = _embed_html_in_description(clean_description, html_text, file_orig_name)
+            except Exception as exc:
+                logger.warning("Could not embed HTML task content in description: %s", exc)
 
     assignment = Assignment(
         group_id=group_uuid,
@@ -1124,17 +1197,51 @@ async def download_assignment_file(
         if assignment.status != AssignmentStatus.PUBLISHED:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
 
-    path = await resolve_submission_file_async(assignment.file_path, db=db, fallback_name=assignment.file_original_name)
     orig_name_lower = (assignment.file_original_name or "").lower()
     is_html_file = (
         orig_name_lower.endswith(".html")
         or orig_name_lower.endswith(".htm")
         or (assignment.file_content_type or "").lower().startswith("text/html")
     )
-    media_type = "text/html; charset=utf-8" if is_html_file else (assignment.file_content_type or "application/octet-stream")
+
+    if is_html_file:
+        # 1. Try local disk / cloud storage first
+        try:
+            path = await resolve_submission_file_async(assignment.file_path, db=db, fallback_name=assignment.file_original_name)
+            raw_text = path.read_text(encoding="utf-8", errors="replace")
+            if raw_text.strip() and "English Life LMS Attachment" not in raw_text[:120]:
+                return Response(
+                    content=raw_text,
+                    media_type="text/html; charset=utf-8",
+                    headers={
+                        "Content-Disposition": f'inline; filename="{assignment.file_original_name or "task.html"}"',
+                        "Cache-Control": "no-store",
+                    },
+                )
+        except Exception:
+            pass
+
+        # 2. Fallback to permanently embedded HTML content stored in PostgreSQL
+        embedded_html = _extract_embedded_html(assignment.description)
+        if embedded_html:
+            return Response(
+                content=embedded_html,
+                media_type="text/html; charset=utf-8",
+                headers={
+                    "Content-Disposition": f'inline; filename="{assignment.file_original_name or "task.html"}"',
+                    "Cache-Control": "no-store",
+                },
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="HTML task file is missing from storage. Please ask your teacher to re-upload the HTML file.",
+        )
+
+    path = await resolve_submission_file_async(assignment.file_path, db=db, fallback_name=assignment.file_original_name)
+    media_type = assignment.file_content_type or "application/octet-stream"
     is_previewable = (
-        is_html_file
-        or media_type.startswith("image/")
+        media_type.startswith("image/")
         or media_type.startswith("audio/")
         or media_type == "application/pdf"
     )
@@ -1288,6 +1395,13 @@ async def edit_assignment_in_place(
         assignment.file_original_name = file_orig_name
         assignment.file_content_type = file_content_type
         assignment.file_size_bytes = file_size
+        if file_orig_name and (file_orig_name.lower().endswith(".html") or file_orig_name.lower().endswith(".htm")):
+            try:
+                saved_disk_path = await resolve_submission_file_async(file_path, db=db, fallback_name=file_orig_name)
+                html_text = saved_disk_path.read_text(encoding="utf-8", errors="replace")
+                assignment.description = _embed_html_in_description(assignment.description, html_text, file_orig_name)
+            except Exception as exc:
+                logger.warning("Could not embed updated HTML task content in description: %s", exc)
 
     # Handle additional images if provided
     valid_images = [img for img in (images or []) if img.filename]

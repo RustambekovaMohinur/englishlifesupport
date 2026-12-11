@@ -726,6 +726,22 @@ export interface AIWritingVocabularySection {
 export interface AIWritingEvaluation {
   no_score_mode?: boolean;
   task_type?: "task1" | "task2" | string;
+  word_count?: number;
+  min_word_count?: number;
+  under_word_limit?: boolean;
+  overall_band?: number | null;
+  criteria_bands?: {
+    task_achievement?: number;
+    coherence_cohesion?: number;
+    lexical_resource?: number;
+    grammatical_range?: number;
+  };
+  criterion_rationale?: {
+    task_achievement?: string;
+    coherence_cohesion?: string;
+    lexical_resource?: string;
+    grammatical_range?: string;
+  };
   suggested_score?: number | null;
   band?: string | null;
   summary: string;
