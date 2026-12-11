@@ -1,3 +1,4 @@
+import json
 import logging, asyncio
 import uuid
 from datetime import datetime, timedelta
@@ -158,6 +159,64 @@ async def _get_assignment_with_relations(db: AsyncSession, assignment_id: uuid.U
     return (await db.execute(query)).scalars().first()
 
 
+def _extract_mock_meta(assignment: Assignment) -> dict:
+    """
+    Extracts structured IELTS Writing Mock metadata stored inside assignment.description JSON
+    (zero-migration safe) and/or from attached .html/.htm CDI files.
+    """
+    is_mock = False
+    task_type: str | None = None
+    target_ids: list[str] = []
+
+    raw_desc = (getattr(assignment, "description", None) or "").strip()
+    if raw_desc.startswith("[") or raw_desc.startswith("{"):
+        try:
+            parsed = json.loads(raw_desc)
+            blocks = parsed if isinstance(parsed, list) else [parsed]
+            for blk in blocks:
+                if not isinstance(blk, dict):
+                    continue
+                if blk.get("type") == "ielts_writing_mock" or blk.get("is_writing_mock") is True:
+                    is_mock = True
+                    tt = str(blk.get("task_type") or "").lower().strip()
+                    if tt in ("task1", "task2"):
+                        task_type = tt
+                    raw_targets = blk.get("target_student_ids") or []
+                    if isinstance(raw_targets, list):
+                        target_ids = [str(x).strip() for x in raw_targets if str(x).strip()]
+                    break
+        except Exception:
+            pass
+
+    orig_name = (getattr(assignment, "file_original_name", None) or "").lower()
+    if not is_mock and (orig_name.endswith(".html") or orig_name.endswith(".htm")):
+        is_mock = True
+
+    if is_mock and not task_type:
+        combined = f"{getattr(assignment, 'title', '')} {orig_name}".lower()
+        task_type = "task2" if ("task 2" in combined or "task_2" in combined or "task2" in combined or "essay" in combined) else "task1"
+
+    return {
+        "is_writing_mock": is_mock,
+        "mock_task_type": task_type,
+        "target_student_ids": target_ids,
+    }
+
+
+def _is_student_allowed_for_assignment(assignment: Assignment, profile: StudentProfile | None) -> bool:
+    """
+    Strictly enforces group-scoped (and optional per-student) visibility.
+    Ensures IELTS Writing Mocks and assignments NEVER leak to unrelated groups or untargeted students.
+    """
+    if profile is None or profile.group_id != assignment.group_id:
+        return False
+    meta = _extract_mock_meta(assignment)
+    target_ids = meta.get("target_student_ids") or []
+    if target_ids:
+        return str(profile.id) in target_ids or str(profile.user_id) in target_ids
+    return True
+
+
 def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, vocab_words: list[VocabularyWord] | None = None, parent_notifs_count: int = 0) -> AssignmentOut:
     vocab_items = [
         VocabWordItem(
@@ -195,6 +254,7 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
     now_chk = ensure_utc(utcnow())
     assign_unlock = getattr(assignment, "unlock_at", None)
     is_locked_calc = bool(assign_unlock and now_chk < ensure_utc(assign_unlock))
+    mock_meta = _extract_mock_meta(assignment)
 
     return AssignmentOut(
         id=assignment.id,
@@ -218,6 +278,9 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
         unlock_at=assign_unlock,
         day_offset=getattr(assignment, "day_offset", None),
         is_locked=is_locked_calc,
+        is_writing_mock=mock_meta["is_writing_mock"],
+        mock_task_type=mock_meta["mock_task_type"],
+        target_student_ids=mock_meta["target_student_ids"],
         parent_notification_sent=bool(parent_notifs_count > 0),
         parent_notifications_sent_count=parent_notifs_count,
     )
@@ -815,6 +878,7 @@ async def _build_student_assignments(
             else:
                 detailed_status = "COMPLETED_ON_TIME"
 
+        mock_meta = _extract_mock_meta(assignment)
         result.append(
             AssignmentForStudent(
                 id=assignment.id,
@@ -841,6 +905,9 @@ async def _build_student_assignments(
                 unlock_at=getattr(assignment, "unlock_at", None),
                 day_offset=getattr(assignment, "day_offset", None),
                 is_locked=is_locked,
+                is_writing_mock=mock_meta["is_writing_mock"],
+                mock_task_type=mock_meta["mock_task_type"],
+                target_student_ids=mock_meta["target_student_ids"],
                 lock_reason=lock_reason,
                 is_exempted=is_ovr_exempted,
                 unlocked_by_teacher=is_ovr_unlocked,
@@ -894,6 +961,11 @@ async def list_my_assignments(
             )
         ).scalars().all()
 
+        assignments = [
+            a for a in assignments
+            if _is_student_allowed_for_assignment(a, profile)
+        ]
+
         return await _build_student_assignments(db, profile, assignments, is_past_view=False)
     except Exception as e:
         logger.exception("Error in list_my_assignments for student %s: %s", profile.id, e)
@@ -941,6 +1013,11 @@ async def list_past_deadline_assignments(
             )
         ).scalars().all()
 
+        assignments = [
+            a for a in assignments
+            if _is_student_allowed_for_assignment(a, profile)
+        ]
+
         return await _build_student_assignments(db, profile, assignments, is_past_view=True)
     except Exception as e:
         logger.exception("Error in list_past_deadline_assignments for student %s: %s", profile.id, e)
@@ -974,7 +1051,7 @@ async def get_assignment(
         student_profile = (
             await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
         ).scalar_one_or_none()
-        if student_profile is None or student_profile.group_id != assignment.group_id:
+        if not _is_student_allowed_for_assignment(assignment, student_profile):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this assignment")
         await enforce_student_payment(db, student_profile.id, action_desc="access this coursework assignment")
         if assignment.status != AssignmentStatus.PUBLISHED:
@@ -1042,7 +1119,7 @@ async def download_assignment_file(
         student_profile = (
             await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
         ).scalar_one_or_none()
-        if student_profile is None or student_profile.group_id != assignment.group_id:
+        if not _is_student_allowed_for_assignment(assignment, student_profile):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
         if assignment.status != AssignmentStatus.PUBLISHED:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
@@ -1540,7 +1617,7 @@ async def get_assignment_image(
         student_profile = (
             await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
         ).scalar_one_or_none()
-        if student_profile is None or student_profile.group_id != assignment.group_id:
+        if not _is_student_allowed_for_assignment(assignment, student_profile):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
         if assignment.status != AssignmentStatus.PUBLISHED:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")

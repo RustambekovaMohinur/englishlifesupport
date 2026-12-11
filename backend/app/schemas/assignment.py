@@ -129,6 +129,9 @@ class AssignmentOut(BaseModel):
     unlock_at: datetime | None = None
     day_offset: int | None = None
     is_locked: bool = False
+    is_writing_mock: bool = False
+    mock_task_type: str | None = None
+    target_student_ids: list[str] = []
 
     model_config = {"from_attributes": True}
 
@@ -158,6 +161,9 @@ class AssignmentForStudent(BaseModel):
     unlock_at: datetime | None = None
     day_offset: int | None = None
     is_locked: bool = False
+    is_writing_mock: bool = False
+    mock_task_type: str | None = None
+    target_student_ids: list[str] = []
     lock_reason: str | None = None
     is_exempted: bool = False
     unlocked_by_teacher: bool = False

@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import toast from "react-hot-toast";
 import { EmptyState, LoadingRows, useConfirm, FileDownloadButton, Spinner } from "@/components/ui";
 import { AssignmentDiscussionDrawer } from "@/components/AssignmentDiscussionDrawer";
+import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
 import { SpinPromptsManagerModal } from "@/components/SpinPromptsManagerModal";
 import { createAssignment, deleteAssignment, listAssignments, listGroups, updateAssignmentInPlace, notifyParentsMissingHomework } from "@/services/lmsService";
 import { AssignmentOut, Group } from "@/types";
@@ -111,6 +112,7 @@ export default function AssignmentsPage() {
   const [isCompressingImages, setIsCompressingImages] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<"published" | "draft">("published");
   const [spinPromptsOpen, setSpinPromptsOpen] = useState(false);
+  const [writingMockOpen, setWritingMockOpen] = useState(false);
 
   useEffect(() => {
     listGroups(false).then((data) => {
@@ -507,7 +509,16 @@ export default function AssignmentsPage() {
           <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">Assignments</h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">Create, manage, and assign homework</p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md shadow-indigo-600/30 border-2 border-indigo-500 flex items-center gap-2 transition-all cursor-pointer"
+            onClick={() => setWritingMockOpen(true)}
+            title="Create a group-scoped Computer-Delivered IELTS Writing Mock (.html) with instant AI feedback"
+          >
+            <span className="text-base">📝</span>
+            <span>IELTS Writing Mock</span>
+          </button>
           <button
             type="button"
             className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-600 hover:bg-purple-700 active:scale-95 text-white shadow-md shadow-purple-600/30 border-2 border-purple-500 flex items-center gap-2 transition-all cursor-pointer"
@@ -1335,17 +1346,15 @@ export default function AssignmentsPage() {
                       PAST DEADLINE (C{a.cycle_number ?? 1})
                     </span>
                   )}
-                  <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      a.status === "published"
-                        ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
-                        : a.status === "archived"
-                        ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
-                        : "bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300"
-                    }`}
-                  >
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
                     {a.status.toUpperCase()}
                   </span>
+                  {(a.is_writing_mock || /\.(html?)$/i.test(a.file_original_name || "")) && (
+                    <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 flex items-center gap-1">
+                      📝 IELTS CDI MOCK {a.mock_task_type === "task2" ? "· Task 2" : "· Task 1"}
+                      {a.target_student_ids && a.target_student_ids.length > 0 ? ` (${a.target_student_ids.length} students)` : ""}
+                    </span>
+                  )}
                   {Boolean(a.parent_notification_sent || (a.parent_notifications_sent_count ?? 0) > 0) && (
                     <span
                       className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 flex items-center gap-1 shadow-2xs"
@@ -1455,6 +1464,14 @@ export default function AssignmentsPage() {
           }}
         />
       )}
+
+      {/* Dedicated IELTS Writing Mock (CDI) Modal */}
+      <CreateWritingMockModal
+        open={writingMockOpen}
+        onClose={() => setWritingMockOpen(false)}
+        groups={groups}
+        onCreated={refresh}
+      />
 
       {/* Teacher Spin Prompts Manager */}
       <SpinPromptsManagerModal

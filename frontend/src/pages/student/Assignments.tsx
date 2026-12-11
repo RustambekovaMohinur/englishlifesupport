@@ -272,6 +272,11 @@ export default function StudentAssignmentsPage() {
 
           {/* Metadata: files, vocab, stars */}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+            {(a.is_writing_mock || /\.(html?)$/i.test(a.file_original_name || "")) && (
+              <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-md font-extrabold border border-rose-200 dark:border-rose-800/70">
+                📝 IELTS WRITING MOCK · CDI {a.mock_task_type === "task2" ? "(Task 2)" : "(Task 1)"}
+              </span>
+            )}
             {a.file_url && (
               <span onClick={(e) => e.stopPropagation()}>
                 <FileDownloadButton
@@ -403,11 +408,13 @@ export default function StudentAssignmentsPage() {
               <>
                 <span>
                   {a.submission_status
-                    ? a.submission_status === "graded"
+                    ? a.submission_status === "graded" || a.is_writing_mock
                       ? "See Feedback"
                       : "Update"
                     : isPastDue
                     ? "Submit Late ⚠️"
+                    : (a.is_writing_mock || /\.(html?)$/i.test(a.file_original_name || ""))
+                    ? "Start CDI Mock →"
                     : "Start Task →"}
                 </span>
                 <ChevronRight className="w-3 h-3" />

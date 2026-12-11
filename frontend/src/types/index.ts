@@ -191,6 +191,9 @@ export interface StudentHistoryItem {
   vocab_score?: number | null;
   vocab_attempt_count?: number | null;
   is_locked?: boolean;
+  is_writing_mock?: boolean;
+  mock_task_type?: "task1" | "task2" | string | null;
+  target_student_ids?: string[];
   lock_reason?: string | null;
   is_exempted?: boolean;
   unlocked_by_teacher?: boolean;
@@ -434,6 +437,9 @@ export interface AssignmentOut {
   order_index?: number;
   cycle_number?: number;
   prerequisite_id?: string | null;
+  is_writing_mock?: boolean;
+  mock_task_type?: "task1" | "task2" | string | null;
+  target_student_ids?: string[];
   parent_notification_sent?: boolean;
   parent_notifications_sent_count?: number;
 }
@@ -463,6 +469,9 @@ export interface AssignmentForStudent {
   unlock_at?: string | null;
   day_offset?: number | null;
   is_locked?: boolean;
+  is_writing_mock?: boolean;
+  mock_task_type?: "task1" | "task2" | string | null;
+  target_student_ids?: string[];
   lock_reason?: string | null;
   is_exempted?: boolean;
   unlocked_by_teacher?: boolean;
