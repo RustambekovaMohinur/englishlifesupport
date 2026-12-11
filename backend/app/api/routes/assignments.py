@@ -322,6 +322,10 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
     is_locked_calc = bool(assign_unlock and now_chk < ensure_utc(assign_unlock))
     mock_meta = _extract_mock_meta(assignment)
 
+    has_embedded_html = bool(_extract_embedded_html(assignment.description))
+    resolved_file_url = f"/api/assignments/{assignment.id}/file" if (assignment.file_path or has_embedded_html) else None
+    resolved_file_name = assignment.file_original_name or ("ielts_writing_task.html" if has_embedded_html else None)
+
     return AssignmentOut(
         id=assignment.id,
         group_id=assignment.group_id,
@@ -331,8 +335,8 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
         deadline=assignment.deadline,
         is_hard_deadline=bool(getattr(assignment, "is_hard_deadline", False)),
         status=assignment.status.value if hasattr(assignment.status, "value") else str(assignment.status),
-        file_url=f"/api/assignments/{assignment.id}/file" if assignment.file_path else None,
-        file_original_name=assignment.file_original_name,
+        file_url=resolved_file_url,
+        file_original_name=resolved_file_name,
         vocab_words=vocab_items,
         images=images_out,
         created_at=assignment.created_at,
@@ -952,6 +956,7 @@ async def _build_student_assignments(
                 detailed_status = "COMPLETED_ON_TIME"
 
         mock_meta = _extract_mock_meta(assignment)
+        has_embedded_html = bool(_extract_embedded_html(assignment.description))
         result.append(
             AssignmentForStudent(
                 id=assignment.id,
@@ -960,8 +965,8 @@ async def _build_student_assignments(
                 deadline=assignment.deadline,
                 is_hard_deadline=bool(getattr(assignment, "is_hard_deadline", False)),
                 status=assignment.status.value if hasattr(assignment.status, "value") else str(assignment.status),
-                file_url=f"/api/assignments/{assignment.id}/file" if assignment.file_path else None,
-                file_original_name=assignment.file_original_name,
+                file_url=f"/api/assignments/{assignment.id}/file" if (assignment.file_path or has_embedded_html) else None,
+                file_original_name=assignment.file_original_name or ("ielts_writing_task.html" if has_embedded_html else None),
                 vocab_words=vocab_items,
                 images=images_out,
                 is_past_deadline=is_past_dl,
@@ -1175,6 +1180,8 @@ async def get_assignment_for_student(
 
 
 @router.get("/{assignment_id}/file")
+@router.get("/{assignment_id}/file/", include_in_schema=False)
+@teacher_assignments_router.get("/{assignment_id}/file", include_in_schema=False)
 async def download_assignment_file(
     assignment_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
@@ -1183,10 +1190,12 @@ async def download_assignment_file(
     """
     Streams teacher attached homework file back to authenticated teacher or
     authorized student in that assignment's group.
+    For HTML tasks (.html/.htm), serves inline text/html; charset=utf-8 from
+    disk/cloud storage OR directly from permanently embedded PostgreSQL html_content.
     """
     assignment = (await db.execute(select(Assignment).where(Assignment.id == assignment_id))).scalar_one_or_none()
-    if assignment is None or not assignment.file_path:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
 
     if current_user.role == UserRole.STUDENT:
         student_profile = (
@@ -1194,41 +1203,51 @@ async def download_assignment_file(
         ).scalar_one_or_none()
         if not _is_student_allowed_for_assignment(assignment, student_profile):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
-        if assignment.status != AssignmentStatus.PUBLISHED:
+        status_str = (
+            assignment.status.value if hasattr(assignment.status, "value") else str(assignment.status)
+        ).lower()
+        if status_str != "published":
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
 
+    embedded_html = _extract_embedded_html(assignment.description)
     orig_name_lower = (assignment.file_original_name or "").lower()
     is_html_file = (
         orig_name_lower.endswith(".html")
         or orig_name_lower.endswith(".htm")
         or (assignment.file_content_type or "").lower().startswith("text/html")
+        or bool(embedded_html)
     )
 
     if is_html_file:
-        # 1. Try local disk / cloud storage first
-        try:
-            path = await resolve_submission_file_async(assignment.file_path, db=db, fallback_name=assignment.file_original_name)
-            raw_text = path.read_text(encoding="utf-8", errors="replace")
-            if raw_text.strip() and "English Life LMS Attachment" not in raw_text[:120]:
-                return Response(
-                    content=raw_text,
-                    media_type="text/html; charset=utf-8",
-                    headers={
-                        "Content-Disposition": f'inline; filename="{assignment.file_original_name or "task.html"}"',
-                        "Cache-Control": "no-store",
-                    },
+        safe_filename = assignment.file_original_name or "ielts_writing_task.html"
+        # 1. Try local disk / cloud storage first if file_path is set
+        if assignment.file_path:
+            try:
+                path = await resolve_submission_file_async(
+                    assignment.file_path,
+                    db=db,
+                    fallback_name=safe_filename,
                 )
-        except Exception:
-            pass
+                raw_text = path.read_text(encoding="utf-8", errors="replace")
+                if raw_text.strip() and "English Life LMS Attachment" not in raw_text[:120]:
+                    return Response(
+                        content=raw_text,
+                        media_type="text/html; charset=utf-8",
+                        headers={
+                            "Content-Disposition": f'inline; filename="{safe_filename}"',
+                            "Cache-Control": "no-store",
+                        },
+                    )
+            except Exception as exc:
+                logger.info("HTML disk/B2 lookup missed for assignment %s (%s); checking DB html_content.", assignment_id, exc)
 
-        # 2. Fallback to permanently embedded HTML content stored in PostgreSQL
-        embedded_html = _extract_embedded_html(assignment.description)
+        # 2. Serve permanently embedded HTML content stored in PostgreSQL
         if embedded_html:
             return Response(
                 content=embedded_html,
                 media_type="text/html; charset=utf-8",
                 headers={
-                    "Content-Disposition": f'inline; filename="{assignment.file_original_name or "task.html"}"',
+                    "Content-Disposition": f'inline; filename="{safe_filename}"',
                     "Cache-Control": "no-store",
                 },
             )
@@ -1237,6 +1256,9 @@ async def download_assignment_file(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="HTML task file is missing from storage. Please ask your teacher to re-upload the HTML file.",
         )
+
+    if not assignment.file_path:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
 
     path = await resolve_submission_file_async(assignment.file_path, db=db, fallback_name=assignment.file_original_name)
     media_type = assignment.file_content_type or "application/octet-stream"

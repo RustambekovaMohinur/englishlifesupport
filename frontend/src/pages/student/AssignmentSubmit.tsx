@@ -1722,6 +1722,7 @@ export default function StudentAssignmentSubmitPage() {
                       fileUrl={assignment.file_url}
                       fileName={assignment.file_original_name}
                       assignmentTitle={assignment.title}
+                      assignmentDescription={assignment.description}
                       value={textAnswer}
                       onChange={setTextAnswer}
                       disabled={isTaskLocked || isGraded}

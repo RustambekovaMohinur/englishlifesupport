@@ -131,6 +131,11 @@ export const CreateWritingMockModal: React.FC<CreateWritingMockModalProps> = ({
     setIsSaving(true);
     try {
       const targetStudentIds = audienceMode === "students" ? selectedStudentIds : [];
+      let rawHtmlContent = "";
+      try {
+        rawHtmlContent = await htmlFile.text();
+      } catch {}
+
       const mockMetaPayload = [
         {
           id: `mock-${Date.now()}`,
@@ -138,11 +143,13 @@ export const CreateWritingMockModal: React.FC<CreateWritingMockModalProps> = ({
           is_writing_mock: true,
           task_type: taskType,
           target_student_ids: targetStudentIds,
+          html_filename: htmlFile.name,
+          ...(rawHtmlContent && rawHtmlContent.length <= 1_500_000 ? { html_content: rawHtmlContent } : {}),
           content:
             notes.trim() ||
             (taskType === "task2"
-              ? "Complete this Computer-Delivered IELTS Writing Task 2 mock (40 minutes, 250+ words). Instant AI Feedback, Grammar & Vocabulary will be generated upon submission."
-              : "Complete this Computer-Delivered IELTS Writing Task 1 mock (20 minutes, 150+ words). Instant AI Feedback, Grammar & Vocabulary will be generated upon submission."),
+              ? "Complete this Computer-Delivered IELTS Writing Task 2 mock (40 minutes, 250+ words). Instant AI Examiner feedback, corrections, word count & band score will be generated upon submission."
+              : "Complete this Computer-Delivered IELTS Writing Task 1 mock (20 minutes, 150+ words). Instant AI Examiner feedback, corrections, word count & band score will be generated upon submission."),
         },
       ];
 

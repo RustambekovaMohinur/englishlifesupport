@@ -28,11 +28,30 @@ interface HtmlTaskSplitViewProps {
   fileUrl: string;
   fileName?: string | null;
   assignmentTitle?: string | null;
+  assignmentDescription?: string | null;
   studentName?: string | null;
   value: string;
   onChange: (nextValue: string) => void;
   disabled?: boolean;
   targetWords?: number;
+}
+
+function extractEmbeddedHtmlFromDescription(description?: string | null): string | null {
+  const raw = (description || "").trim();
+  if (!raw.startsWith("[") && !raw.startsWith("{")) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    const blocks = Array.isArray(parsed) ? parsed : [parsed];
+    for (const blk of blocks) {
+      if (blk && typeof blk === "object" && typeof blk.html_content === "string") {
+        const val = blk.html_content.trim();
+        if (val && !val.startsWith("English Life LMS Attachment")) {
+          return blk.html_content;
+        }
+      }
+    }
+  } catch {}
+  return null;
 }
 
 function detectInitialTaskMode(fileName?: string | null, title?: string | null): CdiTaskMode {
@@ -400,6 +419,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
   fileUrl,
   fileName,
   assignmentTitle,
+  assignmentDescription,
   studentName,
   value,
   onChange,
@@ -408,8 +428,12 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
 }) => {
   const { user } = useAuth();
   const resolvedCandidateName = studentName || user?.full_name || "Candidate";
-  const [rawHtml, setRawHtml] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const embeddedFallbackHtml = useMemo(
+    () => extractEmbeddedHtmlFromDescription(assignmentDescription),
+    [assignmentDescription]
+  );
+  const [rawHtml, setRawHtml] = useState<string | null>(embeddedFallbackHtml);
+  const [loading, setLoading] = useState(!embeddedFallbackHtml);
   const [error, setError] = useState<string | null>(null);
 
   // CDI Interface Controls
@@ -449,8 +473,14 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
   };
 
   const fetchHtml = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    if (embeddedFallbackHtml) {
+      setRawHtml(embeddedFallbackHtml);
+      setError(null);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const path = normalizeApiPath(fileUrl);
       const res = await api.get<string>(path, {
@@ -460,19 +490,28 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
       const content = typeof res.data === "string" ? res.data : String(res.data ?? "");
       const trimmed = content.trim();
       if (!trimmed || trimmed.startsWith("English Life LMS Attachment")) {
-        setError(
-          "The HTML task content could not be retrieved from storage. Please ask your teacher to re-upload the .html file once so it is saved permanently."
-        );
-        setRawHtml(null);
+        if (embeddedFallbackHtml) {
+          setRawHtml(embeddedFallbackHtml);
+        } else {
+          setError(
+            "The HTML task content could not be retrieved from storage. Please ask your teacher to re-upload the .html file once so it is saved permanently."
+          );
+          setRawHtml(null);
+        }
       } else {
         setRawHtml(content);
       }
     } catch (err: any) {
-      setError(err?.response?.data?.detail || "Could not load the HTML task file. Please try again.");
+      if (embeddedFallbackHtml) {
+        setRawHtml(embeddedFallbackHtml);
+        setError(null);
+      } else {
+        setError(err?.response?.data?.detail || "Could not load the HTML task file. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
-  }, [fileUrl]);
+  }, [fileUrl, embeddedFallbackHtml]);
 
   useEffect(() => {
     fetchHtml();
