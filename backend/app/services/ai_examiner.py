@@ -1333,45 +1333,119 @@ COMMON_GRAMMAR_CHECKS = [
     (r"\ba ideas?\b", "an idea", "Indefinite article: use 'an' before vowel sounds."),
 ]
 
-BAND_9_TASK_1_RUBRIC = """CHECKLIST FOR BAND 9.0 IN TASK 1:
-1. Task Achievement:
-   - Clear early overview summarizing the main trend, pattern, difference, stages, or key changes (NOT a list of isolated data points and NOT personal opinions or outside explanations).
-   - Key features are clearly highlighted and supported with accurate data and meaningful comparisons.
-2. Coherence & Cohesion:
-   - Logical paragraphing (introduction/paraphrase, clear overview, logically grouped body paragraphs).
-   - Clear progression of ideas throughout the response.
-   - Accurate cohesive devices used naturally without mechanical overuse.
-   - Clear referencing and substitution (e.g., 'this figure', 'the former', 'respectively', accurate pronouns).
-3. Lexical Resource:
-   - Accurate word choice and natural academic collocations (e.g., 'sharp rise', 'marginal decline', 'accounted for').
+OFFICIAL_MAY_2023_IELTS_RUBRIC = """OFFICIAL IELTS WRITING BAND DESCRIPTORS (UPDATED MAY 2023):
+
+1. TASK ACHIEVEMENT (Task 1) / TASK RESPONSE (Task 2):
+   - Task 1 (Academic & General Training):
+     * Satisfies all requirements of the task fully and accurately.
+     * Presents a clear, early overview summarizing the main trends, differences, stages, or key changes (NOT buried at the end and NOT merely a list of isolated data points).
+     * Appropriately selects, highlights, and illustrates key features with accurate data/figures and meaningful comparisons (or for General Training letters, covers all bullet points thoroughly with a consistent, appropriate tone).
+     * Does NOT include personal opinions, speculation, or outside explanations for why trends occurred.
+   - Task 2 (Academic / General Essay):
+     * Addresses ALL parts of the prompt in sufficient depth (no missed sub-questions or imbalanced treatment).
+     * Presents and maintains a clear, well-developed position throughout the essay.
+     * Main ideas are relevant, logically extended, and well supported with concrete reasoning/examples.
+     * Flags over-generalisation, tangential/off-topic ideas, unclear or merely repetitive conclusions, and underlength responses (below 250 words).
+
+2. COHERENCE & COHESION:
+   - Effortless, logical progression of ideas from start to finish.
+   - Clear, logical paragraphing with a distinct central topic per body paragraph.
+   - Accurate, flexible, and natural use of cohesive devices (explicitly flag mechanical overuse, omission, or faulty linking such as overusing 'Firstly/Secondly/Moreover' at every sentence).
+   - Clear referencing and substitution ('this figure', 'the former', 'these trends', 'respectively', accurate pronouns) to avoid clumsy repetition.
+
+3. LEXICAL RESOURCE:
+   - Wide range, flexibility, and precision of vocabulary suited to the task scope.
+   - Natural academic collocations (e.g., 'a sharp increase' rather than 'a strong increase'; 'figures rose' rather than 'figures raised').
+   - Appropriate formal academic register (avoiding slang, contractions, or conversational idioms).
    - Accurate spelling and word formation.
-   - Varied data, trend, and change vocabulary without repetitive basic verbs/nouns.
-   - Precise scale and speed modifiers (e.g., 'dramatically', 'steadily', 'moderately', 'slightly').
-   - Formal academic register (no contractions, slang, or conversational phrasing).
-4. Grammatical Range & Accuracy:
-   - Accurate mix of simple, compound, and complex sentences.
-   - Consistent, appropriate verb tenses matching the time frame (past for historical data, present for processes/timeless facts, future for projections).
-   - Proper punctuation (commas, periods, clause boundaries).
-   - Natural use of relative clauses, passive voice (where appropriate, e.g., processes/maps), and comparative/superlative structures."""
+   - Explicitly flag over-reliance on copied prompt language or memorised template chunks.
+
+4. GRAMMATICAL RANGE & ACCURACY:
+   - Effective mix and accurate control of simple, compound, and complex structures (relative clauses, passive voice, participle phrases, comparatives/superlatives, subordinate clauses).
+   - Consistent, appropriate verb tenses (past tense for historical data, present tense for timeless processes/maps/general truths, future forms for projections).
+   - Accurate punctuation (commas, periods, clause boundaries, semicolons).
+   - Identify whether grammatical or punctuation errors impede reader communication."""
+
+# Backwards-compatible alias for any callers importing BAND_9_TASK_1_RUBRIC
+BAND_9_TASK_1_RUBRIC = OFFICIAL_MAY_2023_IELTS_RUBRIC
+
+
+def _detect_ielts_writing_task(prompt_topic: str, student_text: str) -> str:
+    """
+    Detects whether a writing submission is IELTS Task 1 or Task 2.
+    Returns 'task1' or 'task2'.
+    """
+    topic_lower = (prompt_topic or "").lower()
+    text_lower = (student_text or "").lower()
+
+    task2_signals = [
+        "task 2", "task2", "essay", "to what extent", "agree or disagree",
+        "discuss both views", "advantages and disadvantages", "opinion",
+        "causes and solutions", "problem and solution", "positive or negative",
+        "write at least 250 words",
+    ]
+    task1_signals = [
+        "task 1", "task1", "chart", "graph", "table", "diagram", "map",
+        "process", "pie chart", "bar chart", "line graph", "illustrates",
+        "write a letter", "dear sir", "write at least 150 words", "summarise the information",
+        "summarize the information", "main features", "comparisons where relevant",
+    ]
+
+    t2_hits = sum(1 for s in task2_signals if s in topic_lower)
+    t1_hits = sum(1 for s in task1_signals if s in topic_lower)
+    if t2_hits > t1_hits:
+        return "task2"
+    if t1_hits > t2_hits:
+        return "task1"
+
+    # Secondary check on student text if topic is generic
+    if any(p in text_lower for p in ("the chart", "the graph", "the table", "the diagram", "the map", "the pie", "the bar")):
+        return "task1"
+    if any(p in text_lower for p in ("in my opinion", "i strongly believe", "i agree", "i disagree", "in conclusion, i believe")):
+        return "task2"
+    return "task1"
+
+
+def _strip_band_score_mentions(text: str) -> str:
+    """
+    Safety sanitizer ensuring no numerical IELTS band score or percentage score
+    ever leaks into student-facing prose.
+    """
+    if not text:
+        return ""
+    cleaned = re.sub(r"\b(?:ielts\s+)?band\s*(?:score\s*)?(?:of\s*)?\d(?:\.\d)?(?:\s*[-–/]\s*\d(?:\.\d)?)?\b", "target academic standard", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b\d{1,3}\s*/\s*(?:100|10|9)\b", "", cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    return cleaned
 
 
 def _evaluate_writing_locally(prompt_topic: str, student_text: str) -> dict:
     """
-    Local heuristic writing feedback engine aligned with the Band 9.0 Task 1 Checklist.
+    Local heuristic writing feedback engine aligned with the Official May 2023
+    IELTS Writing Band Descriptors (Task 1 & Task 2).
     Runs when Gemini is offline, rate-limited, or API key is unset.
     NEVER assigns a numerical score or IELTS band score — provides Feedback, Grammar, and Vocabulary only.
     """
+    task_type = _detect_ielts_writing_task(prompt_topic, student_text)
+    is_task2 = task_type == "task2"
+    target_words = 250 if is_task2 else 150
+
     text = (student_text or "").strip()
     if not text:
         return {
             "no_score_mode": True,
+            "task_type": task_type,
             "suggested_score": None,
             "band": None,
             "summary": "No written response was provided to review.",
             "feedback": {
                 "overview": "Please write your response first so the AI can provide detailed Feedback, Grammar, and Vocabulary guidance.",
                 "strengths": [],
-                "improvements": ["Write a full response including an introduction, a clear early overview, and body paragraphs with key comparisons."],
+                "improvements": [
+                    "Write at least 250 words with a clear position, developed body paragraphs, and a focused conclusion."
+                    if is_task2
+                    else "Write at least 150 words including an introduction, a clear early overview, and body paragraphs with key comparisons."
+                ],
                 "task_achievement": "No text submitted yet.",
                 "coherence_cohesion": "Organize your response into clear paragraphs once written.",
             },
@@ -1382,11 +1456,11 @@ def _evaluate_writing_locally(prompt_topic: str, student_text: str) -> dict:
             "vocabulary": {
                 "summary": "Submit written text to receive lexical resource and academic register suggestions.",
                 "improvements": [],
-                "register_notes": "Use formal academic vocabulary and precise modifiers.",
+                "register_notes": "Use formal academic vocabulary and natural collocations.",
             },
             "grammar_corrections": [],
             "vocabulary_improvements": [],
-            "coherence_feedback": "Organize your response into clear paragraphs with an early overview.",
+            "coherence_feedback": "Organize your response into clear paragraphs with logical progression.",
         }
 
     words = re.findall(r"\b[A-Za-z'-]+\b", text)
@@ -1419,113 +1493,143 @@ def _evaluate_writing_locally(prompt_topic: str, student_text: str) -> dict:
         grammar_corrections.append({
             "original": sample_c,
             "corrected": sample_c.replace("n't", " not").replace("'s", " is"),
-            "explanation": "Avoid informal contractions in formal academic Task 1 writing; write the full form instead.",
+            "explanation": "Avoid informal contractions in formal academic IELTS writing; write the full form instead.",
         })
 
-    # 2. Vocabulary improvements (including Task 1 trend/data upgrades)
+    # 2. Vocabulary improvements (including Task 1/2 collocation & academic upgrades)
     vocab_improvements: list[dict] = []
     for basic_word, suggestions in COMMON_VOCAB_UPGRADES.items():
         if re.search(r"\b" + re.escape(basic_word) + r"\b", text_lower):
             vocab_improvements.append({
                 "word": basic_word,
                 "suggestions": suggestions[:3],
-                "reason": "Use more precise academic vocabulary and natural collocations to describe data and trends.",
+                "reason": "Use more precise academic vocabulary and natural collocations rather than general everyday phrasing.",
             })
             if len(vocab_improvements) >= 5:
                 break
 
-    # 3. Task Achievement & Coherence checks (Band 9.0 Task 1 Checklist)
-    overview_markers = [
-        "overall", "in general", "broadly speaking", "it is clear that",
-        "it is evident that", "as an overall trend", "in summary", "at a glance",
-    ]
-    has_overview = any(m in text_lower for m in overview_markers)
-
-    opinion_markers = ["i think", "in my opinion", "i believe", "personally", "in my view", "we should"]
-    found_opinions = [m for m in opinion_markers if re.search(r"\b" + re.escape(m) + r"\b", text_lower)]
-
-    has_numbers = bool(re.search(r"\d+(?:\.\d+)?%?", text))
+    # 3. Task Achievement (Task 1) / Task Response (Task 2) & Coherence/Cohesion checks
     coherence_markers = [
         "however", "whereas", "while", "in contrast", "by comparison", "meanwhile",
         "furthermore", "moreover", "consequently", "respectively", "similarly",
         "on the other hand", "subsequently", "following this", "as a result",
+        "nevertheless", "therefore",
     ]
     found_markers = [m for m in coherence_markers if m in text_lower]
 
     strengths: list[str] = []
     improvements: list[str] = []
 
-    if word_count >= 150:
-        strengths.append(f"Meets the Task 1 length expectation ({word_count} words), giving enough room to cover key features.")
+    if word_count >= target_words:
+        strengths.append(f"Meets the {'Task 2' if is_task2 else 'Task 1'} length requirement ({word_count} words), providing adequate space for full development.")
     else:
-        improvements.append(f"Your response is {word_count} words. Aim for at least 150 words so you can present a clear overview and compare key features thoroughly.")
+        improvements.append(
+            f"Your response is underlength at {word_count} words (minimum target: {target_words} words). Expand your main ideas with clearer support and concrete comparisons/examples."
+        )
 
-    if has_overview:
-        strengths.append("Includes a clear overview signal to summarize the main trend or pattern.")
+    if is_task2:
+        position_markers = ["believe", "argue", "position", "agree", "disagree", "view", "essential", "vital", "outweigh"]
+        conclusion_markers = ["in conclusion", "to conclude", "to summarize", "to sum up", "overall"]
+        has_position = any(m in text_lower for m in position_markers)
+        has_conclusion = any(m in text_lower for m in conclusion_markers)
+
+        if has_position:
+            strengths.append("Expresses a recognizable stance/position in response to the essay prompt.")
+        else:
+            improvements.append("Make your position unmistakably clear in the introduction and sustain it consistently across every body paragraph and the conclusion.")
+
+        if has_conclusion:
+            strengths.append("Includes a concluding section to bring the argument together.")
+        else:
+            improvements.append("Add a concise, clear conclusion that synthesizes your main argument without merely repeating earlier sentences word-for-word.")
+
+        task_achievement_notes = (
+            "Your essay engages with the prompt and states a stance. Ensure every part of the question is addressed in depth with logically extended arguments and specific examples rather than over-generalised claims."
+            if has_position
+            else "Address all parts of the prompt directly with a clear, sustained position from introduction to conclusion, extending each main idea with focused reasoning and concrete examples."
+        )
     else:
-        improvements.append("Add a clear early overview paragraph (e.g., starting with 'Overall, ...') that summarizes the main trends, patterns, or differences without listing isolated figures.")
+        overview_markers = [
+            "overall", "in general", "broadly speaking", "it is clear that",
+            "it is evident that", "as an overall trend", "in summary", "at a glance",
+        ]
+        has_overview = any(m in text_lower for m in overview_markers)
 
-    if has_numbers:
-        strengths.append("Supports descriptions with specific data/figures from the task.")
+        opinion_markers = ["i think", "in my opinion", "i believe", "personally", "in my view", "we should"]
+        found_opinions = [m for m in opinion_markers if re.search(r"\b" + re.escape(m) + r"\b", text_lower)]
+        has_numbers = bool(re.search(r"\d+(?:\.\d+)?%?", text))
+
+        if has_overview:
+            strengths.append("Includes a clear overview signal to summarize the main trend, pattern, or difference.")
+        else:
+            improvements.append("Place a clear overview early (right after the introduction, e.g., 'Overall, ...') summarizing the main trends or key differences rather than listing isolated figures.")
+
+        if has_numbers:
+            strengths.append("Illustrates key features with specific data/figures from the task.")
+        else:
+            improvements.append("Support your selected key features with accurate data figures and direct comparisons between categories or time periods.")
+
+        if found_opinions:
+            improvements.append(f"Remove personal opinions or outside explanations ({', '.join(found_opinions)}). In Task 1, report only the observable trends, comparisons, or stages.")
+
+        task_achievement_notes = (
+            "Good foundation in reporting the visual information. Make sure your early overview captures the biggest overall patterns and that body paragraphs group key features logically with accurate data."
+            if has_overview and not found_opinions
+            else "Focus on writing a clear early overview of the main trends/differences and highlighting key features with accurate data comparisons, without personal opinions or speculation."
+        )
+
+    if len(paragraphs) >= (4 if is_task2 else 3):
+        strengths.append(f"Well-organized into {len(paragraphs)} distinct paragraphs, supporting clear visual progression.")
     else:
-        improvements.append("Support your key features with accurate data figures and direct comparisons between categories or time periods.")
-
-    if len(paragraphs) >= 3:
-        strengths.append(f"Well-organized into {len(paragraphs)} distinct paragraphs for clear visual progression.")
-    else:
-        improvements.append("Break your response into 3–4 logical paragraphs (introduction/paraphrase, overview, and 1–2 grouped body paragraphs).")
-
-    if found_opinions:
-        improvements.append(f"Avoid personal opinions or speculation ({', '.join(found_opinions)}). In Task 1, report only the observable trends, comparisons, or stages shown in the visual.")
+        improvements.append(
+            "Organize your essay into 4 clear paragraphs (introduction, two focused body paragraphs each with one central topic, and a conclusion)."
+            if is_task2
+            else "Organize your report into 3–4 logical paragraphs (paraphrased introduction, clear overview, and 1–2 grouped body paragraphs)."
+        )
 
     if len(found_markers) >= 2:
-        strengths.append(f"Uses effective cohesive and comparative linkers ({', '.join(found_markers[:3])}).")
-        coherence_notes = f"Ideas connect smoothly using linkers such as {', '.join(found_markers[:3])}. Keep cohesive devices natural and use referencing (e.g., 'this figure', 'respectively') to avoid repetition."
+        strengths.append(f"Uses cohesive and comparative linkers ({', '.join(found_markers[:3])}) to connect ideas.")
+        coherence_notes = f"Ideas progress smoothly with linkers such as {', '.join(found_markers[:3])}. Keep cohesive devices natural (avoid mechanical overuse) and use referencing/substitution ('this figure', 'the former', 'these trends') to reduce repetition."
     else:
-        improvements.append("Use more varied comparative and cohesive devices (e.g., 'whereas', 'in contrast', 'respectively', 'by comparison') without overusing mechanical list linkers.")
-        coherence_notes = "Strengthen transitions between comparisons using contrast and referencing devices such as 'whereas', 'in contrast', and 'this figure'."
+        improvements.append("Use flexible cohesive devices and referencing/substitution (e.g., 'whereas', 'in contrast', 'this trend', 'respectively') to connect ideas naturally without mechanical listing.")
+        coherence_notes = "Strengthen progression between sentences and paragraphs with natural contrast linkers and clear referencing/substitution ('this figure', 'the former', 'these trends')."
 
     if not strengths:
-        strengths.append("Attempts to address the task prompt with understandable sentence structure.")
-
-    task_achievement_notes = (
-        "Good foundation in reporting the visual information. Ensure your overview appears early and highlights the most striking overall trends rather than isolated numbers."
-        if has_overview and not found_opinions
-        else "Focus on presenting a clear early overview of the main trends/differences and supporting key features with accurate comparisons, without adding personal opinions."
-    )
+        strengths.append("Engages with the prompt using understandable sentence construction.")
 
     grammar_summary = (
         f"Reviewed {sentence_count} sentence(s). "
         + (
-            f"Found {len(grammar_corrections)} specific grammar/register item(s) to polish below. Also verify consistent verb tenses for the time period and use a mix of complex clauses, comparatives, and passive voice where appropriate."
+            f"Identified {len(grammar_corrections)} grammar/register item(s) to fix below. Also check tense consistency for the time frame, punctuation accuracy, and varied complex clauses (relative clauses, passive voice, participle phrases, comparatives)."
             if grammar_corrections
-            else "No obvious basic grammar errors were flagged automatically. To elevate grammatical range, incorporate relative clauses, participle clauses, and varied comparative structures with consistent tenses and punctuation."
+            else "No basic mechanical errors were flagged automatically. To improve grammatical range and control, combine simple and complex structures (relative clauses, passive voice, participle phrases, subordinate clauses) with consistent tenses and clean punctuation."
         )
     )
 
     vocab_summary = (
         f"Used {len(unique_words)} unique words across {word_count} total words (lexical diversity: {round(lexical_diversity * 100)}%). "
         + (
-            "Consider replacing general words below with more precise academic collocations and scale/speed modifiers."
+            "Upgrade the general words below to precise academic alternatives and natural collocations, and avoid copying prompt wording verbatim."
             if vocab_improvements
-            else "Maintain formal academic register and vary your trend/comparison collocations (e.g., 'sharp rise', 'marginal decline', 'accounted for', 'remained relatively stable')."
+            else "Maintain formal academic register, accurate spelling/word formation, and natural collocations (e.g., 'a sharp increase', 'figures rose', 'accounted for') without over-relying on memorised chunks."
         )
     )
 
     register_notes = (
-        "Formal academic register is mostly maintained. Avoid contractions and informal phrasing."
+        "Formal academic register is generally maintained. Avoid copied prompt chunks and informal phrasing."
         if not contractions
         else f"Informal contractions ({', '.join(contractions[:3])}) detected; replace them with full academic forms."
     )
 
     overview_summary = (
-        f"Reviewed your {word_count}-word response against the Task 1 checklist. "
+        f"Reviewed your {word_count}-word {'Task 2 essay' if is_task2 else 'Task 1 response'} against the May 2023 IELTS Writing descriptors. "
         + (strengths[0] + " " if strengths else "")
-        + (improvements[0] if improvements else "Keep refining precision in data comparisons and complex sentence variety.")
+        + (improvements[0] if improvements else "Keep refining precision in collocations, referencing, and complex sentence variety.")
     )
 
     return {
         "no_score_mode": True,
+        "task_type": task_type,
         "suggested_score": None,
         "band": None,
         "summary": overview_summary,
@@ -1553,12 +1657,14 @@ def _evaluate_writing_locally(prompt_topic: str, student_text: str) -> dict:
 
 async def evaluate_writing_submission(prompt_topic: str, student_text: str) -> dict:
     """
-    Evaluates student written composition strictly against the CHECKLIST FOR BAND 9.0 IN TASK 1.
-    DOES NOT assign a numerical score or IELTS band score.
-    Returns structured constructive guidance across three areas:
-      1. Feedback (overall clarity, strengths, actionable improvements, Task Achievement & Coherence/Cohesion)
-      2. Grammar (grammatical errors, tense/punctuation/sentence structure issues with corrections)
-      3. Vocabulary (word choice, collocations, word formation, register, and better academic alternatives)
+    Evaluates student written composition (IELTS Writing Task 1 or Task 2) strictly
+    against the Official IELTS Writing Band Descriptors (Updated May 2023).
+    STRICT NO-SCORE RULE: Never assigns, calculates, or mentions any numerical score
+    or IELTS band number.
+    Returns structured constructive guidance across exactly 3 sections:
+      1. Feedback (Task Achievement / Task Response + Coherence & Cohesion: strengths + actionable fixes)
+      2. Grammar (specific grammar/tense/punctuation mistakes with Original -> Corrected + explanations)
+      3. Vocabulary (word choice, collocations, word formation, register + higher-level academic alternatives)
 
     Enforces a strict timeout with seamless fallback to local linguistic heuristics.
     """
@@ -1566,53 +1672,58 @@ async def evaluate_writing_submission(prompt_topic: str, student_text: str) -> d
     if not cleaned_text:
         return _evaluate_writing_locally(prompt_topic, "")
 
+    task_type = _detect_ielts_writing_task(prompt_topic, cleaned_text)
+    task_label = "Writing Task 2 (Essay)" if task_type == "task2" else "Writing Task 1 (Academic/GT Report)"
+
     api_key = get_gemini_api_key()
     if not api_key:
-        logger.info("GEMINI_API_KEY not configured. Running local Band 9.0 Task 1 writing feedback.")
+        logger.info("GEMINI_API_KEY not configured. Running local May 2023 IELTS writing feedback (%s).", task_type)
         return _evaluate_writing_locally(prompt_topic, cleaned_text)
 
     prompt = (
-        "You are an expert IELTS Academic Writing Senior Coach.\n"
-        "Review the student's writing response strictly using the CHECKLIST FOR BAND 9.0 IN TASK 1 below.\n\n"
-        "CRITICAL RULE — NO SCORE / NO BAND:\n"
-        "- Do NOT assign, estimate, or mention ANY numerical score, percentage, or IELTS band score anywhere in your output.\n"
-        "- Focus exclusively on constructive, specific, actionable guidance organized into three areas: Feedback, Grammar, and Vocabulary.\n\n"
-        f"{BAND_9_TASK_1_RUBRIC}\n\n"
+        "You are an expert IELTS Academic & General Training Senior Writing Coach.\n"
+        f"Evaluate the student's {task_label} submission strictly against the Official IELTS Writing Band Descriptors (Updated May 2023) below.\n\n"
+        "STRICT NO-SCORE RULE (MANDATORY):\n"
+        "- NEVER assign, calculate, estimate, or mention ANY numerical score, percentage, or IELTS band number (e.g., never write 'Band 6.5', 'Band 7', '7/9', '80/100') anywhere in your JSON output.\n"
+        "- Focus exclusively on constructive, specific, actionable coaching organized into exactly 3 sections: Feedback, Grammar, and Vocabulary.\n\n"
+        f"{OFFICIAL_MAY_2023_IELTS_RUBRIC}\n\n"
+        f"DETECTED TASK TYPE: {task_label}\n"
         f"TASK PROMPT / CONTEXT:\n{prompt_topic[:1500]}\n\n"
         f"STUDENT WRITING RESPONSE:\n\"\"\"\n{cleaned_text[:12000]}\n\"\"\"\n\n"
-        "INSTRUCTIONS FOR EACH SECTION:\n"
-        "1. feedback:\n"
-        "   - overview: 2-3 clear sentences on overall clarity and how well the response fulfills the Task 1 checklist (never mention any band or numeric score).\n"
-        "   - strengths: 2-4 specific strengths grounded in the student's actual writing.\n"
-        "   - improvements: 2-4 concrete, actionable next steps based on Task Achievement & Coherence/Cohesion.\n"
-        "   - task_achievement: Concise evaluation of early overview quality, key features, data accuracy, comparisons, and absence of personal opinions/explanations.\n"
-        "   - coherence_cohesion: Concise evaluation of paragraphing, logical progression, natural cohesive devices (avoiding mechanical overuse), and referencing/substitution.\n"
-        "2. grammar:\n"
-        "   - summary: Concise evaluation of sentence variety (simple & complex), verb tense consistency, punctuation, relative clauses, passive voice, and comparatives.\n"
-        "   - corrections: List of specific grammatical, tense, punctuation, or sentence-structure errors quoted from the student's text with corrected versions and clear explanations.\n"
-        "3. vocabulary:\n"
-        "   - summary: Concise evaluation of word choice, natural collocations, spelling, word formation, data/change vocabulary variety, and scale/speed modifiers.\n"
-        "   - improvements: List of basic, imprecise, or repetitive words/phrases from the student's text with better academic alternatives and a short reason.\n"
-        "   - register_notes: Brief note on academic register, tone, and collocation naturalness.\n\n"
+        "INSTRUCTIONS FOR EACH OF THE 3 SECTIONS:\n"
+        "1. feedback (Task Achievement / Task Response + Coherence & Cohesion):\n"
+        "   - overview: 2-3 clear sentences summarizing overall clarity and key takeaways (ZERO scores or band numbers).\n"
+        "   - strengths: 2-4 specific strengths grounded in the student's actual essay/report.\n"
+        "   - improvements: 2-4 concrete, actionable fixes.\n"
+        "   - task_achievement: Detailed assessment of Task Achievement (if Task 1: early overview, key features, accurate data/comparisons, no personal opinions) OR Task Response (if Task 2: all prompt parts addressed in depth, sustained position, logically extended & supported ideas, flagging over-generalisation/tangential ideas/repetitive conclusion/underlength).\n"
+        "   - coherence_cohesion: Detailed assessment of progression of ideas, logical paragraphing (one central topic per body paragraph), flexible cohesive devices (flagging mechanical overuse/omission/faulty linking), and clear referencing/substitution ('this figure', 'the former', 'these trends').\n"
+        "2. grammar (Grammatical Range & Accuracy):\n"
+        "   - summary: Concise evaluation of simple & complex structure mix (relative clauses, passive voice, participle phrases, comparatives, subordinate clauses), tense consistency, punctuation accuracy, and whether errors impede communication.\n"
+        "   - corrections: Specific grammar, tense, punctuation, or sentence-structure mistakes quoted directly from the student's text as {\"original\", \"corrected\", \"explanation\"}.\n"
+        "3. vocabulary (Lexical Resource):\n"
+        "   - summary: Concise evaluation of lexical range, precision, natural academic collocations (e.g., 'a sharp increase' vs 'a strong increase'; 'figures rose' vs 'figures raised'), spelling, word formation, and whether the essay over-relies on copied prompt language or memorised chunks.\n"
+        "   - improvements: Specific word choice, collocation, word-formation, or register upgrades quoted from the student's text as {\"word\", \"suggestions\": [...], \"reason\"}.\n"
+        "   - register_notes: Brief note on academic register, collocations, and avoiding copied prompt wording.\n\n"
         "RETURN STRICT VALID JSON ONLY adhering exactly to this schema:\n"
         "{\n"
+        '  "task_type": "task1",\n'
         '  "feedback": {\n'
-        '    "overview": "Clear, encouraging overall assessment without any score.",\n'
+        '    "overview": "Clear, encouraging overall assessment without any score or band number.",\n'
         '    "strengths": ["Specific strength 1", "Specific strength 2"],\n'
-        '    "improvements": ["Actionable improvement 1", "Actionable improvement 2"],\n'
-        '    "task_achievement": "Assessment of early overview, key features, data accuracy, and comparisons.",\n'
-        '    "coherence_cohesion": "Assessment of paragraphing, progression, cohesive devices, and referencing."\n'
+        '    "improvements": ["Actionable fix 1", "Actionable fix 2"],\n'
+        '    "task_achievement": "Task Achievement (Task 1) or Task Response (Task 2) evaluation.",\n'
+        '    "coherence_cohesion": "Coherence & Cohesion evaluation."\n'
         "  },\n"
         '  "grammar": {\n'
-        '    "summary": "Overall assessment of sentence structures, tense consistency, and punctuation.",\n'
+        '    "summary": "Overall evaluation of sentence structures, tense consistency, and punctuation.",\n'
         '    "corrections": [\n'
-        '      {"original": "exact snippet from student text", "corrected": "corrected version", "explanation": "clear grammar/tense/punctuation reason"}\n'
+        '      {"original": "exact snippet from student text", "corrected": "corrected version", "explanation": "brief grammar/tense/punctuation explanation"}\n'
         "    ]\n"
         "  },\n"
         '  "vocabulary": {\n'
-        '    "summary": "Overall assessment of lexical precision, collocations, spelling, and data vocabulary.",\n'
+        '    "summary": "Overall evaluation of lexical precision, natural collocations, spelling, word formation, and prompt copying.",\n'
         '    "improvements": [\n'
-        '      {"word": "basic or imprecise phrase", "suggestions": ["academic alternative 1", "academic alternative 2"], "reason": "Why this fits Task 1 better"}\n'
+        '      {"word": "original word or phrase", "suggestions": ["academic alternative 1", "academic alternative 2"], "reason": "Why this collocation or word choice is stronger"}\n'
         "    ],\n"
         '    "register_notes": "Academic register and collocation note."\n'
         "  }\n"
@@ -1631,7 +1742,7 @@ async def evaluate_writing_submission(prompt_topic: str, student_text: str) -> d
         resp, last_err = await execute_gemini_generate_content(
             payload=payload,
             api_key=api_key,
-            timeout=15.0,
+            timeout=20.0,
             max_backoff_retries=1,
             backoff_delays=(1.0,),
         )
@@ -1661,11 +1772,17 @@ async def evaluate_writing_submission(prompt_topic: str, student_text: str) -> d
             gr = parsed.get("grammar") if isinstance(parsed.get("grammar"), dict) else {}
             vc = parsed.get("vocabulary") if isinstance(parsed.get("vocabulary"), dict) else {}
 
-            overview = str(fb.get("overview") or parsed.get("summary") or "Good written effort. Review the detailed feedback, grammar, and vocabulary notes below.").strip()
-            strengths = [str(x).strip() for x in (fb.get("strengths") or []) if str(x).strip()]
-            improvements = [str(x).strip() for x in (fb.get("improvements") or []) if str(x).strip()]
-            task_achievement = str(fb.get("task_achievement") or "").strip()
-            coherence_cohesion = str(fb.get("coherence_cohesion") or parsed.get("coherence_feedback") or "").strip()
+            resolved_task_type = str(parsed.get("task_type") or task_type).lower().strip()
+            if resolved_task_type not in ("task1", "task2"):
+                resolved_task_type = task_type
+
+            overview = _strip_band_score_mentions(
+                str(fb.get("overview") or parsed.get("summary") or "Good written effort. Review the detailed Feedback, Grammar, and Vocabulary notes below.").strip()
+            )
+            strengths = [_strip_band_score_mentions(str(x).strip()) for x in (fb.get("strengths") or []) if str(x).strip()]
+            improvements = [_strip_band_score_mentions(str(x).strip()) for x in (fb.get("improvements") or []) if str(x).strip()]
+            task_achievement = _strip_band_score_mentions(str(fb.get("task_achievement") or fb.get("task_response") or "").strip())
+            coherence_cohesion = _strip_band_score_mentions(str(fb.get("coherence_cohesion") or parsed.get("coherence_feedback") or "").strip())
 
             raw_gr_corr = gr.get("corrections") or parsed.get("grammar_corrections") or []
             grammar_corrections = []
@@ -1674,7 +1791,7 @@ async def evaluate_writing_submission(prompt_topic: str, student_text: str) -> d
                     grammar_corrections.append({
                         "original": str(item.get("original") or "").strip(),
                         "corrected": str(item.get("corrected") or item.get("correction") or "").strip(),
-                        "explanation": str(item.get("explanation") or "").strip(),
+                        "explanation": _strip_band_score_mentions(str(item.get("explanation") or "").strip()),
                     })
 
             raw_vc_imp = vc.get("improvements") or parsed.get("vocabulary_improvements") or []
@@ -1687,16 +1804,21 @@ async def evaluate_writing_submission(prompt_topic: str, student_text: str) -> d
                     vocabulary_improvements.append({
                         "word": str(item.get("word") or "").strip(),
                         "suggestions": [str(s).strip() for s in sugs if str(s).strip()],
-                        "reason": str(item.get("reason") or item.get("context") or "").strip(),
+                        "reason": _strip_band_score_mentions(str(item.get("reason") or item.get("context") or "").strip()),
                     })
 
-            grammar_summary = str(gr.get("summary") or "Review the sentence structure, verb tense, and punctuation guidance below.").strip()
-            vocab_summary = str(vc.get("summary") or "Review the word choice, collocation, and academic register suggestions below.").strip()
-            register_notes = str(vc.get("register_notes") or "").strip()
+            grammar_summary = _strip_band_score_mentions(
+                str(gr.get("summary") or "Review the sentence structure, verb tense, and punctuation guidance below.").strip()
+            )
+            vocab_summary = _strip_band_score_mentions(
+                str(vc.get("summary") or "Review the word choice, collocation, and academic register suggestions below.").strip()
+            )
+            register_notes = _strip_band_score_mentions(str(vc.get("register_notes") or "").strip())
 
-            logger.info("Successfully generated no-score Band 9.0 Task 1 writing feedback via Gemini AI.")
+            logger.info("Successfully generated no-score May 2023 IELTS writing feedback (%s) via Gemini AI.", resolved_task_type)
             return {
                 "no_score_mode": True,
+                "task_type": resolved_task_type,
                 "suggested_score": None,
                 "band": None,
                 "summary": overview,

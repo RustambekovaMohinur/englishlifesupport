@@ -277,7 +277,7 @@ export default function StudentAssignmentSubmitPage() {
     }
   }
 
-  // Auto-refresh when AI feedback is pending
+  // Auto-refresh when AI feedback is pending (instant auto-evaluation without teacher approval)
   useEffect(() => {
     if (!existingSubmission?.id || existingSubmission?.ai_feedback?.status !== "pending") return;
 
@@ -289,13 +289,13 @@ export default function StudentAssignmentSubmitPage() {
         if (fresh.ai_feedback && fresh.ai_feedback.status !== "pending") {
           setExistingSubmission(fresh);
           clearInterval(interval);
-        } else if (attempts >= 12) {
+        } else if (attempts >= 24) {
           clearInterval(interval);
         }
       } catch {
         clearInterval(interval);
       }
-    }, 3500);
+    }, 2500);
 
     return () => clearInterval(interval);
   }, [existingSubmission?.id, existingSubmission?.ai_feedback?.status]);
@@ -678,14 +678,15 @@ export default function StudentAssignmentSubmitPage() {
           tabSwitchCount
         );
 
+      let createdSub: SubmissionOut | null = null;
       try {
-        await doSubmit();
+        createdSub = await doSubmit();
       } catch (firstErr: any) {
         const st = firstErr?.response?.status;
         const isTransient = !st || st === 502 || st === 503 || st === 504;
         if (isTransient) {
           await new Promise((r) => setTimeout(r, 1500));
-          await doSubmit();
+          createdSub = await doSubmit();
         } else {
           throw firstErr;
         }
@@ -697,8 +698,30 @@ export default function StudentAssignmentSubmitPage() {
         localStorage.removeItem(`lms_draft_${assignment.id}`);
       } catch {}
 
-      toast.success("Homework submitted successfully! 🚀", { id: "submit-success" });
-      navigate("/student/assignments");
+      const submittedWriting = Boolean((combinedText && combinedText.trim().length > 0) || isHtmlTaskFile);
+      if (submittedWriting && createdSub) {
+        // Stay on page so student immediately sees live AI Writing Feedback (Feedback, Grammar & Vocabulary)
+        // without waiting for teacher approval!
+        setExistingSubmission(createdSub);
+        setAssignment((prev) =>
+          prev
+            ? {
+                ...prev,
+                submission_id: createdSub!.id,
+                submission_status: createdSub!.status,
+              }
+            : prev
+        );
+        toast.success("Writing submitted! Generating instant AI Feedback, Grammar & Vocabulary...", {
+          id: "submit-success",
+        });
+        setTimeout(() => {
+          document.getElementById("ai-feedback-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 150);
+      } else {
+        toast.success("Homework submitted successfully! 🚀", { id: "submit-success" });
+        navigate("/student/assignments");
+      }
     } catch (err: any) {
       console.error("Submission error diagnostics:", err);
       const status = err?.response?.status;
@@ -1698,10 +1721,10 @@ export default function StudentAssignmentSubmitPage() {
                     <HtmlTaskSplitView
                       fileUrl={assignment.file_url}
                       fileName={assignment.file_original_name}
+                      assignmentTitle={assignment.title}
                       value={textAnswer}
                       onChange={setTextAnswer}
                       disabled={isTaskLocked || isGraded}
-                      targetWords={150}
                     />
                   ) : (
                     <>
@@ -1882,7 +1905,7 @@ export default function StudentAssignmentSubmitPage() {
 
             {/* AI Automated Feedback Card */}
             {existingSubmission.ai_feedback ? (
-              <div className="pt-2">
+              <div id="ai-feedback-section" className="pt-2">
                 <AIFeedbackCard
                   feedback={existingSubmission.ai_feedback}
                   submissionId={existingSubmission.id}

@@ -194,7 +194,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
             </div>
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
               {isNoScoreWriting
-                ? "Constructive Task 1 writing guidance (no band score)"
+                ? `Official May 2023 IELTS ${anyCrit.task_type === "task2" ? "Task 2" : "Task 1"} guidance (no band score)`
                 : "IELTS / CEFR Benchmark Assessment"}
             </p>
           </div>
@@ -264,7 +264,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
                   {writingFeedbackSec.task_achievement && (
                     <div className="bg-white/70 dark:bg-zinc-900/60 p-2.5 rounded-lg border border-indigo-100/80 dark:border-indigo-900/40">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block mb-0.5">
-                        Task Achievement (Overview & Data)
+                        {anyCrit.task_type === "task2" ? "Task Response (Position & Ideas)" : "Task Achievement (Overview & Data)"}
                       </span>
                       <p className="text-xs text-zinc-700 dark:text-zinc-300">{writingFeedbackSec.task_achievement}</p>
                     </div>

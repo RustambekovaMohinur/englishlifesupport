@@ -769,19 +769,25 @@ export default function AssignmentsPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* 3. Primary Homework Image Attachment */}
+              {/* 3. Primary Homework Attachment (Image, PDF, or CDI HTML Task) */}
               <div className="space-y-1.5">
-                <label className="label">🖼️ Primary Homework Image (JPEG, PNG, WebP)</label>
+                <label className="label">📎 Primary Attachment (HTML CDI Task, Image, or PDF)</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.html,.htm,text/html,.pdf,application/pdf"
                     className="input text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 dark:file:bg-brand-950 file:text-brand-700 dark:file:text-brand-300"
                     onChange={(e) => {
                       e.stopPropagation();
                       const f = e.target.files?.[0] ?? null;
-                      if (f && !f.type.startsWith("image/") && !/\.(jpe?g|png|webp)$/i.test(f.name)) {
-                        toast.error("Only image formats (JPEG, PNG, WebP) are allowed. Documents are blocked.");
+                      if (
+                        f &&
+                        !f.type.startsWith("image/") &&
+                        f.type !== "text/html" &&
+                        f.type !== "application/pdf" &&
+                        !/\.(jpe?g|png|webp|html?|pdf)$/i.test(f.name)
+                      ) {
+                        toast.error("Supported primary attachments: HTML task files, JPEG, PNG, WebP, or PDF.");
                         e.target.value = "";
                         setPrimaryDocFile(null);
                         return;

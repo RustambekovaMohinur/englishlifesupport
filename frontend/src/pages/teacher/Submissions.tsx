@@ -622,7 +622,7 @@ function GradeModal({
                     </span>
                   </h4>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Band 9.0 Task 1 checklist guidance (no numerical or band score)
+                    Official May 2023 IELTS Task 1 &amp; Task 2 guidance (no numerical or band score)
                   </p>
                 </div>
               </div>
@@ -677,14 +677,14 @@ function GradeModal({
                   <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
                     <span className="font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                      1. Feedback &amp; Task Achievement
+                      1. Feedback &amp; {aiEval.task_type === "task2" ? "Task Response" : "Task Achievement"}
                     </span>
                     <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed">
                       {aiEval.feedback?.overview || aiEval.summary}
                     </p>
                     {aiEval.feedback?.task_achievement && (
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pt-1 border-t border-zinc-100 dark:border-zinc-800">
-                        <strong className="text-zinc-700 dark:text-zinc-300">Task Achievement:</strong> {aiEval.feedback.task_achievement}
+                        <strong className="text-zinc-700 dark:text-zinc-300">{aiEval.task_type === "task2" ? "Task Response:" : "Task Achievement:"}</strong> {aiEval.feedback.task_achievement}
                       </p>
                     )}
                   </div>

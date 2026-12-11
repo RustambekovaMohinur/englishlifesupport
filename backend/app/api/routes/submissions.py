@@ -859,6 +859,26 @@ async def submit_homework(
             has_audio = True
 
     if has_text or has_audio:
+        # Immediately persist a PENDING feedback row so the student UI starts live auto-polling
+        # and reveals the AI review automatically without waiting for teacher approval.
+        try:
+            if sub.ai_feedback is None:
+                pending_fb = SubmissionAIFeedback(
+                    submission_id=sub.id,
+                    assignment_type="speaking" if has_audio else "writing",
+                    status=AIEvaluationStatus.PENDING.value,
+                )
+                db.add(pending_fb)
+                await db.commit()
+                sub.ai_feedback = pending_fb
+            else:
+                sub.ai_feedback.assignment_type = "speaking" if has_audio else "writing"
+                sub.ai_feedback.status = AIEvaluationStatus.PENDING.value
+                sub.ai_feedback.error_message = None
+                await db.commit()
+        except Exception as exc:
+            logger.warning("Failed to pre-create pending AI feedback for submission %s: %s", sub.id, exc)
+            await db.rollback()
         background_tasks.add_task(evaluate_submission_background, submission.id)
 
     return _submission_to_out(sub)
@@ -1920,7 +1940,8 @@ async def ai_evaluate_submission(
     ]
     existing_fb.criteria_scores = {
         "no_score_mode": True,
-        "rubric": "CHECKLIST FOR BAND 9.0 IN TASK 1",
+        "task_type": eval_result.get("task_type") or "task1",
+        "rubric": "Official IELTS Writing Band Descriptors (May 2023)",
         "feedback": fb_section,
         "grammar": gr_section,
         "vocabulary": vc_section,

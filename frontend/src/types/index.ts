@@ -716,6 +716,7 @@ export interface AIWritingVocabularySection {
 
 export interface AIWritingEvaluation {
   no_score_mode?: boolean;
+  task_type?: "task1" | "task2" | string;
   suggested_score?: number | null;
   band?: string | null;
   summary: string;

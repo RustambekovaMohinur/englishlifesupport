@@ -132,7 +132,8 @@ async def evaluate_writing(
         "scaled_score_10": None,
         "criteria_scores": {
             "no_score_mode": True,
-            "rubric": "CHECKLIST FOR BAND 9.0 IN TASK 1",
+            "task_type": result.get("task_type") or "task1",
+            "rubric": "Official IELTS Writing Band Descriptors (May 2023)",
             "feedback": fb,
             "grammar": gr,
             "vocabulary": vc,
@@ -433,7 +434,8 @@ async def evaluate_submission_background(submission_id: uuid.UUID) -> None:
 
                 feedback_record.criteria_scores = {
                     "no_score_mode": True,
-                    "rubric": "CHECKLIST FOR BAND 9.0 IN TASK 1",
+                    "task_type": writing_eval.get("task_type") or "task1",
+                    "rubric": "Official IELTS Writing Band Descriptors (May 2023)",
                     "feedback": fb_section,
                     "grammar": gr_section,
                     "vocabulary": vc_section,
