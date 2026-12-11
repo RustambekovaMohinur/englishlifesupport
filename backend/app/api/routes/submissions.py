@@ -29,6 +29,7 @@ from app.models.submission import (
     SubmissionCorrection,
     SubmissionStatus,
 )
+from app.models.submission_ai_feedback import AIEvaluationStatus, SubmissionAIFeedback
 from app.models.user import User, UserRole
 from app.models.gamification import StarTransaction, StarTransactionReason
 from app.models.vocabulary import VocabularyAssignment, VocabularyAttempt
@@ -820,6 +821,36 @@ async def submit_homework(
     except Exception as gam_exc:
         logger.warning("Non-fatal gamification error during submit_homework for student %s: %s", profile.id, gam_exc)
 
+    # Pre-create/update PENDING AI feedback row BEFORE committing so no expired ORM attributes
+    # or lazy-loaded relationships are ever touched after db.commit() (prevents greenlet_spawn errors).
+    submission_id = submission.id
+    has_text = bool(resolved_text and len(resolved_text.strip()) > 0)
+    has_audio = False
+    if file_path:
+        mime = (file_content_type or "").lower()
+        name = (file_original_name or "").lower()
+        if "audio" in mime or re.search(r"\.(mp3|wav|m4a|aac|ogg|webm)$", name):
+            has_audio = True
+
+    if has_text or has_audio:
+        existing_ai_fb = (
+            await db.execute(
+                select(SubmissionAIFeedback).where(SubmissionAIFeedback.submission_id == submission_id)
+            )
+        ).scalar_one_or_none()
+        if existing_ai_fb is None:
+            db.add(
+                SubmissionAIFeedback(
+                    submission_id=submission_id,
+                    assignment_type="speaking" if has_audio else "writing",
+                    status=AIEvaluationStatus.PENDING.value,
+                )
+            )
+        else:
+            existing_ai_fb.assignment_type = "speaking" if has_audio else "writing"
+            existing_ai_fb.status = AIEvaluationStatus.PENDING.value
+            existing_ai_fb.error_message = None
+
     try:
         await db.commit()
     except IntegrityError as exc:
@@ -828,6 +859,8 @@ async def submit_homework(
             status_code=status.HTTP_409_CONFLICT,
             detail="Submission conflict occurred. Please retry.",
         ) from exc
+
+    # Reload cleanly with all required relationships eagerly loaded via selectinload
     result = await db.execute(
         select(Submission)
         .options(
@@ -840,7 +873,7 @@ async def submit_homework(
             selectinload(Submission.ai_feedback),
             selectinload(Submission.duplicate_of).selectinload(Submission.student),
         )
-        .where(Submission.id == submission.id)
+        .where(Submission.id == submission_id)
     )
     sub = result.scalars().first()
     if not sub:
@@ -849,37 +882,8 @@ async def submit_homework(
             detail="Submission not found after creation",
         )
 
-    # Dispatch automated AI evaluation asynchronously for Writing & Speaking submissions
-    has_text = bool(resolved_text and len(resolved_text.strip()) > 0)
-    has_audio = False
-    if file_path:
-        mime = (file_content_type or "").lower()
-        name = (file_original_name or "").lower()
-        if "audio" in mime or re.search(r"\.(mp3|wav|m4a|aac|ogg|webm)$", name):
-            has_audio = True
-
     if has_text or has_audio:
-        # Immediately persist a PENDING feedback row so the student UI starts live auto-polling
-        # and reveals the AI review automatically without waiting for teacher approval.
-        try:
-            if sub.ai_feedback is None:
-                pending_fb = SubmissionAIFeedback(
-                    submission_id=sub.id,
-                    assignment_type="speaking" if has_audio else "writing",
-                    status=AIEvaluationStatus.PENDING.value,
-                )
-                db.add(pending_fb)
-                await db.commit()
-                sub.ai_feedback = pending_fb
-            else:
-                sub.ai_feedback.assignment_type = "speaking" if has_audio else "writing"
-                sub.ai_feedback.status = AIEvaluationStatus.PENDING.value
-                sub.ai_feedback.error_message = None
-                await db.commit()
-        except Exception as exc:
-            logger.warning("Failed to pre-create pending AI feedback for submission %s: %s", sub.id, exc)
-            await db.rollback()
-        background_tasks.add_task(evaluate_submission_background, submission.id)
+        background_tasks.add_task(evaluate_submission_background, submission_id)
 
     return _submission_to_out(sub)
 
@@ -1875,7 +1879,7 @@ async def dismiss_submission_flag(
     sub = await _get_submission_or_404(submission_id, db)
     sub.is_suspicious = False
     await db.commit()
-    await db.refresh(sub)
+    sub = await _get_submission_or_404(submission_id, db)
     return _submission_to_out(sub)
 
 
@@ -1961,7 +1965,7 @@ async def ai_evaluate_submission(
     existing_fb.error_message = None
 
     await db.commit()
-    await db.refresh(sub)
+    sub = await _get_submission_or_404(submission_id, db)
     return _submission_to_out(sub)
 
 
@@ -2218,7 +2222,7 @@ async def ai_evaluate_speaking_submission_route(
     sub.ai_evaluated_at = utcnow()
 
     await db.commit()
-    await db.refresh(sub)
+    sub = await _get_submission_or_404(submission_id, db)
     return _submission_to_out(sub)
 
 
@@ -2460,7 +2464,7 @@ async def verify_submission_code_route(
         sub.flag_reason = f"⚠️ Tekshiruv kodi mos kelmadi ({target_code}): {v_res.get('reason')}"
 
     await db.commit()
-    await db.refresh(sub)
+    sub = await _get_submission_or_404(submission_id, db)
     return _submission_to_out(sub)
 
 
