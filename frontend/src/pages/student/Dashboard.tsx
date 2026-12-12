@@ -9,6 +9,7 @@ import { PeerProfileModal } from "@/components/PeerProfileModal";
 import { PremiumBadge } from "@/components/PremiumBadge";
 import { PlatformFeedbackModal, PublicCommunityReviewsWall } from "@/components/PlatformFeedbackModal";
 import { StudentSpinPracticeModal } from "@/components/StudentSpinPracticeModal";
+import { CheckmarkShopCard } from "@/components/CheckmarkShopCard";
 import {
   getStudentDashboard,
   getMyStudentStats,
@@ -365,6 +366,9 @@ export default function StudentDashboardPage() {
         </button>
       </div>
 
+      {/* 500-Star Checkmark Goal & Momentum Card */}
+      <CheckmarkShopCard compact />
+
       {/* Hero Banner & Gamification Streak Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left Hero Card */}
@@ -629,12 +633,21 @@ export default function StudentDashboardPage() {
                   const rank = index + 1;
                   const medalBorder =
                     rank === 1
-                      ? "border-amber-400/50 bg-amber-500/[0.04] text-amber-600 dark:text-amber-400"
+                      ? "border-[#E07A38]/50 bg-[#FDF1E8]/60 text-[#1E242B]"
                       : rank === 2
-                      ? "border-slate-400/50 bg-slate-400/[0.04] text-slate-500 dark:text-slate-400"
+                      ? "border-[#C5DBCC] bg-[#EEF5F0]/60 text-[#1E242B]"
                       : rank === 3
-                      ? "border-amber-700/40 bg-amber-700/[0.04] text-amber-700 dark:text-amber-500"
-                      : "border-black/[0.05] dark:border-white/[0.08] bg-white dark:bg-[#111827] text-neutral-600 dark:text-neutral-400";
+                      ? "border-[#E2D9C8] bg-[#EFE9DD]/60 text-[#1E242B]"
+                      : "border-[#E2D9C8] bg-[#FFFFFF] text-[#5C6470]";
+
+                  const placeBadge =
+                    rank === 1
+                      ? "1st Place"
+                      : rank === 2
+                      ? "2nd Place"
+                      : rank === 3
+                      ? "3rd Place"
+                      : `#${rank}`;
 
                   const entryRate =
                     typeof entry.completion_rate === "number" ? entry.completion_rate.toFixed(1) : "0.0";
@@ -651,24 +664,24 @@ export default function StudentDashboardPage() {
                       title={`View ${entry.student_name}'s profile`}
                       className={`p-3 rounded-xl text-xs flex flex-col gap-2 border transition-all cursor-pointer ${medalBorder} ${
                         entry.is_current_user
-                          ? "ring-2 ring-indigo-500 shadow-xs"
-                          : "hover:border-indigo-400 dark:hover:border-indigo-600 hover:shadow-xs"
+                          ? "ring-2 ring-[#E07A38]/50 shadow-xs"
+                          : "hover:border-[#E07A38]/60 hover:shadow-xs"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
-                            className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 ${
+                            className={`px-2 py-0.5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 ${
                               rank === 1
-                                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200"
+                                ? "bg-[#E07A38] text-white"
                                 : rank === 2
-                                ? "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                                ? "bg-[#4E7A5E] text-white"
                                 : rank === 3
-                                ? "bg-amber-100 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300"
-                                : "bg-neutral-100 dark:bg-zinc-800 text-neutral-600 dark:text-neutral-300"
+                                ? "bg-[#EFE9DD] text-[#1E242B] border border-[#E2D9C8]"
+                                : "bg-[#F7F3EB] text-[#5C6470]"
                             }`}
                           >
-                            {rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank}
+                            {placeBadge}
                           </span>
                           <UserAvatar
                             src={entry.avatar_url}

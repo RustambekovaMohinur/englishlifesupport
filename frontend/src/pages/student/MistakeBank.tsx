@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 import {
   listMyMistakes,
   createStudentMistake,
@@ -160,11 +161,19 @@ export default function MistakeBankPage() {
     }
     setQuizFinished(true);
     try {
-      await completeMistakeAIPractice({
+      const res: any = await completeMistakeAIPractice({
         mastered_mistake_ids: masteredIds,
         practiced_mistake_ids: practicedIds,
       });
       await loadMistakes();
+      const bonus = Number(res?.bonus_stars || 0);
+      if (masteredIds.length > 0) {
+        triggerSubmissionCelebration({
+          stars: bonus > 0 ? bonus : 5,
+          title: "AI Mistake Practice Mastered!",
+          subtitle: `${masteredIds.length} ta xato o'zlashtirildi${bonus > 0 ? ` · +${bonus} ⭐ bonus` : ""}`,
+        });
+      }
       toast.success("Mashq yakunlandi! O'zlashtirilgan xatolar yangilandi.");
     } catch {
       // non-fatal

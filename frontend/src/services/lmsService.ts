@@ -1057,3 +1057,27 @@ export const generateVocabGapFillStory = (body: {
     example?: string | null;
   }[];
 }) => api.post<GapFillStoryResponse>("/wordlists/gap-fill-story", body).then((r) => r.data);
+
+
+// --- 500-Star Checkmark Shop (7-Day Duration) ---
+export interface CheckmarkStatusOut {
+  total_stars: number;
+  cost: number;
+  duration_days: number;
+  is_active: boolean;
+  expires_at?: string | null;
+  days_remaining: number;
+  stars_needed: number;
+  progress_percent: number;
+  can_redeem: boolean;
+}
+
+export const getCheckmarkStatus = () =>
+  cachedGet<CheckmarkStatusOut>("/gamification/checkmark-status", undefined, 30_000);
+
+export const redeemCheckmark = () =>
+  api.post<CheckmarkStatusOut>("/gamification/redeem-checkmark").then((r) => {
+    apiCache.invalidate("/gamification");
+    apiCache.invalidate("/dashboard");
+    return r.data;
+  });

@@ -1,7 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { useTheme } from "@/contexts/ThemeContext";
-import ThemeSwitcher from "@/components/ThemeSwitcher";
-import BadgeSelector from "@/components/BadgeSelector";
+import { CheckmarkShopCard } from "@/components/CheckmarkShopCard";
 import { PremiumBadge } from "@/components/PremiumBadge";
 import toast from "react-hot-toast";
 import { LoadingRows, StatCard } from "@/components/ui";
@@ -422,21 +421,9 @@ export default function StudentProfilePage() {
           </div>
         </div>
 
-        {/* Premium Theme Switcher */}
-        <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
-          <ThemeSwitcher />
-        </div>
-
-        {/* Badge & Sticker Selector (All Free) */}
-        <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
-          <BadgeSelector
-            currentBadge={premiumStatus?.custom_badge || null}
-            onBadgeUpdated={(newBadge) => {
-              if (premiumStatus) {
-                setPremiumStatus({ ...premiumStatus, custom_badge: newBadge });
-              }
-            }}
-          />
+        {/* 500-Star Verified Checkmark Shop (7-Day Duration) */}
+        <div className="pt-4 border-t border-[#E2D9C8]">
+          <CheckmarkShopCard />
         </div>
 
         {/* Parent Telegram Notifications Card */}

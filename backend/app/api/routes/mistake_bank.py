@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
+import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -13,13 +14,31 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_student
 from app.db.session import get_db
+from app.models.gamification import StarTransactionReason
 from app.models.mistake_bank import StudentMistake
 from app.models.student import StudentProfile
 from app.models.user import User
 from app.services.ai_examiner import DEFAULT_GEMINI_MODEL, resolve_gemini_api_keys
+from app.services.gamification_service import award_stars
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/mistake-bank", tags=["Mistake Bank"])
+_MISTAKE_TABLE_READY = False
+
+
+async def _ensure_mistake_table(db: AsyncSession) -> None:
+    """Self-healing table check so /api/v1/mistake-bank never 500s on UndefinedTableError."""
+    global _MISTAKE_TABLE_READY
+    if _MISTAKE_TABLE_READY:
+        return
+    try:
+        conn = await db.connection()
+        await conn.run_sync(
+            lambda sync_conn: StudentMistake.__table__.create(bind=sync_conn, checkfirst=True)
+        )
+        _MISTAKE_TABLE_READY = True
+    except Exception as exc:
+        logger.warning("Mistake Bank table ensure note: %s", exc)
 
 
 class MistakeCreate(BaseModel):
@@ -82,6 +101,7 @@ class CompletePracticeRequest(BaseModel):
 
 
 async def _get_student_profile(db: AsyncSession, user: User) -> StudentProfile:
+    await _ensure_mistake_table(db)
     profile = await db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
@@ -374,5 +394,22 @@ async def complete_ai_practice(
             r.is_mastered = True
             mastered_count += 1
 
+    bonus_stars = 0
+    if mastered_count > 0:
+        try:
+            ref_id = f"mistake_practice_{uuid.uuid4().hex[:12]}"
+            awarded = await award_stars(
+                db,
+                student_id=profile.id,
+                amount=5,
+                reason=StarTransactionReason.VOCABULARY_BONUS,
+                reference_id=ref_id,
+                description=f"AI Mistake Practice bonus ({mastered_count} mastered)",
+            )
+            if awarded:
+                bonus_stars = 5
+        except Exception as exc:
+            logger.warning("Non-fatal star bonus error in complete_ai_practice: %s", exc)
+
     await db.commit()
-    return {"updated_count": len(rows), "mastered_count": mastered_count}
+    return {"updated_count": len(rows), "mastered_count": mastered_count, "bonus_stars": bonus_stars}

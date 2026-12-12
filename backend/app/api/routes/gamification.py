@@ -793,3 +793,176 @@ async def get_teacher_group_report(
         if sotw_winner
         else None,
     }
+
+
+# --- 500-Star Checkmark Shop (7-Day Duration, Self-Healing Table) ---
+import sqlalchemy as _sa
+from pydantic import BaseModel as _CheckmarkBaseModel
+
+CHECKMARK_COST_STARS = 500
+CHECKMARK_DURATION_DAYS = 7
+_CHECKMARK_TABLE_READY = False
+
+
+class CheckmarkStatusOut(_CheckmarkBaseModel):
+    total_stars: int
+    cost: int = CHECKMARK_COST_STARS
+    duration_days: int = CHECKMARK_DURATION_DAYS
+    is_active: bool
+    expires_at: str | None = None
+    days_remaining: int = 0
+    stars_needed: int = 0
+    progress_percent: int = 0
+    can_redeem: bool = False
+
+
+async def _ensure_checkmark_table(db: AsyncSession) -> None:
+    global _CHECKMARK_TABLE_READY
+    if _CHECKMARK_TABLE_READY:
+        return
+    try:
+        await db.execute(
+            _sa.text(
+                """
+                CREATE TABLE IF NOT EXISTS student_checkmarks (
+                    student_id VARCHAR(64) PRIMARY KEY,
+                    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                    redeemed_count INTEGER NOT NULL DEFAULT 1,
+                    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+        await db.commit()
+        _CHECKMARK_TABLE_READY = True
+    except Exception:
+        await db.rollback()
+
+
+async def _compute_student_stars(db: AsyncSession, student_id: uuid.UUID) -> int:
+    total = await db.scalar(
+        select(func.coalesce(func.sum(StarTransaction.amount), 0)).where(
+            StarTransaction.student_id == student_id
+        )
+    )
+    return max(0, int(total or 0))
+
+
+async def _build_checkmark_status(db: AsyncSession, student_id: uuid.UUID) -> CheckmarkStatusOut:
+    await _ensure_checkmark_table(db)
+    total_stars = await _compute_student_stars(db, student_id)
+    now = as_utc(utcnow())
+
+    row = (
+        await db.execute(
+            _sa.text("SELECT expires_at FROM student_checkmarks WHERE student_id = :sid"),
+            {"sid": str(student_id)},
+        )
+    ).first()
+
+    expires_at_dt: datetime | None = None
+    if row and row[0] is not None:
+        raw_val = row[0]
+        if isinstance(raw_val, str):
+            try:
+                expires_at_dt = as_utc(datetime.fromisoformat(raw_val.replace("Z", "+00:00")))
+            except Exception:
+                expires_at_dt = None
+        else:
+            expires_at_dt = as_utc(raw_val)
+
+    is_active = bool(expires_at_dt and expires_at_dt > now)
+    days_remaining = 0
+    if is_active and expires_at_dt:
+        rem_secs = (expires_at_dt - now).total_seconds()
+        days_remaining = max(1, int((rem_secs + 86399) // 86400))
+
+    stars_needed = max(0, CHECKMARK_COST_STARS - total_stars)
+    progress_percent = min(100, int(round((total_stars / CHECKMARK_COST_STARS) * 100)))
+
+    return CheckmarkStatusOut(
+        total_stars=total_stars,
+        cost=CHECKMARK_COST_STARS,
+        duration_days=CHECKMARK_DURATION_DAYS,
+        is_active=is_active,
+        expires_at=expires_at_dt.isoformat() if (is_active and expires_at_dt) else None,
+        days_remaining=days_remaining,
+        stars_needed=stars_needed,
+        progress_percent=progress_percent,
+        can_redeem=total_stars >= CHECKMARK_COST_STARS,
+    )
+
+
+@router.get("/checkmark-status", response_model=CheckmarkStatusOut)
+async def get_checkmark_status(
+    profile: StudentProfile = Depends(get_current_student_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns the student's 500-Star 7-Day Checkmark status and progress."""
+    return await _build_checkmark_status(db, profile.id)
+
+
+@router.post("/redeem-checkmark", response_model=CheckmarkStatusOut)
+async def redeem_checkmark(
+    profile: StudentProfile = Depends(get_current_student_profile),
+    db: AsyncSession = Depends(get_db),
+):
+    """Redeems 500 Stars for a 7-day verified Checkmark (extends by 7 days if already active)."""
+    await _ensure_checkmark_table(db)
+    total_stars = await _compute_student_stars(db, profile.id)
+    if total_stars < CHECKMARK_COST_STARS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Kamida {CHECKMARK_COST_STARS} ta yulduz kerak. Sizda hozir {total_stars} ta yulduz bor.",
+        )
+
+    now = as_utc(utcnow())
+    row = (
+        await db.execute(
+            _sa.text("SELECT expires_at, redeemed_count FROM student_checkmarks WHERE student_id = :sid"),
+            {"sid": str(profile.id)},
+        )
+    ).first()
+
+    base_time = now
+    new_count = 1
+    if row and row[0] is not None:
+        raw_val = row[0]
+        prev_exp = (
+            as_utc(datetime.fromisoformat(raw_val.replace("Z", "+00:00")))
+            if isinstance(raw_val, str)
+            else as_utc(raw_val)
+        )
+        if prev_exp > now:
+            base_time = prev_exp
+        new_count = int(row[1] or 0) + 1
+
+    new_expires = base_time + timedelta(days=CHECKMARK_DURATION_DAYS)
+
+    # Deduct 500 stars via StarTransaction ledger
+    tx = StarTransaction(
+        student_id=profile.id,
+        amount=-CHECKMARK_COST_STARS,
+        reason=StarTransactionReason.VOCABULARY_BONUS,
+        reference_id=f"checkmark_redeem_{uuid.uuid4().hex[:12]}",
+        description="Redeemed 500 Stars for 7-Day Verified Checkmark",
+    )
+    db.add(tx)
+
+    if row:
+        await db.execute(
+            _sa.text(
+                "UPDATE student_checkmarks SET expires_at = :exp, redeemed_count = :cnt, updated_at = :upd WHERE student_id = :sid"
+            ),
+            {"exp": new_expires, "cnt": new_count, "upd": now, "sid": str(profile.id)},
+        )
+    else:
+        await db.execute(
+            _sa.text(
+                "INSERT INTO student_checkmarks (student_id, expires_at, redeemed_count, updated_at) VALUES (:sid, :exp, :cnt, :upd)"
+            ),
+            {"sid": str(profile.id), "exp": new_expires, "cnt": new_count, "upd": now},
+        )
+
+    await db.commit()
+    return await _build_checkmark_status(db, profile.id)
