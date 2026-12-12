@@ -33,7 +33,7 @@ export function TaskStatusBadge({ assignment }: { assignment: AssignmentForStude
   }
   if (assignment.submission_status === "graded") {
     return (
-      <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
+      <span className="bg-[#EEF5F0]0/10 text-[#4E7A5E] dark:text-emerald-400 border border-emerald-500/20 font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
         ✓ DONE {assignment.score !== null ? `${assignment.score}/10` : ""}
       </span>
     );
@@ -69,8 +69,8 @@ function getSkillBadge(title: string) {
     return {
       label: "Speaking & Audio",
       icon: "🎙️",
-      glow: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.15)]",
-      badge: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+      glow: "border-emerald-500/30 bg-[#EEF5F0]0/10 text-[#4E7A5E] dark:text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.15)]",
+      badge: "bg-[#EEF5F0] dark:bg-emerald-950/40 text-[#4E7A5E] dark:text-emerald-300 border-[#C5DBCC] dark:border-emerald-800",
     };
   }
   if (t.includes("read") || t.includes("book") || t.includes("article") || t.includes("text")) {
@@ -227,8 +227,8 @@ export default function StudentAssignmentsPage() {
                     C{a.cycle_number ?? 1}
                   </span>
                   {!isArchive && !isPastDue && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF5F0]0/10 text-[#4E7A5E] dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#EEF5F0]0 animate-pulse" />
                       ACTIVE
                     </span>
                   )}
@@ -273,12 +273,12 @@ export default function StudentAssignmentsPage() {
           {/* Metadata: files, vocab, stars */}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
             {a.sequence_track && a.sequence_number != null && (
-              <span className="inline-flex items-center gap-1 text-[#1F2937] bg-[#F5EFE6] px-2 py-0.5 rounded-md font-semibold border border-[#E7DEC8]">
+              <span className="inline-flex items-center gap-1 text-[#1E242B] bg-[#EFE9DD] px-2 py-0.5 rounded-md font-semibold border border-[#E2D9C8]">
                 {a.sequence_track === "listening" ? "🎧 Listening" : "📖 Reading"} Test {a.sequence_number}
               </span>
             )}
             {a.has_explanation_video && (
-              <span className="inline-flex items-center gap-1 text-[#1F2937] bg-[#FAF7F2] px-2 py-0.5 rounded-md font-medium border border-[#E7DEC8]">
+              <span className="inline-flex items-center gap-1 text-[#1E242B] bg-[#F7F3EB] px-2 py-0.5 rounded-md font-medium border border-[#E2D9C8]">
                 🎬 {a.explanation_video_unlocked || a.submission_status ? "Video tahlil ochiq" : "Video tahlil (topshirgach ochiladi)"}
               </span>
             )}
@@ -349,8 +349,8 @@ export default function StudentAssignmentsPage() {
 
           {/* Instructor Feedback banner when graded */}
           {a.submission_status === "graded" && (
-            <div className="mt-2.5 p-2.5 rounded-xl bg-emerald-500/[0.06] dark:bg-emerald-500/[0.1] border border-emerald-500/20 text-xs">
-              <div className="flex items-center justify-between font-semibold text-emerald-800 dark:text-emerald-300 mb-1">
+            <div className="mt-2.5 p-2.5 rounded-xl bg-[#EEF5F0]0/[0.06] dark:bg-[#EEF5F0]0/[0.1] border border-emerald-500/20 text-xs">
+              <div className="flex items-center justify-between font-semibold text-[#3D634B] dark:text-emerald-300 mb-1">
                 <span>👨‍🏫 Feedback</span>
                 <span className="font-mono">Score: {a.score ?? 0}/10 ⭐ +{a.stars ?? 0}</span>
               </div>
@@ -403,10 +403,10 @@ export default function StudentAssignmentsPage() {
             }}
             className={
               isTaskLocked
-                ? "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#F5EFE6] text-[#92400E] dark:bg-amber-500/10 dark:text-amber-400 border border-[#E8DFD3] dark:border-amber-500/25 flex items-center gap-1.5 transition ml-auto"
+                ? "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#EFE9DD] text-[#92400E] dark:bg-amber-500/10 dark:text-amber-400 border border-[#E2D9C8] dark:border-amber-500/25 flex items-center gap-1.5 transition ml-auto"
                 : isPastDue && !a.submission_status
-                ? "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#D96518] hover:bg-[#B45309] text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
-                : "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#FF8C42] hover:bg-[#F07828] text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
+                ? "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#C96524] hover:bg-[#B45309] text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
+                : "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#E07A38] hover:bg-[#C96524] text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
             }
           >
             {isTaskLocked ? (
@@ -472,7 +472,7 @@ export default function StudentAssignmentsPage() {
       ) : displayedAssignments.length === 0 ? (
         <div className="space-y-6">
           <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/60 p-8 sm:p-12 text-center shadow-xs backdrop-blur-xs">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mb-4 ring-8 ring-emerald-500/5">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF5F0]0/10 text-[#4E7A5E] dark:text-emerald-400 mb-4 ring-8 ring-emerald-500/5">
               <Sparkles className="h-8 w-8" />
             </div>
             <h3 className="text-xl font-bold text-zinc-900 dark:text-white">
@@ -529,7 +529,7 @@ export default function StudentAssignmentsPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="h-2 w-2 rounded-full bg-[#EEF5F0]0 animate-pulse" />
                   ACTIVE ASSIGNMENTS
                 </span>
                 <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold">

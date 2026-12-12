@@ -177,24 +177,24 @@ export default function MistakeBankPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-8">
       {/* Header */}
-      <div className="rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#F5EFE6] text-[#FF8C42] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#EFE9DD] text-[#E07A38] flex items-center justify-center shrink-0">
               <BookMarked className="w-5 h-5" />
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#1F2937] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#1E242B] tracking-tight">
               My Mistake Bank
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-[#6B7280]">
+          <p className="text-xs sm:text-sm text-[#5C6470]">
             Xatolaringizni jamlang va Gemini AI yordamida shaxsiy mashqlar orqali ularni butunlay o'zlashtiring.
           </p>
-          <div className="flex items-center gap-3 pt-1 text-xs font-semibold text-[#1F2937]">
-            <span className="px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-[#E7DEC8]">
+          <div className="flex items-center gap-3 pt-1 text-xs font-semibold text-[#1E242B]">
+            <span className="px-2.5 py-1 rounded-full bg-[#F7F3EB] border border-[#E2D9C8]">
               Mashq kerak: {unmasteredCount}
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+            <span className="px-2.5 py-1 rounded-full bg-[#EEF5F0] border border-[#C5DBCC] text-[#4E7A5E]">
               O'zlashtirilgan: {masteredCount}
             </span>
           </div>
@@ -204,7 +204,7 @@ export default function MistakeBankPage() {
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F5EFE6] hover:bg-[#ECE2D0] text-[#1F2937] text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors border border-[#E7DEC8]"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#EFE9DD] hover:bg-[#ECE2D0] text-[#1E242B] text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors border border-[#E2D9C8]"
           >
             <Plus className="w-4 h-4" />
             Xato qo'shish
@@ -213,7 +213,7 @@ export default function MistakeBankPage() {
             type="button"
             disabled={generatingQuiz || unmasteredCount === 0}
             onClick={handleStartAIPractice}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
           >
             {generatingQuiz ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             Practice My Mistakes with AI
@@ -223,36 +223,36 @@ export default function MistakeBankPage() {
 
       {/* Interactive AI Practice Card */}
       {questions.length > 0 && (
-        <div className="rounded-2xl border border-[#FF8C42]/40 bg-[#FFFFFF] p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="rounded-2xl border border-[#E07A38]/40 bg-[#FFFFFF] p-5 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#FF8C42]" />
-              <h2 className="text-sm sm:text-base font-bold text-[#1F2937]">
+              <Sparkles className="w-4 h-4 text-[#E07A38]" />
+              <h2 className="text-sm sm:text-base font-bold text-[#1E242B]">
                 AI Shaxsiy Mashq {quizSource === "gemini" ? "(Gemini AI)" : ""}
               </h2>
             </div>
             <button
               type="button"
               onClick={() => setQuestions([])}
-              className="text-xs font-semibold text-[#6B7280] hover:text-[#1F2937] min-h-[36px] px-2"
+              className="text-xs font-semibold text-[#5C6470] hover:text-[#1E242B] min-h-[36px] px-2"
             >
               Yopish
             </button>
           </div>
 
           {quizFinished ? (
-            <div className="rounded-xl bg-[#FAF7F2] border border-[#E7DEC8] p-5 text-center space-y-3">
-              <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-              <h3 className="text-base font-bold text-[#1F2937]">
+            <div className="rounded-xl bg-[#F7F3EB] border border-[#E2D9C8] p-5 text-center space-y-3">
+              <CheckCircle2 className="w-10 h-10 text-[#4E7A5E] mx-auto" />
+              <h3 className="text-base font-bold text-[#1E242B]">
                 Mashq muvaffaqiyatli yakunlandi!
               </h3>
-              <p className="text-xs sm:text-sm text-[#4B5563]">
+              <p className="text-xs sm:text-sm text-[#5C6470]">
                 {masteredIds.length} ta xato to'g'ri topildi va <strong>O'zlashtirilgan</strong> deb belgilandi.
               </p>
               <button
                 type="button"
                 onClick={() => setQuestions([])}
-                className="min-h-[44px] px-5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
+                className="min-h-[44px] px-5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
                 Ro'yxatga qaytish
@@ -263,16 +263,16 @@ export default function MistakeBankPage() {
               const q = questions[currentIdx];
               return (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between text-xs text-[#6B7280] font-semibold">
+                  <div className="flex items-center justify-between text-xs text-[#5C6470] font-semibold">
                     <span>
                       Savol {currentIdx + 1} / {questions.length}
                     </span>
-                    <span className="uppercase px-2 py-0.5 rounded bg-[#F5EFE6] text-[#1F2937]">
+                    <span className="uppercase px-2 py-0.5 rounded bg-[#EFE9DD] text-[#1E242B]">
                       {q.type.replace("_", " ")}
                     </span>
                   </div>
 
-                  <p className="text-sm sm:text-base font-semibold text-[#1F2937] whitespace-pre-wrap leading-relaxed">
+                  <p className="text-sm sm:text-base font-semibold text-[#1E242B] whitespace-pre-wrap leading-relaxed">
                     {q.prompt}
                   </p>
 
@@ -286,8 +286,8 @@ export default function MistakeBankPage() {
                           onClick={() => setUserAnswer(opt)}
                           className={`w-full text-left min-h-[44px] px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium transition ${
                             userAnswer === opt
-                              ? "border-[#FF8C42] bg-[#FFF4EB] text-[#1F2937]"
-                              : "border-[#E7DEC8] bg-[#FAF7F2] text-[#1F2937] hover:bg-[#F5EFE6]"
+                              ? "border-[#E07A38] bg-[#FDF1E8] text-[#1E242B]"
+                              : "border-[#E2D9C8] bg-[#F7F3EB] text-[#1E242B] hover:bg-[#EFE9DD]"
                           }`}
                         >
                           {opt}
@@ -301,7 +301,7 @@ export default function MistakeBankPage() {
                       value={userAnswer}
                       onChange={(e) => setUserAnswer(e.target.value)}
                       placeholder="To'g'ri javobni yozing..."
-                      className="w-full min-h-[44px] px-4 rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] text-sm text-[#1F2937] focus:outline-none focus:ring-2 focus:ring-[#FF8C42]"
+                      className="w-full min-h-[44px] px-4 rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] text-sm text-[#1E242B] focus:outline-none focus:ring-2 focus:ring-[#E07A38]"
                     />
                   )}
 
@@ -309,7 +309,7 @@ export default function MistakeBankPage() {
                     <div
                       className={`p-4 rounded-xl border text-xs sm:text-sm space-y-1 ${
                         isCurrentCorrect
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                          ? "bg-[#EEF5F0] border-[#C5DBCC] text-emerald-900"
                           : "bg-amber-50 border-amber-200 text-amber-900"
                       }`}
                     >
@@ -326,7 +326,7 @@ export default function MistakeBankPage() {
                         type="button"
                         disabled={!userAnswer.trim()}
                         onClick={handleCheckAnswer}
-                        className="min-h-[44px] px-5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] disabled:opacity-50 text-white text-xs sm:text-sm font-bold"
+                        className="min-h-[44px] px-5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] disabled:opacity-50 text-white text-xs sm:text-sm font-bold"
                       >
                         Tekshirish
                       </button>
@@ -334,7 +334,7 @@ export default function MistakeBankPage() {
                       <button
                         type="button"
                         onClick={handleNextQuestion}
-                        className="min-h-[44px] px-5 rounded-xl bg-[#1F2937] hover:bg-[#111827] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
+                        className="min-h-[44px] px-5 rounded-xl bg-[#1E242B] hover:bg-[#111827] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
                       >
                         {currentIdx + 1 < questions.length ? "Keyingi savol" : "Yakunlash"}
                         <ArrowRight className="w-4 h-4" />
@@ -352,16 +352,16 @@ export default function MistakeBankPage() {
       {showAddForm && (
         <form
           onSubmit={handleAddMistake}
-          className="rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-5 shadow-sm space-y-4"
+          className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-5 shadow-sm space-y-4"
         >
-          <h3 className="text-sm sm:text-base font-bold text-[#1F2937]">Yangi xato qo'shish</h3>
+          <h3 className="text-sm sm:text-base font-bold text-[#1E242B]">Yangi xato qo'shish</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B5563] mb-1">Bo'lim (Skill)</label>
+              <label className="block text-xs font-semibold text-[#5C6470] mb-1">Bo'lim (Skill)</label>
               <select
                 value={newSkill}
                 onChange={(e) => setNewSkill(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] text-sm text-[#1F2937]"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] text-sm text-[#1E242B]"
               >
                 {SKILLS.filter((s) => s !== "all").map((s) => (
                   <option key={s} value={s}>
@@ -371,48 +371,48 @@ export default function MistakeBankPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B5563] mb-1">Mavzu (ixtiyoriy)</label>
+              <label className="block text-xs font-semibold text-[#5C6470] mb-1">Mavzu (ixtiyoriy)</label>
               <input
                 type="text"
                 value={newTopic}
                 onChange={(e) => setNewTopic(e.target.value)}
                 placeholder="Masalan: Articles, Past Simple, Task 1 Overview"
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] text-sm text-[#1F2937]"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] text-sm text-[#1E242B]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#4B5563] mb-1">Xato jumla / Javob *</label>
+            <label className="block text-xs font-semibold text-[#5C6470] mb-1">Xato jumla / Javob *</label>
             <textarea
               required
               rows={2}
               value={newMistake}
               onChange={(e) => setNewMistake(e.target.value)}
               placeholder="Masalan: The number of students were increased sharply."
-              className="w-full p-3 rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] text-sm text-[#1F2937]"
+              className="w-full p-3 rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] text-sm text-[#1E242B]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#4B5563] mb-1">To'g'ri shakli</label>
+            <label className="block text-xs font-semibold text-[#5C6470] mb-1">To'g'ri shakli</label>
             <textarea
               rows={2}
               value={newCorrection}
               onChange={(e) => setNewCorrection(e.target.value)}
               placeholder="Masalan: The number of students increased sharply."
-              className="w-full p-3 rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] text-sm text-[#1F2937]"
+              className="w-full p-3 rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] text-sm text-[#1E242B]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#4B5563] mb-1">Izoh (ixtiyoriy)</label>
+            <label className="block text-xs font-semibold text-[#5C6470] mb-1">Izoh (ixtiyoriy)</label>
             <input
               type="text"
               value={newExplanation}
               onChange={(e) => setNewExplanation(e.target.value)}
               placeholder="'Increase' intransitive verb — passive ishlatilmaydi."
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] text-sm text-[#1F2937]"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] text-sm text-[#1E242B]"
             />
           </div>
 
@@ -420,14 +420,14 @@ export default function MistakeBankPage() {
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="min-h-[44px] px-4 rounded-xl bg-[#F5EFE6] text-[#1F2937] text-xs font-semibold"
+              className="min-h-[44px] px-4 rounded-xl bg-[#EFE9DD] text-[#1E242B] text-xs font-semibold"
             >
               Bekor qilish
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] px-5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs font-bold inline-flex items-center gap-2"
+              className="min-h-[44px] px-5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white text-xs font-bold inline-flex items-center gap-2"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Saqlash
@@ -445,8 +445,8 @@ export default function MistakeBankPage() {
             onClick={() => setSkillFilter(skill)}
             className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold capitalize shrink-0 transition ${
               skillFilter === skill
-                ? "bg-[#FF8C42] text-white"
-                : "bg-[#FFFFFF] text-[#1F2937] border border-[#E7DEC8] hover:bg-[#F5EFE6]"
+                ? "bg-[#E07A38] text-white"
+                : "bg-[#FFFFFF] text-[#1E242B] border border-[#E2D9C8] hover:bg-[#EFE9DD]"
             }`}
           >
             {skill}
@@ -456,14 +456,14 @@ export default function MistakeBankPage() {
 
       {/* Mistake List */}
       {loading ? (
-        <div className="flex items-center justify-center py-12 text-sm text-[#6B7280] gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-[#FF8C42]" />
+        <div className="flex items-center justify-center py-12 text-sm text-[#5C6470] gap-2">
+          <Loader2 className="w-5 h-5 animate-spin text-[#E07A38]" />
           <span>Yuklanmoqda...</span>
         </div>
       ) : mistakes.length === 0 ? (
-        <div className="rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-8 text-center space-y-2">
-          <p className="text-sm font-bold text-[#1F2937]">Hozircha saqlangan xatolar yo'q</p>
-          <p className="text-xs text-[#6B7280]">
+        <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-8 text-center space-y-2">
+          <p className="text-sm font-bold text-[#1E242B]">Hozircha saqlangan xatolar yo'q</p>
+          <p className="text-xs text-[#5C6470]">
             Topshiriqlardagi xatolaringizni qo'shing va AI mashqlari bilan mustahkamlang.
           </p>
         </div>
@@ -473,22 +473,22 @@ export default function MistakeBankPage() {
             <div
               key={m.id}
               className={`rounded-2xl border p-4 sm:p-5 bg-[#FFFFFF] transition ${
-                m.is_mastered ? "border-emerald-200 bg-emerald-50/30" : "border-[#E7DEC8]"
+                m.is_mastered ? "border-[#C5DBCC] bg-[#EEF5F0]/30" : "border-[#E2D9C8]"
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-2 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                    <span className="px-2 py-0.5 rounded-md bg-[#F5EFE6] text-[#1F2937] uppercase">
+                    <span className="px-2 py-0.5 rounded-md bg-[#EFE9DD] text-[#1E242B] uppercase">
                       {m.skill}
                     </span>
                     {m.topic && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#E7DEC8] text-[#4B5563]">
+                      <span className="px-2 py-0.5 rounded-md bg-[#F7F3EB] border border-[#E2D9C8] text-[#5C6470]">
                         {m.topic}
                       </span>
                     )}
                     {m.is_mastered && (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-[#4E7A5E]">
                         O'zlashtirilgan
                       </span>
                     )}
@@ -498,12 +498,12 @@ export default function MistakeBankPage() {
                     {m.mistake_text}
                   </p>
                   {m.correction_text && (
-                    <p className="text-sm font-semibold text-emerald-800">
+                    <p className="text-sm font-semibold text-[#3D634B]">
                       → {m.correction_text}
                     </p>
                   )}
                   {m.explanation && (
-                    <p className="text-xs text-[#4B5563] leading-relaxed">{m.explanation}</p>
+                    <p className="text-xs text-[#5C6470] leading-relaxed">{m.explanation}</p>
                   )}
                 </div>
 
@@ -512,12 +512,12 @@ export default function MistakeBankPage() {
                     type="button"
                     onClick={() => handleToggleMastered(m)}
                     title={m.is_mastered ? "Qayta mashq ro'yxatiga olish" : "O'zlashtirilgan deb belgilash"}
-                    className="min-h-[44px] min-w-[44px] rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] hover:bg-[#F5EFE6] flex items-center justify-center text-[#1F2937]"
+                    className="min-h-[44px] min-w-[44px] rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] hover:bg-[#EFE9DD] flex items-center justify-center text-[#1E242B]"
                   >
                     {m.is_mastered ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                      <CheckCircle2 className="w-5 h-5 text-[#4E7A5E]" />
                     ) : (
-                      <Circle className="w-5 h-5 text-[#6B7280]" />
+                      <Circle className="w-5 h-5 text-[#5C6470]" />
                     )}
                   </button>
                   <button

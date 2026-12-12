@@ -113,10 +113,10 @@ export default function StudentLayout() {
 
 
   return (
-    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#FAF7F2] dark:bg-[#0B0F19] font-sans antialiased text-[#1F2937] dark:text-zinc-100 transition-colors">
+    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#F7F3EB] dark:bg-[#0B0F19] font-sans antialiased text-[#1E242B] dark:text-zinc-100 transition-colors">
       {/* Desktop Sidebar (lg:flex, hidden on tablet and mobile) */}
       <aside
-        className={`hidden flex-col border-r border-[#E8DFD3] dark:border-white/[0.08] bg-[#F5EFE6] dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
+        className={`hidden flex-col border-r border-[#E2D9C8] dark:border-white/[0.08] bg-[#EFE9DD] dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
           isCollapsed ? "w-16 px-2" : "w-64 px-4"
         }`}
       >
@@ -157,20 +157,20 @@ export default function StudentLayout() {
             onClick={() => setIsSpinPracticeOpen(true)}
             className={`group relative w-full min-h-[44px] flex items-center rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer ${
               isCollapsed ? "justify-center px-0" : "justify-start px-3 gap-3"
-            } bg-white hover:bg-[#FFF8F2] dark:bg-zinc-800/80 dark:hover:bg-zinc-700 text-[#1F2937] dark:text-white border border-[#E8DFD3] dark:border-zinc-700 shadow-xs`}
+            } bg-white hover:bg-[#FDF1E8] dark:bg-zinc-800/80 dark:hover:bg-zinc-700 text-[#1E242B] dark:text-white border border-[#E2D9C8] dark:border-zinc-700 shadow-xs`}
             title="Open Speaking & Writing Spin Practice"
           >
             <span className="text-base shrink-0">🎡</span>
             {!isCollapsed && (
               <div className="flex items-center justify-between flex-1 min-w-0">
                 <span className="truncate">Spin Practice</span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FFF8F2] text-[#D96518] border border-[#FED7AA]">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FDF1E8] text-[#C96524] border border-[#FED7AA]">
                   IELTS
                 </span>
               </div>
             )}
             {isCollapsed && (
-              <span className="fixed ml-14 px-2.5 py-1 bg-[#1F2937] text-white text-xs font-medium rounded-md shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-150 z-50 whitespace-nowrap">
+              <span className="fixed ml-14 px-2.5 py-1 bg-[#1E242B] text-white text-xs font-medium rounded-md shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-150 z-50 whitespace-nowrap">
                 Spin Practice
               </span>
             )}
@@ -191,8 +191,8 @@ export default function StudentLayout() {
                     isCollapsed ? "justify-center px-0" : "justify-start px-3 gap-3"
                   } ${
                     isActive
-                      ? "bg-[#FF8C42] text-white shadow-sm shadow-[#FF8C42]/25 font-semibold"
-                      : "text-[#4B5563] dark:text-zinc-400 hover:bg-white/80 dark:hover:bg-zinc-800 hover:text-[#1F2937] dark:hover:text-white"
+                      ? "bg-[#E07A38] text-white shadow-sm shadow-[#E07A38]/25 font-semibold"
+                      : "text-[#5C6470] dark:text-zinc-400 hover:bg-white/80 dark:hover:bg-zinc-800 hover:text-[#1E242B] dark:hover:text-white"
                   }`
                 }
               >
@@ -265,12 +265,12 @@ export default function StudentLayout() {
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Tablet & Mobile Header (lg:hidden) */}
         {!isSubmitPage && (
-          <header className="flex h-16 items-center justify-between gap-2 border-b border-[#E7DEC8] bg-[#F5EFE6] px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
+          <header className="flex h-16 items-center justify-between gap-2 border-b border-[#E2D9C8] bg-[#EFE9DD] px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
             <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(true)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center -ml-1 rounded-xl text-[#4B5563] dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center -ml-1 rounded-xl text-[#5C6470] dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
                 title="Open Navigation Menu"
                 aria-label="Open Navigation Menu"
               >
@@ -278,20 +278,20 @@ export default function StudentLayout() {
               </button>
               <Logo className="h-7 w-7 text-xs shrink-0" />
               <div className="min-w-0">
-                <span className="font-bold text-[#1F2937] dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[100px] sm:max-w-xs">
+                <span className="font-bold text-[#1E242B] dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[100px] sm:max-w-xs">
                   {user?.full_name || user?.username || "Student"}
                 </span>
-                <span className="text-[10px] text-[#6B7280] dark:text-zinc-400 block truncate">Student Portal</span>
+                <span className="text-[10px] text-[#5C6470] dark:text-zinc-400 block truncate">Student Portal</span>
               </div>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <div
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-zinc-800 border border-[#E8DFD3] dark:border-zinc-700 text-xs font-bold text-[#D96518] dark:text-amber-300 transition-transform ${
-                  starPulse ? "scale-110 ring-2 ring-[#FF8C42]/50" : ""
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-zinc-800 border border-[#E2D9C8] dark:border-zinc-700 text-xs font-bold text-[#C96524] dark:text-amber-300 transition-transform ${
+                  starPulse ? "scale-110 ring-2 ring-[#E07A38]/50" : ""
                 }`}
                 title="Your Star Balance"
               >
-                <Star className="w-3.5 h-3.5 fill-[#FF8C42] text-[#FF8C42]" />
+                <Star className="w-3.5 h-3.5 fill-[#E07A38] text-[#E07A38]" />
                 <span>{starBalance}</span>
               </div>
               <NavLink
@@ -310,21 +310,21 @@ export default function StudentLayout() {
         )}
 
         {/* Desktop Header (lg:flex) */}
-        <header className="hidden items-center justify-between border-b border-[#E7DEC8] bg-[#F5EFE6] px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
+        <header className="hidden items-center justify-between border-b border-[#E2D9C8] bg-[#EFE9DD] px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6470] dark:text-zinc-400">
               Student Portal
             </span>
           </div>
           <div className="flex items-center gap-3.5">
             <div
               id="student-star-counter"
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-zinc-800 border border-[#E8DFD3] dark:border-zinc-700 text-xs font-bold text-[#D96518] dark:text-amber-300 shadow-2xs transition-transform ${
-                starPulse ? "scale-110 ring-2 ring-[#FF8C42]/50" : ""
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-zinc-800 border border-[#E2D9C8] dark:border-zinc-700 text-xs font-bold text-[#C96524] dark:text-amber-300 shadow-2xs transition-transform ${
+                starPulse ? "scale-110 ring-2 ring-[#E07A38]/50" : ""
               }`}
               title="Your Star Balance"
             >
-              <Star className="w-3.5 h-3.5 fill-[#FF8C42] text-[#FF8C42]" />
+              <Star className="w-3.5 h-3.5 fill-[#E07A38] text-[#E07A38]" />
               <span>{starBalance} Stars</span>
             </div>
             <NavLink
@@ -338,10 +338,10 @@ export default function StudentLayout() {
                 size="sm"
               />
               <div className="text-left hidden xl:block">
-                <p className="text-xs font-semibold text-[#1F2937] dark:text-white leading-tight group-hover:text-[#FF8C42] transition">
+                <p className="text-xs font-semibold text-[#1E242B] dark:text-white leading-tight group-hover:text-[#E07A38] transition">
                   {user?.full_name || user?.username || "Student"}
                 </p>
-                <p className="text-[10px] text-[#6B7280] font-mono">
+                <p className="text-[10px] text-[#5C6470] font-mono">
                   {user?.email}
                 </p>
               </div>
@@ -349,7 +349,7 @@ export default function StudentLayout() {
             <button
               type="button"
               onClick={() => setIsSpinPracticeOpen(true)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] active:scale-95 text-white px-3.5 py-1.5 text-xs font-semibold transition shadow-xs cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] active:scale-95 text-white px-3.5 py-1.5 text-xs font-semibold transition shadow-xs cursor-pointer"
               title="Open Speaking & Writing Spin Practice Wheel"
             >
               <span>🎡</span>
@@ -383,14 +383,14 @@ export default function StudentLayout() {
         <div className="fixed inset-0 z-50 lg:hidden">
           {/* Backdrop overlay */}
           <div
-            className="fixed inset-0 bg-[#1F2937]/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            className="fixed inset-0 bg-[#1E242B]/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
             onClick={() => setIsMobileDrawerOpen(false)}
           />
 
           {/* Drawer container */}
-          <div className="fixed inset-y-0 left-0 w-full max-w-xs bg-[#FAF7F2] shadow-2xl flex flex-col border-r border-[#E7DEC8] animate-in slide-in-from-left duration-200 z-10">
+          <div className="fixed inset-y-0 left-0 w-full max-w-xs bg-[#F7F3EB] shadow-2xl flex flex-col border-r border-[#E2D9C8] animate-in slide-in-from-left duration-200 z-10">
             {/* Drawer Header */}
-            <div className="p-4 border-b border-[#E7DEC8] bg-[#F5EFE6] flex items-center justify-between">
+            <div className="p-4 border-b border-[#E2D9C8] bg-[#EFE9DD] flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 <UserAvatar
                   src={user?.avatar_url}
@@ -398,16 +398,16 @@ export default function StudentLayout() {
                   size="md"
                 />
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#1F2937] truncate flex items-center gap-1.5">
+                  <p className="text-sm font-bold text-[#1E242B] truncate flex items-center gap-1.5">
                     <span>{user?.full_name || user?.username || "Student"}</span>
                   </p>
-                  <p className="text-[11px] text-[#6B7280] truncate font-mono">{user?.email}</p>
+                  <p className="text-[11px] text-[#5C6470] truncate font-mono">{user?.email}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#4B5563] hover:text-[#1F2937] hover:bg-[#FFFFFF] transition active:scale-95"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#5C6470] hover:text-[#1E242B] hover:bg-[#FFFFFF] transition active:scale-95"
                 aria-label="Close Menu"
               >
                 <X className="w-5 h-5" />
@@ -423,7 +423,7 @@ export default function StudentLayout() {
                   setIsMobileDrawerOpen(false);
                   setIsSpinPracticeOpen(true);
                 }}
-                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-[#FF8C42] hover:bg-[#F07828] text-white shadow-sm transition active:scale-[0.98] cursor-pointer mb-2"
+                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-[#E07A38] hover:bg-[#C96524] text-white shadow-sm transition active:scale-[0.98] cursor-pointer mb-2"
               >
                 <span className="text-base shrink-0">🎡</span>
                 <span className="flex-1 text-left truncate">Spin Practice</span>
@@ -443,8 +443,8 @@ export default function StudentLayout() {
                     className={({ isActive }) =>
                       `flex min-h-[44px] items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition active:scale-[0.98] ${
                         isActive
-                          ? "bg-[#FF8C42] text-white font-semibold shadow-sm"
-                          : "text-[#4B5563] hover:bg-[#FFFFFF] hover:text-[#1F2937]"
+                          ? "bg-[#E07A38] text-white font-semibold shadow-sm"
+                          : "text-[#5C6470] hover:bg-[#FFFFFF] hover:text-[#1E242B]"
                       }`
                     }
                   >
@@ -461,16 +461,16 @@ export default function StudentLayout() {
             </nav>
 
             {/* Drawer Footer */}
-            <div className="p-4 border-t border-[#E7DEC8] flex items-center justify-end bg-[#F5EFE6]">
+            <div className="p-4 border-t border-[#E2D9C8] flex items-center justify-end bg-[#EFE9DD]">
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileDrawerOpen(false);
                   logout();
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#1F2937] bg-[#FFFFFF] border border-[#E7DEC8] hover:bg-[#FAF7F2] transition active:scale-95"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#1E242B] bg-[#FFFFFF] border border-[#E2D9C8] hover:bg-[#F7F3EB] transition active:scale-95"
               >
-                <LogOut className="w-4 h-4 text-[#FF8C42]" />
+                <LogOut className="w-4 h-4 text-[#E07A38]" />
                 <span>Sign Out</span>
               </button>
             </div>

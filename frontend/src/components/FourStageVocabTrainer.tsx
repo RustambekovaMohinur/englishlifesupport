@@ -311,7 +311,7 @@ export function FourStageVocabTrainer({
 
   if (words.length === 0) {
     return (
-      <div className="rounded-2xl border border-[#E7DEC8] bg-[#FAF7F2] p-8 text-center text-sm text-[#6B7280]">
+      <div className="rounded-2xl border border-[#E2D9C8] bg-[#F7F3EB] p-8 text-center text-sm text-[#5C6470]">
         Bu ro'yxatda hali so'zlar mavjud emas.
       </div>
     );
@@ -343,13 +343,13 @@ export function FourStageVocabTrainer({
               onClick={() => setStage(s.num)}
               className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition-colors ${
                 isActive
-                  ? "bg-[#FF8C42] text-white border-[#FF8C42] shadow-sm"
+                  ? "bg-[#E07A38] text-white border-[#E07A38] shadow-sm"
                   : isDone
-                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                    : "bg-[#FAF7F2] text-[#1F2937] border-[#E7DEC8] hover:bg-[#F5EFE6]"
+                    ? "bg-[#EEF5F0] text-[#3D634B] border-[#C5DBCC]"
+                    : "bg-[#F7F3EB] text-[#1E242B] border-[#E2D9C8] hover:bg-[#EFE9DD]"
               }`}
             >
-              {isDone && !isActive && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+              {isDone && !isActive && <CheckCircle2 className="w-3.5 h-3.5 text-[#4E7A5E] shrink-0" />}
               <span className="truncate">{s.label}</span>
             </button>
           );
@@ -359,9 +359,9 @@ export function FourStageVocabTrainer({
       {/* STAGE 1: SMART FLASHCARDS */}
       {stage === 1 && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#6B7280]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#5C6470]">
             <span>
-              O'zlashtirildi: <strong className="text-[#1F2937]">{masteredKeys.length}</strong> / {words.length}
+              O'zlashtirildi: <strong className="text-[#1E242B]">{masteredKeys.length}</strong> / {words.length}
             </span>
             <span>Qolgan kartalar: {cardQueue.length}</span>
           </div>
@@ -370,10 +370,10 @@ export function FourStageVocabTrainer({
             <div className="space-y-4">
               <div
                 onClick={() => setIsFlipped((f) => !f)}
-                className="cursor-pointer rounded-2xl border border-[#E7DEC8] bg-[#FAF7F2] p-6 sm:p-8 min-h-[240px] flex flex-col justify-between transition-all hover:border-[#FF8C42]/60 select-none"
+                className="cursor-pointer rounded-2xl border border-[#E2D9C8] bg-[#F7F3EB] p-6 sm:p-8 min-h-[240px] flex flex-col justify-between transition-all hover:border-[#E07A38]/60 select-none"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-[#F5EFE6] text-[#1F2937]">
+                  <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-[#EFE9DD] text-[#1E242B]">
                     {isFlipped ? "Ma'nosi va misol" : currentCard.pos || "Vocabulary"}
                   </span>
                   <button
@@ -382,7 +382,7 @@ export function FourStageVocabTrainer({
                       e.stopPropagation();
                       speakWord(currentCard.word, currentCard.audioUrl);
                     }}
-                    className="min-h-[44px] min-w-[44px] rounded-xl bg-[#FFFFFF] border border-[#E7DEC8] text-[#FF8C42] flex items-center justify-center hover:bg-[#F5EFE6]"
+                    className="min-h-[44px] min-w-[44px] rounded-xl bg-[#FFFFFF] border border-[#E2D9C8] text-[#E07A38] flex items-center justify-center hover:bg-[#EFE9DD]"
                     title="Talaffuzni tinglash"
                   >
                     <Volume2 className="w-5 h-5" />
@@ -391,13 +391,13 @@ export function FourStageVocabTrainer({
 
                 {!isFlipped ? (
                   <div className="text-center py-6 space-y-2">
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] tracking-tight break-words">
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1E242B] tracking-tight break-words">
                       {currentCard.word}
                     </h2>
                     {currentCard.phonetic && (
-                      <p className="text-sm font-mono text-[#6B7280]">{currentCard.phonetic}</p>
+                      <p className="text-sm font-mono text-[#5C6470]">{currentCard.phonetic}</p>
                     )}
-                    <p className="text-xs text-[#6B7280] pt-3 inline-flex items-center gap-1.5">
+                    <p className="text-xs text-[#5C6470] pt-3 inline-flex items-center gap-1.5">
                       <RotateCw className="w-3.5 h-3.5" />
                       Tarjima va misolni ko'rish uchun bosing
                     </p>
@@ -405,17 +405,17 @@ export function FourStageVocabTrainer({
                 ) : (
                   <div className="space-y-3 py-3 text-left">
                     <div>
-                      <p className="text-[11px] font-bold uppercase text-[#6B7280]">O'zbekcha ma'nosi</p>
-                      <p className="text-base sm:text-lg font-bold text-[#1F2937]">{currentCard.uzbek}</p>
+                      <p className="text-[11px] font-bold uppercase text-[#5C6470]">O'zbekcha ma'nosi</p>
+                      <p className="text-base sm:text-lg font-bold text-[#1E242B]">{currentCard.uzbek}</p>
                     </div>
                     <div>
-                      <p className="text-[11px] font-bold uppercase text-[#6B7280]">English Definition</p>
+                      <p className="text-[11px] font-bold uppercase text-[#5C6470]">English Definition</p>
                       <p className="text-sm text-[#374151] leading-relaxed">{currentCard.definition}</p>
                     </div>
                     {currentCard.example && (
-                      <div className="p-3 rounded-xl bg-[#FFFFFF] border border-[#E7DEC8]">
-                        <p className="text-[11px] font-bold uppercase text-[#FF8C42] mb-0.5">Example</p>
-                        <p className="text-xs sm:text-sm italic text-[#1F2937]">"{currentCard.example}"</p>
+                      <div className="p-3 rounded-xl bg-[#FFFFFF] border border-[#E2D9C8]">
+                        <p className="text-[11px] font-bold uppercase text-[#E07A38] mb-0.5">Example</p>
+                        <p className="text-xs sm:text-sm italic text-[#1E242B]">"{currentCard.example}"</p>
                       </div>
                     )}
                   </div>
@@ -426,23 +426,23 @@ export function FourStageVocabTrainer({
                 <button
                   type="button"
                   onClick={handleCardReviewAgain}
-                  className="min-h-[44px] px-4 py-3 rounded-xl bg-[#F5EFE6] hover:bg-[#ECE2D0] text-[#1F2937] font-bold text-xs sm:text-sm border border-[#E7DEC8] transition-colors"
+                  className="min-h-[44px] px-4 py-3 rounded-xl bg-[#EFE9DD] hover:bg-[#ECE2D0] text-[#1E242B] font-bold text-xs sm:text-sm border border-[#E2D9C8] transition-colors"
                 >
                   Review Again
                 </button>
                 <button
                   type="button"
                   onClick={handleCardMastered}
-                  className="min-h-[44px] px-4 py-3 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white font-bold text-xs sm:text-sm transition-colors shadow-sm"
+                  className="min-h-[44px] px-4 py-3 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white font-bold text-xs sm:text-sm transition-colors shadow-sm"
                 >
                   Mastered ✓
                 </button>
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-6 text-center space-y-3">
-              <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-              <h3 className="text-base font-bold text-[#1F2937]">Barcha flashcardlar o'zlashtirildi!</h3>
+            <div className="rounded-2xl border border-[#C5DBCC] bg-[#EEF5F0]/50 p-6 text-center space-y-3">
+              <CheckCircle2 className="w-10 h-10 text-[#4E7A5E] mx-auto" />
+              <h3 className="text-base font-bold text-[#1E242B]">Barcha flashcardlar o'zlashtirildi!</h3>
               <div className="flex flex-wrap justify-center gap-2.5">
                 <button
                   type="button"
@@ -450,14 +450,14 @@ export function FourStageVocabTrainer({
                     setCardQueue(words);
                     setMasteredKeys([]);
                   }}
-                  className="min-h-[44px] px-4 rounded-xl bg-[#FFFFFF] border border-[#E7DEC8] text-xs font-bold text-[#1F2937]"
+                  className="min-h-[44px] px-4 rounded-xl bg-[#FFFFFF] border border-[#E2D9C8] text-xs font-bold text-[#1E242B]"
                 >
                   Qayta takrorlash
                 </button>
                 <button
                   type="button"
                   onClick={() => setStage(2)}
-                  className="min-h-[44px] px-5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
+                  className="min-h-[44px] px-5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
                 >
                   2-bosqich: Definitions
                   <ArrowRight className="w-4 h-4" />
@@ -472,10 +472,10 @@ export function FourStageVocabTrainer({
       {stage === 2 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs sm:text-sm text-[#4B5563]">
+            <p className="text-xs sm:text-sm text-[#5C6470]">
               Chapdan so'zni tanlang, so'ng o'ngdan uning inglizcha ta'rifini bosing.
             </p>
-            <span className="text-xs font-bold text-[#1F2937] shrink-0">
+            <span className="text-xs font-bold text-[#1E242B] shrink-0">
               {s2Matched.length} / {stage2Words.length}
             </span>
           </div>
@@ -493,10 +493,10 @@ export function FourStageVocabTrainer({
                     onClick={() => setS2SelectedWord(w.key)}
                     className={`w-full text-left min-h-[44px] px-4 py-3 rounded-xl border text-sm font-bold transition ${
                       matched
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 opacity-60"
+                        ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#4E7A5E] opacity-60"
                         : selected
-                          ? "bg-[#FFF4EB] border-[#FF8C42] text-[#1F2937]"
-                          : "bg-[#FAF7F2] border-[#E7DEC8] text-[#1F2937] hover:bg-[#F5EFE6]"
+                          ? "bg-[#FDF1E8] border-[#E07A38] text-[#1E242B]"
+                          : "bg-[#F7F3EB] border-[#E2D9C8] text-[#1E242B] hover:bg-[#EFE9DD]"
                     }`}
                   >
                     {w.word}
@@ -517,10 +517,10 @@ export function FourStageVocabTrainer({
                     onClick={() => handleStage2PickDef(w.key)}
                     className={`w-full text-left min-h-[44px] px-4 py-3 rounded-xl border text-xs sm:text-sm transition leading-snug ${
                       matched
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 opacity-60"
+                        ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#4E7A5E] opacity-60"
                         : wrong
                           ? "bg-rose-50 border-rose-300 text-rose-700"
-                          : "bg-[#FFFFFF] border-[#E7DEC8] text-[#374151] hover:bg-[#FAF7F2]"
+                          : "bg-[#FFFFFF] border-[#E2D9C8] text-[#374151] hover:bg-[#F7F3EB]"
                     }`}
                   >
                     {w.definition}
@@ -535,7 +535,7 @@ export function FourStageVocabTrainer({
               <button
                 type="button"
                 onClick={() => setStage(3)}
-                className="min-h-[44px] px-5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
+                className="min-h-[44px] px-5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
               >
                 3-bosqich: Uzbek & Synonyms
                 <ArrowRight className="w-4 h-4" />
@@ -549,10 +549,10 @@ export function FourStageVocabTrainer({
       {stage === 3 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs sm:text-sm text-[#4B5563]">
+            <p className="text-xs sm:text-sm text-[#5C6470]">
               Inglizcha so'zni uning o'zbekcha tarjimasi bilan juftlang (to'g'ri javobda talaffuz eshitiladi).
             </p>
-            <span className="text-xs font-bold text-[#1F2937] shrink-0">
+            <span className="text-xs font-bold text-[#1E242B] shrink-0">
               {s3Matched.length} / {stage3Words.length}
             </span>
           </div>
@@ -570,10 +570,10 @@ export function FourStageVocabTrainer({
                     onClick={() => setS3SelectedWord(w.key)}
                     className={`w-full text-left min-h-[44px] px-4 py-3 rounded-xl border text-sm font-bold transition ${
                       matched
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 opacity-60"
+                        ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#4E7A5E] opacity-60"
                         : selected
-                          ? "bg-[#FFF4EB] border-[#FF8C42] text-[#1F2937]"
-                          : "bg-[#FAF7F2] border-[#E7DEC8] text-[#1F2937] hover:bg-[#F5EFE6]"
+                          ? "bg-[#FDF1E8] border-[#E07A38] text-[#1E242B]"
+                          : "bg-[#F7F3EB] border-[#E2D9C8] text-[#1E242B] hover:bg-[#EFE9DD]"
                     }`}
                   >
                     {w.word}
@@ -594,10 +594,10 @@ export function FourStageVocabTrainer({
                     onClick={() => handleStage3PickTarget(w.key)}
                     className={`w-full text-left min-h-[44px] px-4 py-3 rounded-xl border text-xs sm:text-sm transition ${
                       matched
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 opacity-60"
+                        ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#4E7A5E] opacity-60"
                         : wrong
                           ? "bg-rose-50 border-rose-300 text-rose-700"
-                          : "bg-[#FFFFFF] border-[#E7DEC8] text-[#374151] hover:bg-[#FAF7F2]"
+                          : "bg-[#FFFFFF] border-[#E2D9C8] text-[#374151] hover:bg-[#F7F3EB]"
                     }`}
                   >
                     {w.uzbek}
@@ -612,7 +612,7 @@ export function FourStageVocabTrainer({
               <button
                 type="button"
                 onClick={() => setStage(4)}
-                className="min-h-[44px] px-5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
+                className="min-h-[44px] px-5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
               >
                 4-bosqich: AI Gap-Fill Story
                 <ArrowRight className="w-4 h-4" />
@@ -627,8 +627,8 @@ export function FourStageVocabTrainer({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#FF8C42]" />
-              <h3 className="text-sm sm:text-base font-bold text-[#1F2937]">
+              <Sparkles className="w-4 h-4 text-[#E07A38]" />
+              <h3 className="text-sm sm:text-base font-bold text-[#1E242B]">
                 {story?.story_title || "AI Gap-Fill Story"}
               </h3>
             </div>
@@ -636,7 +636,7 @@ export function FourStageVocabTrainer({
               type="button"
               disabled={loadingStory}
               onClick={loadGapFillStory}
-              className="min-h-[40px] px-3 rounded-xl bg-[#F5EFE6] hover:bg-[#ECE2D0] text-xs font-bold text-[#1F2937] inline-flex items-center gap-1.5 border border-[#E7DEC8]"
+              className="min-h-[40px] px-3 rounded-xl bg-[#EFE9DD] hover:bg-[#ECE2D0] text-xs font-bold text-[#1E242B] inline-flex items-center gap-1.5 border border-[#E2D9C8]"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingStory ? "animate-spin" : ""}`} />
               Yangi hikoya
@@ -644,16 +644,16 @@ export function FourStageVocabTrainer({
           </div>
 
           {loadingStory ? (
-            <div className="flex items-center justify-center gap-2 py-12 rounded-2xl bg-[#FAF7F2] border border-[#E7DEC8] text-sm text-[#6B7280]">
-              <Loader2 className="w-5 h-5 animate-spin text-[#FF8C42]" />
+            <div className="flex items-center justify-center gap-2 py-12 rounded-2xl bg-[#F7F3EB] border border-[#E2D9C8] text-sm text-[#5C6470]">
+              <Loader2 className="w-5 h-5 animate-spin text-[#E07A38]" />
               <span>Gemini AI sizning so'zlaringiz asosida hikoya tuzmoqda...</span>
             </div>
           ) : story ? (
             <div className="space-y-4">
               {/* Tappable Word Bank */}
-              <div className="p-3.5 rounded-xl bg-[#F5EFE6] border border-[#E7DEC8] space-y-2">
-                <p className="text-[11px] font-bold uppercase text-[#4B5563] flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-[#FF8C42]" />
+              <div className="p-3.5 rounded-xl bg-[#EFE9DD] border border-[#E2D9C8] space-y-2">
+                <p className="text-[11px] font-bold uppercase text-[#5C6470] flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-[#E07A38]" />
                   Word Bank (yozishingiz yoki bosib to'ldirishingiz mumkin)
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -667,7 +667,7 @@ export function FourStageVocabTrainer({
                           setBlankAnswers((prev) => ({ ...prev, [activeBlankIdx]: w }));
                         }
                       }}
-                      className="min-h-[36px] px-3 py-1 rounded-lg bg-[#FFFFFF] border border-[#E7DEC8] text-xs font-bold text-[#1F2937] hover:border-[#FF8C42] transition"
+                      className="min-h-[36px] px-3 py-1 rounded-lg bg-[#FFFFFF] border border-[#E2D9C8] text-xs font-bold text-[#1E242B] hover:border-[#E07A38] transition"
                     >
                       {w}
                     </button>
@@ -676,7 +676,7 @@ export function FourStageVocabTrainer({
               </div>
 
               {/* Passage with Inline Blanks */}
-              <div className="rounded-2xl border border-[#E7DEC8] bg-[#FAF7F2] p-4 sm:p-6 text-sm sm:text-base text-[#1F2937] leading-loose">
+              <div className="rounded-2xl border border-[#E2D9C8] bg-[#F7F3EB] p-4 sm:p-6 text-sm sm:text-base text-[#1E242B] leading-loose">
                 {story.passage.split(/(___\d+___)/g).map((segment, i) => {
                   const match = segment.match(/^___(\d+)___$/);
                   if (!match) return <span key={i}>{segment}</span>;
@@ -699,18 +699,18 @@ export function FourStageVocabTrainer({
                           setBlankAnswers((prev) => ({ ...prev, [idxNum]: e.target.value }))
                         }
                         placeholder={`#${idxNum}`}
-                        className={`w-32 sm:w-40 min-h-[38px] px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#FF8C42] ${
+                        className={`w-32 sm:w-40 min-h-[38px] px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#E07A38] ${
                           storyGraded
                             ? isCorrect
-                              ? "bg-emerald-50 border-emerald-400 text-emerald-800"
+                              ? "bg-[#EEF5F0] border-emerald-400 text-[#3D634B]"
                               : "bg-amber-50 border-amber-400 text-amber-900"
                             : activeBlankIdx === idxNum
-                              ? "bg-[#FFFFFF] border-[#FF8C42]"
-                              : "bg-[#FFFFFF] border-[#E7DEC8]"
+                              ? "bg-[#FFFFFF] border-[#E07A38]"
+                              : "bg-[#FFFFFF] border-[#E2D9C8]"
                         }`}
                       />
                       {storyGraded && !isCorrect && blankObj && (
-                        <span className="text-[11px] font-bold text-emerald-700 text-center">
+                        <span className="text-[11px] font-bold text-[#4E7A5E] text-center">
                           → {blankObj.answer}
                         </span>
                       )}
@@ -720,25 +720,25 @@ export function FourStageVocabTrainer({
               </div>
 
               {storyGraded && storyScore && (
-                <div className="rounded-xl bg-[#FAF7F2] border border-[#E7DEC8] p-4 space-y-3">
-                  <div className="text-sm font-bold text-[#1F2937] flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-xl bg-[#F7F3EB] border border-[#E2D9C8] p-4 space-y-3">
+                  <div className="text-sm font-bold text-[#1E242B] flex flex-wrap items-center justify-between gap-2">
                     <span>
                       Natija: {storyScore.correct} / {storyScore.total} to&apos;g&apos;ri!
                     </span>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FFF4EB] text-[#FF8C42] border border-[#FED7AA]">
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FDF1E8] text-[#E07A38] border border-[#FED7AA]">
                       +{storyScore.correct === storyScore.total ? 15 : 10} ⭐
                     </span>
                   </div>
                   {storyScore.correct < storyScore.total && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E7DEC8]">
-                      <span className="text-xs text-[#4B5563]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2D9C8]">
+                      <span className="text-xs text-[#5C6470]">
                         Topa olmagan so&apos;zlaringizni Mistake Bank ga saqlab, keyinroq AI bilan mashq qiling.
                       </span>
                       <button
                         type="button"
                         disabled={savingMissed || savedMissedDone}
                         onClick={handleSaveMissedToMistakeBank}
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5"
                       >
                         <BookMarked className="w-3.5 h-3.5" />
                         {savedMissedDone
@@ -757,7 +757,7 @@ export function FourStageVocabTrainer({
                   <button
                     type="button"
                     onClick={handleGradeStory}
-                    className="min-h-[44px] px-6 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs sm:text-sm font-bold shadow-sm"
+                    className="min-h-[44px] px-6 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white text-xs sm:text-sm font-bold shadow-sm"
                   >
                     Tekshirish va Yakunlash
                   </button>

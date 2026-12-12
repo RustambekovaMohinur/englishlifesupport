@@ -75,7 +75,7 @@ function getSkillBadge(title: string) {
     return {
       label: "Speaking & Audio",
       icon: "🎙️",
-      glow: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.15)]",
+      glow: "border-emerald-500/30 bg-[#EEF5F0]0/10 text-[#4E7A5E] dark:text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.15)]",
       defaultTab: "voice" as SubmissionTab,
     };
   }
@@ -134,7 +134,7 @@ function detectLinkType(url: string): { label: string; icon: string; color: stri
     return { label: "Google Docs Document", icon: "📄", color: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800" };
   }
   if (u.includes("docs.google.com/spreadsheets")) {
-    return { label: "Google Sheets", icon: "📊", color: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800" };
+    return { label: "Google Sheets", icon: "📊", color: "text-[#4E7A5E] dark:text-emerald-400 bg-[#EEF5F0] dark:bg-emerald-950/40 border-[#C5DBCC] dark:border-emerald-800" };
   }
   if (u.includes("docs.google.com/presentation")) {
     return { label: "Google Slides", icon: "📑", color: "text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/40 border-orange-200 dark:border-orange-800" };
@@ -992,23 +992,23 @@ export default function StudentAssignmentSubmitPage() {
 
         {/* Pedagogical Feedback Banner (When Graded) */}
         {isGraded && (
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.05] dark:bg-emerald-500/[0.08] p-5 space-y-3">
+          <div className="rounded-2xl border border-emerald-500/30 bg-[#EEF5F0]0/[0.05] dark:bg-[#EEF5F0]0/[0.08] p-5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-500/20 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm font-bold">
+                <span className="w-8 h-8 rounded-xl bg-[#EEF5F0]0/20 text-[#4E7A5E] dark:text-emerald-400 flex items-center justify-center text-sm font-bold">
                   ✓
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
                     Submission Graded & Verified
                   </h3>
-                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  <p className="text-[11px] text-[#4E7A5E] dark:text-emerald-400">
                     This task has been graded by your instructor and is locked for further editing.
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 self-end sm:self-auto font-mono text-xs font-bold">
-                <span className="text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-3 py-1 rounded-xl border border-emerald-500/30">
+                <span className="text-[#4E7A5E] dark:text-emerald-300 bg-[#EEF5F0]0/15 px-3 py-1 rounded-xl border border-emerald-500/30">
                   Score: {assignment.score ?? 0}/10
                 </span>
                 <span className="text-amber-600 dark:text-amber-400 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30">
@@ -1019,7 +1019,7 @@ export default function StudentAssignmentSubmitPage() {
 
             {assignment.feedback && (
               <div className="space-y-1">
-                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                <span className="text-xs font-semibold text-[#3D634B] dark:text-emerald-300">
                   Instructor Pedagogical Feedback:
                 </span>
                 <p className="text-sm text-zinc-700 dark:text-zinc-200 italic font-serif bg-white/70 dark:bg-zinc-900/60 p-3 rounded-xl border border-emerald-500/20">
@@ -1144,21 +1144,21 @@ export default function StudentAssignmentSubmitPage() {
               }
 
               return (
-                <div className="p-4 bg-[#FAF7F2] border border-[#E7DEC8] rounded-xl space-y-3">
+                <div className="p-4 bg-[#F7F3EB] border border-[#E2D9C8] rounded-xl space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-[#F5EFE6] text-[#FF8C42] flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#EFE9DD] text-[#E07A38] flex items-center justify-center shrink-0">
                         {isAudioFile ? <Volume2 className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#1F2937]">
+                        <p className="text-xs font-semibold text-[#1E242B]">
                           {isAudioFile
                             ? "Listening / Speaking Audio Prompt"
                             : isHtmlTaskFile
                               ? "Interactive Split-Screen Writing Task (HTML)"
                               : "Attached Homework Document"}
                         </p>
-                        <p className="text-xs text-[#6B7280] truncate">
+                        <p className="text-xs text-[#5C6470] truncate">
                           {assignment.file_original_name}
                         </p>
                       </div>
@@ -1168,7 +1168,7 @@ export default function StudentAssignmentSubmitPage() {
                         <button
                           type="button"
                           onClick={() => setActiveTab("text")}
-                          className="btn-sm bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition"
+                          className="btn-sm bg-[#E07A38] hover:bg-[#C96524] text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition"
                         >
                           Open Split-Screen Workspace
                         </button>
@@ -1184,7 +1184,7 @@ export default function StudentAssignmentSubmitPage() {
                   </div>
 
                   {isAudioFile && (
-                    <div className="pt-2 border-t border-[#E7DEC8]">
+                    <div className="pt-2 border-t border-[#E2D9C8]">
                       <AuthenticatedAudio url={assignment.file_url} className="w-full" />
                     </div>
                   )}
@@ -1204,17 +1204,17 @@ export default function StudentAssignmentSubmitPage() {
 
           {/* Teacher Attached Images Gallery + Interactive Worksheet Canvas */}
           {assignment.images && assignment.images.length > 0 && (
-            <div className="rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] p-4 space-y-3">
+            <div className="rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#1F2937] flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-[#FF8C42]" />
+                <span className="text-xs font-bold text-[#1E242B] flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-[#E07A38]" />
                   Attached Images & Worksheets ({assignment.images.length})
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setActiveWorksheetIdx((prev) => (prev === null ? 0 : null))}
-                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#E07A38] hover:bg-[#C96524] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <PenTool className="w-3.5 h-3.5" />
                     {activeWorksheetIdx === null ? "Worksheet ustida chizish" : "Canvasni yopish"}
@@ -1234,7 +1234,7 @@ export default function StudentAssignmentSubmitPage() {
                       }
                     }}
                     className={`group relative cursor-pointer overflow-hidden rounded-xl border bg-white aspect-square hover:shadow-md transition-all duration-150 ${
-                      activeWorksheetIdx === idx ? "border-[#FF8C42] ring-2 ring-[#FF8C42]/40" : "border-[#E7DEC8]"
+                      activeWorksheetIdx === idx ? "border-[#E07A38] ring-2 ring-[#E07A38]/40" : "border-[#E2D9C8]"
                     }`}
                   >
                     <AuthenticatedImage
@@ -1512,7 +1512,7 @@ export default function StudentAssignmentSubmitPage() {
                       <button
                         type="button"
                         onClick={() => imageInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition active:scale-95 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-[#EEF5F0]0 text-white shadow-xs transition active:scale-95 cursor-pointer"
                       >
                         <Camera className="w-4 h-4" />
                         <span>Add Photos (Camera / Gallery)</span>
@@ -1553,7 +1553,7 @@ export default function StudentAssignmentSubmitPage() {
                           <button
                             type="button"
                             onClick={() => imageInputRef.current?.click()}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#4E7A5E] dark:text-emerald-400 hover:underline cursor-pointer"
                           >
                             <Camera className="w-3.5 h-3.5" />
                             <span>Add More</span>
@@ -1585,11 +1585,11 @@ export default function StudentAssignmentSubmitPage() {
                             <button
                               type="button"
                               onClick={() => imageInputRef.current?.click()}
-                              className="w-full h-full min-h-[90px] border-2 border-dashed border-emerald-500/40 dark:border-emerald-500/30 rounded-xl aspect-square flex flex-col items-center justify-center p-2 text-center hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition group cursor-pointer"
+                              className="w-full h-full min-h-[90px] border-2 border-dashed border-emerald-500/40 dark:border-emerald-500/30 rounded-xl aspect-square flex flex-col items-center justify-center p-2 text-center hover:bg-[#EEF5F0]/50 dark:hover:bg-emerald-950/30 transition group cursor-pointer"
                               title="Add more photos"
                             >
-                              <Camera className="w-6 h-6 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
-                              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 mt-1">
+                              <Camera className="w-6 h-6 text-[#4E7A5E] dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+                              <span className="text-[11px] font-bold text-[#4E7A5E] dark:text-emerald-300 mt-1">
                                 + Add Photo
                               </span>
                             </button>
@@ -1616,9 +1616,9 @@ export default function StudentAssignmentSubmitPage() {
 
                   {/* Pinned Spun Speaking Question */}
                   {selectedSpunPrompt ? (
-                    <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                    <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/30 rounded-xl border border-[#C5DBCC] dark:border-emerald-800 text-xs space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px] text-emerald-800 dark:text-emerald-300 font-mono">
+                        <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px] text-[#3D634B] dark:text-emerald-300 font-mono">
                           <span>🎙️</span> Selected Speaking Prompt:
                         </span>
                         <button
@@ -1714,18 +1714,18 @@ export default function StudentAssignmentSubmitPage() {
 
                   {/* Attached Voice Note Chip */}
                   {voiceFile && voiceFile.size > 0 && (
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#EEF5F0] dark:bg-emerald-950/40 border border-[#C5DBCC] dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
                       <div className="flex items-center gap-2.5 truncate">
-                        <Mic className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <Mic className="h-5 w-5 text-[#4E7A5E] dark:text-emerald-400 shrink-0" />
                         <span className="font-semibold truncate text-sm">{voiceFile.name}</span>
-                        <span className="text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-mono">
+                        <span className="text-[#4E7A5E] dark:text-emerald-400 text-xs tabular-nums font-mono">
                           ({(voiceFile.size / 1024).toFixed(0)} KB)
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setVoiceFile(null)}
-                        className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 p-1 rounded-lg"
+                        className="text-[#4E7A5E] hover:text-[#3D634B] dark:text-emerald-400 p-1 rounded-lg"
                         title="Remove audio recording"
                       >
                         <X className="h-4 w-4" />
@@ -1941,7 +1941,7 @@ export default function StudentAssignmentSubmitPage() {
                     </span>
                   )}
                   {externalLink.trim() && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-[#EEF5F0] dark:bg-emerald-950/40 text-[#4E7A5E] dark:text-emerald-300 border border-[#C5DBCC] dark:border-emerald-800">
                       <LinkIcon className="w-3.5 h-3.5" /> 1 External Link
                     </span>
                   )}
@@ -2451,7 +2451,7 @@ function VocabPracticeWidget({
 
           if (isAnswerChecked) {
             if (isCorrect) {
-              btnClass = "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 font-bold shadow-xs";
+              btnClass = "border-emerald-500 bg-[#EEF5F0] dark:bg-emerald-950/40 text-[#3D634B] dark:text-emerald-200 font-bold shadow-xs";
             } else if (isSelected && !isCorrect) {
               btnClass = "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200";
             } else {
@@ -2477,7 +2477,7 @@ function VocabPracticeWidget({
               </div>
 
               {isAnswerChecked && isCorrect && (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#4E7A5E] dark:text-emerald-400 shrink-0" />
               )}
               {isAnswerChecked && isSelected && !isCorrect && (
                 <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />

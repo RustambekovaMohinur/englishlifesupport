@@ -227,45 +227,45 @@ export function ListeningExamPlayer({
   const needsResumeAfterRefresh = examState.status === "playing" && !isPlayingActiveRef.current;
 
   return (
-    <div className="rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-4 sm:p-5 shadow-sm">
+    <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-4 sm:p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-[#F5EFE6] text-[#FF8C42] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[#EFE9DD] text-[#E07A38] flex items-center justify-center shrink-0">
             <Headphones className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-base font-bold text-[#1F2937] truncate">
+              <h3 className="text-sm sm:text-base font-bold text-[#1E242B] truncate">
                 IELTS Listening Exam Mode
               </h3>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5EFE6] text-[#1F2937]">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFE9DD] text-[#1E242B]">
                 {isCompleted ? (
                   <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#4E7A5E]" />
                     Audio tugadi
                   </>
                 ) : isPlaying ? (
                   <>
-                    <Volume2 className="w-3.5 h-3.5 text-[#FF8C42] animate-pulse" />
+                    <Volume2 className="w-3.5 h-3.5 text-[#E07A38] animate-pulse" />
                     Imtihon jarayonida
                   </>
                 ) : (
                   <>
-                    <Lock className="w-3.5 h-3.5 text-[#FF8C42]" />
+                    <Lock className="w-3.5 h-3.5 text-[#E07A38]" />
                     Boshlashga tayyor
                   </>
                 )}
               </span>
             </div>
             {fileName && (
-              <p className="text-xs text-[#6B7280] truncate mt-0.5">{fileName}</p>
+              <p className="text-xs text-[#5C6470] truncate mt-0.5">{fileName}</p>
             )}
           </div>
         </div>
 
         {(isPlaying || isCompleted) && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F5EFE6] text-[#1F2937] text-xs font-mono font-semibold shrink-0">
-            <Clock className="w-3.5 h-3.5 text-[#FF8C42]" />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EFE9DD] text-[#1E242B] text-xs font-mono font-semibold shrink-0">
+            <Clock className="w-3.5 h-3.5 text-[#E07A38]" />
             <span>{formatSeconds(elapsedSeconds)}</span>
           </div>
         )}
@@ -288,8 +288,8 @@ export function ListeningExamPlayer({
       )}
 
       {loadingAudio ? (
-        <div className="flex items-center justify-center gap-2 py-5 rounded-xl bg-[#FAF7F2] text-sm text-[#6B7280]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#FF8C42]" />
+        <div className="flex items-center justify-center gap-2 py-5 rounded-xl bg-[#F7F3EB] text-sm text-[#5C6470]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#E07A38]" />
           <span>Listening audio yuklanmoqda...</span>
         </div>
       ) : loadError ? (
@@ -298,12 +298,12 @@ export function ListeningExamPlayer({
           <span>{loadError}</span>
         </div>
       ) : isCompleted ? (
-        <div className="rounded-xl bg-[#FAF7F2] border border-[#E7DEC8] p-4 space-y-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#1F2937]">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="rounded-xl bg-[#F7F3EB] border border-[#E2D9C8] p-4 space-y-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#1E242B]">
+            <CheckCircle2 className="w-4 h-4 text-[#4E7A5E] shrink-0" />
             <span>Listening audio to'liq tinglandi (1 marta ijro qoidasi).</span>
           </div>
-          <p className="text-xs text-[#6B7280]">
+          <p className="text-xs text-[#5C6470]">
             {isAlreadySubmitted
               ? "Javoblaringiz topshirilgan."
               : "Endi javoblaringizni tekshirib, pastdagi tugma orqali topshiring."}
@@ -312,27 +312,27 @@ export function ListeningExamPlayer({
       ) : (
         <div className="space-y-4">
           {/* Rules banner */}
-          <div className="rounded-xl bg-[#FAF7F2] border border-[#E7DEC8] p-3.5 text-xs text-[#4B5563] leading-relaxed">
-            <strong className="text-[#1F2937]">Haqiqiy IELTS qoidasi:</strong>{" "}
+          <div className="rounded-xl bg-[#F7F3EB] border border-[#E2D9C8] p-3.5 text-xs text-[#5C6470] leading-relaxed">
+            <strong className="text-[#1E242B]">Haqiqiy IELTS qoidasi:</strong>{" "}
             Boshlaganingizdan so'ng audio to'xtovsiz <strong>1.0x</strong> tezlikda ijro etiladi. Pauza, orqaga qaytarish yoki oldinga o'tkazish o'chirilgan.
           </div>
 
           {/* Non-interactive locked progress bar */}
           <div className="space-y-1.5">
-            <div className="w-full h-2.5 rounded-full bg-[#F5EFE6] overflow-hidden pointer-events-none select-none">
+            <div className="w-full h-2.5 rounded-full bg-[#EFE9DD] overflow-hidden pointer-events-none select-none">
               <div
-                className="h-full bg-[#FF8C42] transition-all duration-300"
+                className="h-full bg-[#E07A38] transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-[#6B7280]">
+            <div className="flex items-center justify-between text-[11px] font-mono text-[#5C6470]">
               <span>{formatSeconds(currentTime)}</span>
               <span>{duration > 0 ? formatSeconds(duration) : "--:--"}</span>
             </div>
           </div>
 
           {antiSeekNotice && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#FFF4EB] border border-[#FFD6B8] text-xs font-medium text-[#9A3412]">
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#FDF1E8] border border-[#FFD6B8] text-xs font-medium text-[#9A3412]">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{antiSeekNotice}</span>
             </div>
@@ -342,7 +342,7 @@ export function ListeningExamPlayer({
             <button
               type="button"
               onClick={handleStartExam}
-              className="w-full min-h-[44px] px-5 py-3 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
+              className="w-full min-h-[44px] px-5 py-3 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               <Play className="w-4 h-4 fill-current" />
               {needsResumeAfterRefresh ? "Listeningni davom ettirish" : "Start Listening Exam"}

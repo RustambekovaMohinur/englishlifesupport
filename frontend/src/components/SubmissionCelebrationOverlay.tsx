@@ -112,7 +112,7 @@ export const SubmissionCelebrationOverlay: React.FC<{
         {snowflakes.map((flake) => (
           <span
             key={flake.id}
-            className="animate-lms-snowfall absolute -top-6 select-none text-[#FF8C42]/60 dark:text-amber-200/70"
+            className="animate-lms-snowfall absolute -top-6 select-none text-[#E07A38]/60 dark:text-amber-200/70"
             style={
               {
                 left: `${flake.leftPct}%`,
@@ -132,7 +132,7 @@ export const SubmissionCelebrationOverlay: React.FC<{
       {/* Animated Flying Star Badge toward top star counter */}
       {starsEarned > 0 && (
         <div className="fixed top-20 right-6 sm:right-12 z-[92] pointer-events-none animate-lms-star-fly">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FF8C42] text-white px-4 py-2 text-sm font-extrabold shadow-lg shadow-[#FF8C42]/35 border-2 border-white">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E07A38] text-white px-4 py-2 text-sm font-extrabold shadow-lg shadow-[#E07A38]/35 border-2 border-white">
             <Star className="w-4 h-4 fill-white text-white" />
             <span>+{starsEarned} Stars</span>
           </div>
@@ -141,13 +141,13 @@ export const SubmissionCelebrationOverlay: React.FC<{
 
       {/* Non-Blocking Congratulatory Card */}
       <div className="fixed bottom-20 lg:bottom-8 right-4 left-4 sm:left-auto sm:right-6 z-[91] flex justify-center sm:justify-end">
-        <div className="pointer-events-auto animate-lms-celebrate-pop w-full max-w-sm rounded-2xl bg-white dark:bg-[#161B22] border-2 border-[#FF8C42]/40 shadow-xl shadow-[#1F2937]/10 p-4 flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#FFF8F2] dark:bg-[#FF8C42]/15 border border-[#FED7AA] dark:border-[#FF8C42]/30 flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5 text-[#FF8C42]" />
+        <div className="pointer-events-auto animate-lms-celebrate-pop w-full max-w-sm rounded-2xl bg-white dark:bg-[#161B22] border-2 border-[#E07A38]/40 shadow-xl shadow-[#1E242B]/10 p-4 flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-[#FDF1E8] dark:bg-[#E07A38]/15 border border-[#FED7AA] dark:border-[#E07A38]/30 flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5 text-[#E07A38]" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-[#1F2937] dark:text-white leading-snug">
+              <p className="text-sm font-bold text-[#1E242B] dark:text-white leading-snug">
                 {active.title}
               </p>
               <button
@@ -156,18 +156,18 @@ export const SubmissionCelebrationOverlay: React.FC<{
                   setVisible(false);
                   window.setTimeout(() => setActive(null), 250);
                 }}
-                className="p-1 rounded-lg text-zinc-400 hover:text-[#1F2937] hover:bg-[#F5EFE6] transition shrink-0"
+                className="p-1 rounded-lg text-zinc-400 hover:text-[#1E242B] hover:bg-[#EFE9DD] transition shrink-0"
                 aria-label="Dismiss celebration"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[#4B5563] dark:text-zinc-400 mt-0.5 leading-relaxed">
+            <p className="text-xs text-[#5C6470] dark:text-zinc-400 mt-0.5 leading-relaxed">
               {active.subtitle}
             </p>
             {starsEarned > 0 && (
-              <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFF8F2] dark:bg-[#FF8C42]/15 border border-[#FED7AA] dark:border-[#FF8C42]/30 text-xs font-bold text-[#D96518] dark:text-amber-300">
-                <Star className="w-3.5 h-3.5 fill-[#FF8C42] text-[#FF8C42]" />
+              <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FDF1E8] dark:bg-[#E07A38]/15 border border-[#FED7AA] dark:border-[#E07A38]/30 text-xs font-bold text-[#C96524] dark:text-amber-300">
+                <Star className="w-3.5 h-3.5 fill-[#E07A38] text-[#E07A38]" />
                 <span>+{starsEarned} Stars added to your balance</span>
               </div>
             )}

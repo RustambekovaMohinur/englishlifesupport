@@ -65,15 +65,15 @@ export function ExplanationVideoCard({
 
   if (!unlocked) {
     return (
-      <div className="rounded-2xl border border-[#E7DEC8] bg-[#F5EFE6] p-4 sm:p-5 flex items-start gap-3.5">
-        <div className="w-10 h-10 rounded-xl bg-[#FFFFFF] text-[#FF8C42] flex items-center justify-center shrink-0 border border-[#E7DEC8]">
+      <div className="rounded-2xl border border-[#E2D9C8] bg-[#EFE9DD] p-4 sm:p-5 flex items-start gap-3.5">
+        <div className="w-10 h-10 rounded-xl bg-[#FFFFFF] text-[#E07A38] flex items-center justify-center shrink-0 border border-[#E2D9C8]">
           <Lock className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <h4 className="text-sm font-bold text-[#1F2937]">
+          <h4 className="text-sm font-bold text-[#1E242B]">
             O'qituvchi video tahlili (qulflangan)
           </h4>
-          <p className="text-xs sm:text-sm text-[#4B5563] mt-1 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#5C6470] mt-1 leading-relaxed">
             Javoblarni oldindan ko'rib qolmaslik uchun video tahlil faqat topshiriqni topshirganingizdan so'ng avtomatik ochiladi.
           </p>
         </div>
@@ -82,18 +82,18 @@ export function ExplanationVideoCard({
   }
 
   return (
-    <div className="rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-4 sm:p-5 shadow-sm space-y-4">
+    <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-4 sm:p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#F5EFE6] text-[#FF8C42] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#EFE9DD] text-[#E07A38] flex items-center justify-center shrink-0">
             <Video className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h4 className="text-sm sm:text-base font-bold text-[#1F2937]">
+            <h4 className="text-sm sm:text-base font-bold text-[#1E242B]">
               O'qituvchi video tahlili
             </h4>
             {videoName && (
-              <p className="text-xs text-[#6B7280] truncate">{videoName}</p>
+              <p className="text-xs text-[#5C6470] truncate">{videoName}</p>
             )}
           </div>
         </div>
@@ -102,7 +102,7 @@ export function ExplanationVideoCard({
           <button
             type="button"
             onClick={loadVideo}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shrink-0"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shrink-0"
           >
             <PlayCircle className="w-4 h-4" />
             Videoni ochish
@@ -111,8 +111,8 @@ export function ExplanationVideoCard({
       </div>
 
       {loading && (
-        <div className="flex items-center justify-center gap-2.5 py-8 rounded-xl bg-[#FAF7F2] text-sm text-[#6B7280]">
-          <Loader2 className="w-5 h-5 animate-spin text-[#FF8C42]" />
+        <div className="flex items-center justify-center gap-2.5 py-8 rounded-xl bg-[#F7F3EB] text-sm text-[#5C6470]">
+          <Loader2 className="w-5 h-5 animate-spin text-[#E07A38]" />
           <span>Video yuklanmoqda...</span>
         </div>
       )}
@@ -135,7 +135,7 @@ export function ExplanationVideoCard({
       )}
 
       {blobUrl && !loading && (
-        <div className="rounded-xl overflow-hidden bg-black border border-[#E7DEC8]">
+        <div className="rounded-xl overflow-hidden bg-black border border-[#E2D9C8]">
           <video
             src={blobUrl}
             controls

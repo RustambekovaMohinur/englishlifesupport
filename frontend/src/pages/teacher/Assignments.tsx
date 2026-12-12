@@ -532,7 +532,7 @@ export default function AssignmentsPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#FF8C42] hover:bg-[#F07828] active:scale-95 text-white shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#E07A38] hover:bg-[#C96524] active:scale-95 text-white shadow-xs flex items-center gap-2 transition-all cursor-pointer"
             onClick={() => setWritingMockOpen(true)}
             title="Create a group-scoped Computer-Delivered IELTS Writing Mock (.html) with instant AI feedback"
           >
@@ -541,7 +541,7 @@ export default function AssignmentsPage() {
           </button>
           <button
             type="button"
-            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-[#F5EFE6] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1F2937] dark:text-white border border-[#E8DFD3] dark:border-zinc-700 shadow-2xs flex items-center gap-2 transition-all cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-[#EFE9DD] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1E242B] dark:text-white border border-[#E2D9C8] dark:border-zinc-700 shadow-2xs flex items-center gap-2 transition-all cursor-pointer"
             onClick={() => setSpinPromptsOpen(true)}
             title="Manage Speaking Questions & Writing Topics for student spin wheels"
           >
@@ -842,7 +842,7 @@ export default function AssignmentsPage() {
                   )}
                 </div>
                 {primaryDocFile && (
-                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                  <p className="text-[11px] text-[#4E7A5E] dark:text-emerald-400">
                     ✓ Attached: {primaryDocFile.name} ({(primaryDocFile.size / (1024 * 1024)).toFixed(1)} MB)
                   </p>
                 )}
@@ -1357,8 +1357,8 @@ export default function AssignmentsPage() {
                     {a.group_name}
                   </span>
                   {isCardActive ? (
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EEF5F0]0/10 text-[#4E7A5E] dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#EEF5F0]0 animate-pulse" />
                       ACTIVE CYCLE {a.cycle_number ?? 1}
                     </span>
                   ) : (
@@ -1377,14 +1377,14 @@ export default function AssignmentsPage() {
                   )}
                   {Boolean(a.has_explanation_video) && (
                     <span
-                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F5EFE6] text-[#1F2937] border border-[#E7DEC8] flex items-center gap-1"
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EFE9DD] text-[#1E242B] border border-[#E2D9C8] flex items-center gap-1"
                       title={a.explanation_video_name || "Explanation video attached"}
                     >
                       🎬 Explanation Video
                     </span>
                   )}
                   {a.sequence_track && a.sequence_number != null && (
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[#1F2937] border border-[#E7DEC8]">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F7F3EB] text-[#1E242B] border border-[#E2D9C8]">
                       {a.sequence_track === "listening" ? "🎧 Listening" : "📖 Reading"} #{a.sequence_number}
                     </span>
                   )}
@@ -1429,7 +1429,7 @@ export default function AssignmentsPage() {
               {/* Action Buttons: Q&A Discussion, Explanation Video, Edit, View Submissions, Delete */}
               <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto self-end sm:self-center shrink-0">
                 <label
-                  className={`btn-secondary text-xs px-2.5 py-1.5 min-h-[36px] flex items-center gap-1 font-semibold cursor-pointer border-[#E7DEC8] bg-[#FAF7F2] hover:bg-[#F5EFE6] text-[#1F2937] ${
+                  className={`btn-secondary text-xs px-2.5 py-1.5 min-h-[36px] flex items-center gap-1 font-semibold cursor-pointer border-[#E2D9C8] bg-[#F7F3EB] hover:bg-[#EFE9DD] text-[#1E242B] ${
                     uploadingVideoId === a.id ? "opacity-60 pointer-events-none" : ""
                   }`}
                   title="Upload compressed explanation video to Backblaze B2 (unlocks for students only after submission)"
