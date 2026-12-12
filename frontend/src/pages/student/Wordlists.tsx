@@ -211,48 +211,47 @@ export default function StudentWordlistsPage() {
 
             {/* Weekend Arena Quiz Banner */}
             {arena && arena.items && arena.items.length > 0 && (
-              <div className="relative overflow-hidden rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-amber-500/10 via-purple-500/10 to-indigo-500/10 border border-amber-500/30 dark:border-amber-500/20 shadow-sm space-y-3">
+              <div className="relative overflow-hidden rounded-2xl p-4 sm:p-5 bg-[#FFFFFF] border border-[#E7DEC8] shadow-sm space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xl">🏆</span>
-                      <h2 className="text-base sm:text-lg font-black text-zinc-900 dark:text-white tracking-tight">
+                      <h2 className="text-base sm:text-lg font-bold text-[#1F2937] tracking-tight">
                         Weekend Arena Quiz
                       </h2>
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                        {arena.is_weekend ? "🔥 Active Now" : "🎯 Practice / Preview"}
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FFF4EB] text-[#FF8C42] border border-[#FED7AA]">
+                        {arena.is_weekend ? "Active Now" : "Practice / Preview"}
                       </span>
                       {arena.user_attempt && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          ✅ Completed: {arena.user_attempt.score_percentage}%
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Completed: {arena.user_attempt.score_percentage}%
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-2xl">
-                      An auto-generated 15-question quiz from this week&apos;s vocabulary lists. Top scorers and fastest finishers earn 🥇 Gold, 🥈 Silver, and 🥉 Bronze badges!
+                    <p className="text-xs text-[#6B7280] max-w-2xl">
+                      An auto-generated 15-question quiz from this week&apos;s vocabulary lists.
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={handleStartArena}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-amber-500 to-indigo-600 text-white shadow-md hover:opacity-95 transition-all whitespace-nowrap active:scale-95 shrink-0"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs bg-[#FF8C42] hover:bg-[#F07828] text-white shadow-sm transition-all whitespace-nowrap active:scale-95 shrink-0"
                   >
-                    <span>🚀 Start Arena</span>
+                    <span>Start Arena</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 {/* Top 3 Podium preview */}
                 {arena.top_performers && arena.top_performers.length > 0 && (
-                  <div className="pt-2 border-t border-amber-500/10 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-semibold text-zinc-500 dark:text-zinc-400">This week's leaders:</span>
+                  <div className="pt-2 border-t border-[#E7DEC8] flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-[#6B7280]">This week&apos;s leaders:</span>
                     {arena.top_performers.map((p, i) => (
                       <span
                         key={p.student_id}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-700 font-medium text-zinc-800 dark:text-zinc-200"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#E7DEC8] font-medium text-[#1F2937]"
                       >
-                        <span>{i === 0 ? "🥇" : i === 1 ? "🥈" : "🥉"}</span>
+                        <span>#{i + 1}</span>
                         <span className="font-bold">{p.student_name}</span>
                         <span className="text-[10px] text-zinc-400">({p.score_percentage}%, {p.time_spent_seconds}s)</span>
                       </span>

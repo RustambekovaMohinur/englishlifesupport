@@ -55,19 +55,11 @@ const ThemeContext = createContext<ThemeContextValue>({
 const LS_THEME_KEY = "el_premium_theme";
 const LS_PLAN_KEY  = "el_premium_plan";
 
-function applyThemeClass(id: string) {
+function applyThemeClass(_id: string) {
   const root = document.documentElement;
-  // Remove all theme classes
+  // Strictly enforce our warm 4-tone Ivory/Cream/White/Orange minimalist light theme (zero dark/purple panels)
   Object.values(THEME_CSS).forEach((cls) => root.classList.remove(cls));
-  const cls = THEME_CSS[id] ?? THEME_CSS["light"];
-  if (cls && cls !== "theme-default") root.classList.add(cls);
-
-  // Synchronize dark class on <html>: default & light use our warm 4-tone Ivory/Cream/White/Orange palette
-  if (id === "default" || id === "light") {
-    root.classList.remove("dark");
-  } else {
-    root.classList.add("dark");
-  }
+  root.classList.remove("dark");
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

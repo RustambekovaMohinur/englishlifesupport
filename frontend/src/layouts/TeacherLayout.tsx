@@ -31,14 +31,6 @@ const sidebarNavItems = [
   { to: "/teacher/profile", label: "Profile", icon: User },
 ];
 
-const bottomNavItems = [
-  { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/teacher/groups", label: "Groups", icon: Grid3X3 },
-  { to: "/teacher/assignments", label: "Tasks", icon: FileText },
-  { to: "/teacher/submissions", label: "Review", icon: CheckSquare },
-  { to: "/teacher/profile", label: "Profile", icon: User },
-];
-
 export default function TeacherLayout() {
   const { user, logout } = useAuth();
   const location = useLocation();
@@ -308,15 +300,15 @@ export default function TeacherLayout() {
           </div>
         </header>
 
-        {/* Content Container: Right-aligned ultra-slim stealth scrollbar */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden scroll-container-right p-3 sm:p-6 lg:p-8 pb-28 sm:pb-24 lg:pb-8">
+        {/* Content Container */}
+        <main className="flex-1 overflow-y-auto overflow-x-hidden scroll-container-right p-3 sm:p-6 lg:p-8 pb-8">
           <div className="max-w-7xl mx-auto w-full">
             <Outlet />
           </div>
         </main>
       </div>
 
-      {/* Mobile Slide-Over Navigation Drawer (exposes all 8 Teacher pages + Spin Prompts) */}
+      {/* Mobile Slide-Over Navigation Drawer (exposes all Teacher pages + Spin Prompts) */}
       {isMobileDrawerOpen && (
         <div
           className="fixed inset-0 z-[60] lg:hidden flex"
@@ -325,24 +317,24 @@ export default function TeacherLayout() {
           aria-label="Teacher Navigation Drawer"
         >
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#1F2937]/40 backdrop-blur-xs"
             onClick={() => setIsMobileDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-[#111827] border-r border-zinc-200 dark:border-zinc-800 flex flex-col py-5 px-4 shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-[#FAF7F2] border-r border-[#E7DEC8] flex flex-col py-5 px-4 shadow-2xl">
             <div className="flex items-center justify-between mb-5 px-1">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Logo className="h-8 w-8 text-xs shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                  <p className="text-sm font-bold text-[#1F2937] truncate">
                     {user?.full_name || user?.username || "Teacher"}
                   </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Examiner Desk</p>
+                  <p className="text-[11px] text-[#6B7280]">Examiner Desk</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#4B5563] hover:bg-[#FFFFFF]"
                 aria-label="Close navigation menu"
               >
                 <X className="w-5 h-5" />
@@ -359,10 +351,10 @@ export default function TeacherLayout() {
                     end={item.end}
                     onClick={() => setIsMobileDrawerOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                      `flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                         isActive
-                          ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25 font-semibold"
-                          : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white"
+                          ? "bg-[#FF8C42] text-white shadow-sm font-semibold"
+                          : "text-[#4B5563] hover:bg-[#FFFFFF] hover:text-[#1F2937]"
                       }`
                     }
                   >
@@ -379,7 +371,7 @@ export default function TeacherLayout() {
                     setIsMobileDrawerOpen(false);
                     setSpinPromptsOpen(true);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 border border-indigo-200/80 dark:border-indigo-800/60"
+                  className="w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1F2937] bg-[#FFFFFF] hover:bg-[#F5EFE6] border border-[#E7DEC8]"
                 >
                   <span className="text-base shrink-0">🎡</span>
                   <span>Spin Prompts Manager</span>
@@ -387,64 +379,22 @@ export default function TeacherLayout() {
               </div>
             </nav>
 
-            <div className="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+            <div className="mt-4 pt-4 border-t border-[#E7DEC8] flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileDrawerOpen(false);
                   logout();
                 }}
-                className="rounded-xl px-3 py-2 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2"
+                className="min-h-[44px] rounded-xl px-3.5 py-2 text-sm font-semibold text-[#1F2937] bg-[#FFFFFF] border border-[#E7DEC8] hover:bg-[#F5EFE6] flex items-center gap-2"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4 text-[#FF8C42]" />
                 <span>Sign Out</span>
               </button>
-              <ThemeToggle />
             </div>
           </aside>
         </div>
       )}
-
-      {/* Fixed Mobile Bottom App Bar (Native App Navigation) */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 flex lg:hidden bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 py-1.5 justify-around items-center shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-      >
-        <div className="flex items-center justify-around w-full max-w-md mx-auto">
-          {bottomNavItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex flex-col items-center justify-center min-w-[56px] py-1 px-1 transition-all duration-150 active:scale-95 select-none ${
-                  isActive
-                    ? "text-indigo-600 dark:text-indigo-400 font-semibold"
-                    : "text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <div
-                    className={`p-1 rounded-xl transition ${
-                      isActive ? "bg-indigo-50 dark:bg-indigo-950/50" : ""
-                    }`}
-                  >
-                    <item.icon className="h-[18px] w-[18px]" strokeWidth={isActive ? 2.5 : 1.75} />
-                  </div>
-                  <span className="text-[10px] leading-tight mt-0.5 tracking-tight truncate max-w-full">
-                    {item.label}
-                  </span>
-                  {isActive && (
-                    <span className="h-1 w-1 rounded-full bg-indigo-600 dark:bg-indigo-400 mt-0.5 animate-in zoom-in duration-150" />
-                  )}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
 
       {/* Platform Feedback Floating Trigger */}
       <PlatformFeedbackFloatingTrigger />

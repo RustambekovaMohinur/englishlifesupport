@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
-import { Logo, ThemeToggle } from "@/components/ui";
+import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { fetchPublicGroups, fetchPublicTeachers, GroupPublic, TeacherPublic } from "@/services/authService";
 
@@ -182,63 +182,59 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#FBFBFA] dark:bg-[#0B0F19] text-zinc-900 dark:text-zinc-100 transition-colors">
-      {/* Left Brand Showcase Panel (Desktop) */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-slate-950 p-12 lg:flex border-r border-black/[0.08] dark:border-white/[0.08]">
-        <div className="absolute -left-20 -top-20 h-96 w-96 rounded-full bg-indigo-600/25 blur-3xl pointer-events-none" />
-        <div className="absolute -right-20 -bottom-20 h-96 w-96 rounded-full bg-purple-600/20 blur-3xl pointer-events-none" />
-
+    <div className="flex min-h-screen bg-[#FAF7F2] text-[#1F2937]">
+      {/* Left Brand Showcase Panel (Desktop) — Warm Light Ivory/Cream */}
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#F5EFE6] p-12 lg:flex border-r border-[#E7DEC8]">
         {/* Top Header */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Logo className="h-10 w-10 text-base" />
             <div>
-              <p className="text-sm font-bold tracking-tight text-white">{teacherDisplayName}</p>
-              <p className="text-xs text-indigo-300 font-medium">Candidate Enrollment</p>
+              <p className="text-sm font-bold tracking-tight text-[#1F2937]">{teacherDisplayName}</p>
+              <p className="text-xs text-[#6B7280] font-medium">Candidate Enrollment</p>
             </div>
           </div>
-          <ThemeToggle />
         </div>
 
         {/* Hero Copy */}
         <div className="relative z-10 space-y-6 my-auto max-w-lg">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3.5 py-1 text-xs font-semibold text-indigo-300 backdrop-blur-md">
-            <span>🎓 Start Your Learning Journey</span>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E7DEC8] bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#FF8C42]">
+            <span>Start Your Learning Journey</span>
           </div>
-          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
+          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1F2937] leading-tight">
             Join an active cohort with structured progression.
           </h2>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Create your student account to access homework assignments, practice vocabulary, submit recordings, and build daily learning streaks.
+          <p className="text-sm text-[#4B5563] leading-relaxed">
+            Create your student account to access homework assignments, 4-stage vocabulary training, interactive worksheets, and instant feedback.
           </p>
 
           <div className="space-y-3 pt-2">
-            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-md">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-300 font-bold text-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] p-3.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4EB] text-[#FF8C42] font-bold text-xs">
                 1
               </span>
-              <p className="text-xs text-slate-300">Submit your registration details and select your class group.</p>
+              <p className="text-xs text-[#4B5563]">Submit your registration details and select your class group.</p>
             </div>
-            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-md">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] p-3.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4EB] text-[#FF8C42] font-bold text-xs">
                 2
               </span>
-              <p className="text-xs text-slate-300">Instructor verifies and approves your placement in the group.</p>
+              <p className="text-xs text-[#4B5563]">Instructor verifies and approves your placement in the group.</p>
             </div>
-            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-md">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] p-3.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4EB] text-[#FF8C42] font-bold text-xs">
                 3
               </span>
-              <p className="text-xs text-slate-300">Access your tasks, earn Stars, and climb the weekly leaderboard.</p>
+              <p className="text-xs text-[#4B5563]">Access your tasks, build your Mistake Bank, and earn Stars.</p>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="relative z-10 border-t border-white/10 pt-6">
-          <p className="text-xs text-slate-400">
+        <div className="relative z-10 border-t border-[#E7DEC8] pt-6">
+          <p className="text-xs text-[#6B7280]">
             Already enrolled?{" "}
-            <Link to="/login" className="font-semibold text-indigo-300 hover:text-white underline">
+            <Link to="/login" className="font-semibold text-[#FF8C42] hover:text-[#F07828] underline">
               Sign in to your Candidate Desk
             </Link>
           </p>
@@ -246,23 +242,22 @@ export default function RegisterPage() {
       </div>
 
       {/* Right Side Registration Form */}
-      <div className="flex flex-1 flex-col justify-center px-6 py-10 sm:px-10 lg:px-16 overflow-y-auto">
+      <div className="flex flex-1 flex-col justify-center px-6 py-10 sm:px-10 lg:px-16 overflow-y-auto bg-[#FAF7F2]">
         <div className="mx-auto w-full max-w-md space-y-6">
           {/* Mobile Header Bar */}
           <div className="flex items-center justify-between lg:hidden mb-2">
             <div className="flex items-center gap-2.5">
               <Logo className="h-8 w-8 text-sm" />
               <div>
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">English Life Academy</p>
-                <p className="text-[10px] text-zinc-500 dark:text-zinc-400">Student Registration</p>
+                <p className="text-xs font-bold text-[#1F2937]">English Life Academy</p>
+                <p className="text-[11px] text-[#6B7280]">Student Registration</p>
               </div>
             </div>
-            <ThemeToggle />
           </div>
 
           <div className="space-y-1.5 text-center lg:text-left">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Create student account</h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1F2937]">Create student account</h1>
+            <p className="text-xs text-[#6B7280]">
               Complete your profile to request enrollment in a class group.
             </p>
           </div>

@@ -311,16 +311,16 @@ export default function StudentDashboardPage() {
 
       {/* Telegram Parent Bot Linking Banner (shown if not yet connected) */}
       {parentInfo && !parentInfo.is_parent_linked && (
-        <div className="rounded-2xl bg-gradient-to-r from-sky-500/10 via-indigo-500/5 to-transparent dark:from-sky-950/40 dark:via-zinc-900/40 border border-sky-300/60 dark:border-sky-800/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E7DEC8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 flex items-center justify-center text-lg shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#F5EFE6] border border-[#E7DEC8] text-[#FF8C42] flex items-center justify-center text-lg shrink-0">
               👨‍👩‍👧
             </div>
             <div className="min-w-0">
-              <span className="text-sm font-bold text-zinc-900 dark:text-white block">
-                Connect your parent to the Telegram Bot!
+              <span className="text-sm font-bold text-[#1F2937] block">
+                Connect your parent to the Telegram Bot
               </span>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
+              <p className="text-xs text-[#6B7280] truncate">
                 Your results and stars are automatically sent to your parent after each deadline.
               </p>
             </div>
@@ -328,7 +328,7 @@ export default function StudentDashboardPage() {
           <button
             type="button"
             onClick={() => navigate("/student/profile")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#2AABEE] hover:bg-[#229ED9] active:scale-95 text-white shadow-xs transition shrink-0 self-end sm:self-auto cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#FF8C42] hover:bg-[#F07828] active:scale-95 text-white shadow-xs transition shrink-0 self-end sm:self-auto cursor-pointer"
           >
             <span>Ulash &amp; QR Kod →</span>
           </button>
@@ -336,21 +336,21 @@ export default function StudentDashboardPage() {
       )}
 
       {/* Speaking & Writing Spin Practice Quick Action Card */}
-      <div className="rounded-2xl bg-gradient-to-r from-purple-600/15 via-indigo-600/10 to-pink-600/10 dark:from-purple-950/40 dark:via-indigo-950/30 dark:to-zinc-900/40 border-2 border-purple-500/30 dark:border-purple-500/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div className="rounded-2xl bg-[#FFFFFF] border border-[#E7DEC8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-2xl shrink-0 shadow-md shadow-purple-600/30">
+          <div className="w-12 h-12 rounded-2xl bg-[#F5EFE6] border border-[#E7DEC8] text-[#FF8C42] flex items-center justify-center text-2xl shrink-0">
             🎡
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-base font-extrabold text-zinc-900 dark:text-white">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#1F2937]">
                 Speaking &amp; Writing Spin Practice
               </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF4EB] text-[#FF8C42] border border-[#FED7AA]">
                 IELTS Randomizer
               </span>
             </div>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
+            <p className="text-xs text-[#6B7280] mt-0.5">
               Spin the wheel for random IELTS Speaking questions and Writing topics from your examiner to practice anytime.
             </p>
           </div>
@@ -359,67 +359,54 @@ export default function StudentDashboardPage() {
         <button
           type="button"
           onClick={() => setSpinPracticeOpen(true)}
-          className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-600 hover:bg-purple-700 active:scale-95 text-white shadow-md shadow-purple-600/25 flex items-center justify-center gap-2 transition cursor-pointer shrink-0 min-h-[42px]"
+          className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#FF8C42] hover:bg-[#F07828] active:scale-95 text-white shadow-sm flex items-center justify-center gap-2 transition cursor-pointer shrink-0 min-h-[44px]"
         >
-          <span className="text-base">🎡</span>
           <span>Spin Practice Now</span>
         </button>
       </div>
 
-      {/* Hero Banner & Gamification Streak Grid (Desktop: 12-col span-8/span-4, Tablet: 2-col, Mobile: 1-col) */}
+      {/* Hero Banner & Gamification Streak Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Left Hero Card (Desktop span-8, Tablet span-1, Mobile full) */}
-        <div className="md:col-span-1 lg:col-span-8 relative overflow-hidden rounded-2xl bg-white dark:bg-gradient-to-br dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 border border-black/[0.06] dark:border-indigo-500/20 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.02)] p-4 sm:p-6 text-zinc-900 dark:text-white flex flex-col justify-between min-h-[170px] sm:min-h-[200px]">
-          {/* Ambient Glows (Dark Mode Only) */}
-          <div className="hidden dark:block absolute -right-16 -top-16 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
-          <div className="hidden dark:block absolute -left-16 -bottom-16 h-64 w-64 rounded-full bg-purple-500/15 blur-3xl pointer-events-none" />
-
+        {/* Left Hero Card */}
+        <div className="md:col-span-1 lg:col-span-8 relative overflow-hidden rounded-2xl bg-[#FFFFFF] border border-[#E7DEC8] shadow-xs p-4 sm:p-6 text-[#1F2937] flex flex-col justify-between min-h-[170px] sm:min-h-[200px]">
           {/* Top Content */}
-          <div className="relative z-10 space-y-1 sm:space-y-2">
+          <div className="relative z-10 space-y-1.5 sm:space-y-2">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider bg-zinc-100 dark:bg-white/10 text-zinc-700 dark:text-indigo-200 border border-zinc-200 dark:border-white/10 px-2 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider bg-[#F5EFE6] text-[#1F2937] border border-[#E7DEC8] px-2.5 py-0.5 rounded-full">
                 English Life
               </span>
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
+              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FFF4EB] text-[#FF8C42] border border-[#FED7AA]">
                 {displayLevel}
               </span>
-              <Link
-                to="/student/chat"
-                className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 hover:bg-purple-100 dark:bg-purple-900/30 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 transition"
-              >
-                <span>🤖 Aura AI</span>
-                <span className="text-[9px] bg-purple-600 text-white px-1 rounded-sm">Active</span>
-              </Link>
             </div>
-            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">
-              Keep going, {(data.fullName ?? data.full_name)?.split(" ")[0] || "Student"}! 💪
+            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#1F2937]">
+              Keep going, {(data.fullName ?? data.full_name)?.split(" ")[0] || "Student"}!
             </h1>
-            <p className="text-xs sm:text-sm text-zinc-600 dark:text-slate-300">
+            <p className="text-xs sm:text-sm text-[#6B7280]">
               Every lesson brings you closer to your goals. {(data.groupName ?? data.group_name) ? `Cohort: ${data.groupName ?? data.group_name}` : ""}
               {(data.teacherName ?? data.teacher_name) ? ` · Examiner: ${data.teacherName ?? data.teacher_name}` : ""}
             </p>
           </div>
 
           {/* Bottom Progress Row with On Track Pill */}
-          <div className="relative z-10 mt-3 sm:mt-5 pt-2.5 sm:pt-3 border-t border-zinc-100 dark:border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+          <div className="relative z-10 mt-3 sm:mt-5 pt-2.5 sm:pt-3 border-t border-[#E7DEC8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
             <div className="flex-1 space-y-1">
-              <div className="flex justify-between text-[11px] sm:text-xs font-medium text-zinc-600 dark:text-slate-300 tabular-nums font-mono">
+              <div className="flex justify-between text-[11px] sm:text-xs font-medium text-[#4B5563] tabular-nums font-mono">
                 <span>Progress: {rate}%</span>
                 <span>{completedTasks}/{totalActiveTasks} tasks</span>
               </div>
-              {/* Thin 3px XP progress line */}
-              <div className="h-[3px] w-full bg-zinc-100 dark:bg-white/10 rounded-full overflow-hidden">
+              <div className="h-2 w-full bg-[#F5EFE6] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-amber-500 to-amber-400 dark:from-amber-400 dark:to-amber-300 rounded-full shadow-[0_0_12px_rgba(251,191,36,0.5)] transition-all duration-500 ease-out"
+                  className="h-full bg-[#FF8C42] rounded-full transition-all duration-500 ease-out"
                   style={{ width: `${Math.min(100, Math.max(0, parseFloat(rate)))}%` }}
                 />
               </div>
             </div>
             <Link
               to="/student/assignments"
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 shrink-0 self-start sm:self-center"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 text-xs font-bold px-4 py-2 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white shadow-xs transition active:scale-95 shrink-0 self-start sm:self-center"
             >
-              <span>On Track</span>
+              <span>My Tasks</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>

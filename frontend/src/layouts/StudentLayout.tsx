@@ -5,14 +5,11 @@ import {
   BookOpen,
   CheckSquare,
   Trophy,
-  Flame,
   User,
   ChevronLeft,
   LogOut,
   Clock,
   Layers,
-  Users,
-  MessageSquare,
   Menu,
   X,
   Star,
@@ -37,18 +34,7 @@ const sidebarNavItems = [
   { to: "/student/past-deadlines", label: "Past Deadlines", icon: Clock, hasBadge: true },
   { to: "/student/submissions", label: "My Submissions", icon: CheckSquare, hasBadge: false },
   { to: "/student/results", label: "My Results", icon: Trophy, hasBadge: false },
-  { to: "/student/progress", label: "My Progress", icon: Flame, hasBadge: false },
-  { to: "/student/chat", label: "Messages", icon: MessageSquare, hasBadge: false },
-  { to: "/student/social", label: "Community & Notes", icon: Users, hasBadge: false },
   { to: "/student/profile", label: "Profile", icon: User, hasBadge: false },
-];
-
-// Clean, 4-item mobile bottom nav + 5th Menu toggle button (zero overflow or truncation)
-const bottomNavItems = [
-  { to: "/student", label: "Home", icon: LayoutDashboard, end: true, hasBadge: false },
-  { to: "/student/assignments", label: "Tasks", icon: BookOpen, hasBadge: false },
-  { to: "/student/vocabulary", label: "Cards", icon: Layers, hasBadge: false },
-  { to: "/student/chat", label: "Chat", icon: MessageSquare, hasBadge: false },
 ];
 
 export default function StudentLayout() {
@@ -387,7 +373,7 @@ export default function StudentLayout() {
         {/* Content Container: ONLY this element scrolls vertically! */}
         <main
           className={`flex-1 overflow-y-auto overflow-x-hidden ${
-            isSubmitPage ? "p-0 pb-0" : "p-3 sm:p-6 lg:p-8 pb-28 sm:pb-24 lg:pb-8"
+            isSubmitPage ? "p-0 pb-0" : "p-3 sm:p-6 lg:p-8 pb-8"
           } scrollbar-none`}
         >
           <Suspense fallback={<PageLoadingFallback />}>
@@ -396,93 +382,19 @@ export default function StudentLayout() {
         </main>
       </div>
 
-      {/* Fixed Mobile Bottom App Bar (Native App Navigation) */}
-      {!isSubmitPage && (
-        <nav
-          aria-label="Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 block lg:hidden bg-[#F5EFE6]/95 dark:bg-[#111827]/95 backdrop-blur-xl border-t border-[#E8DFD3] dark:border-zinc-800/80 px-2 py-1.5 shadow-[0_-4px_20px_rgba(31,41,55,0.06)] pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-        >
-          <div className="flex items-center justify-around w-full max-w-md mx-auto">
-            {bottomNavItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `flex flex-col min-h-[44px] items-center justify-center flex-1 py-1 px-1 transition-all duration-150 active:scale-95 select-none ${
-                    isActive
-                      ? "text-[#FF8C42] font-semibold"
-                      : "text-[#6B7280] dark:text-zinc-500 hover:text-[#1F2937] dark:hover:text-zinc-300"
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <div
-                      className={`relative p-1 rounded-xl transition ${
-                        isActive ? "bg-indigo-50 dark:bg-indigo-950/50" : ""
-                      }`}
-                    >
-                      <item.icon className="h-[18px] w-[18px]" strokeWidth={isActive ? 2.5 : 1.75} />
-                      {item.hasBadge && overdueCount > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] leading-tight mt-0.5 tracking-tight truncate max-w-full">
-                      {item.label}
-                    </span>
-                    {isActive && (
-                      <span className="h-1 w-1 rounded-full bg-indigo-600 dark:bg-indigo-400 mt-0.5 animate-in zoom-in duration-150" />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-
-            {/* 5th Mobile Bottom Bar Item: Standard Hamburger Menu Trigger */}
-            <button
-              type="button"
-              onClick={() => setIsMobileDrawerOpen(true)}
-              className={`flex flex-col items-center justify-center flex-1 py-1 px-1 transition-all duration-150 active:scale-95 select-none ${
-                isMobileDrawerOpen
-                  ? "text-indigo-600 dark:text-indigo-400 font-semibold"
-                  : "text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-              }`}
-              aria-label="Open Navigation Menu"
-            >
-              <div className="relative p-1 rounded-xl">
-                <Menu className="h-[18px] w-[18px]" strokeWidth={isMobileDrawerOpen ? 2.5 : 1.75} />
-                {overdueCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] leading-tight mt-0.5 tracking-tight truncate max-w-full">
-                Menu
-              </span>
-            </button>
-          </div>
-        </nav>
-      )}
-
-      {/* Slide-out Mobile Navigation Drawer (Full Menu Collapse) */}
+      {/* Slide-out Mobile Navigation Drawer (Full Menu Collapse via Top Burger Button) */}
       {isMobileDrawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           {/* Backdrop overlay */}
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            className="fixed inset-0 bg-[#1F2937]/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
             onClick={() => setIsMobileDrawerOpen(false)}
           />
 
           {/* Drawer container */}
-          <div className="fixed inset-y-0 left-0 w-full max-w-xs bg-white dark:bg-[#111827] shadow-2xl flex flex-col border-r border-zinc-200/80 dark:border-zinc-800 animate-in slide-in-from-left duration-200 z-10">
+          <div className="fixed inset-y-0 left-0 w-full max-w-xs bg-[#FAF7F2] shadow-2xl flex flex-col border-r border-[#E7DEC8] animate-in slide-in-from-left duration-200 z-10">
             {/* Drawer Header */}
-            <div className="p-4 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+            <div className="p-4 border-b border-[#E7DEC8] bg-[#F5EFE6] flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 <UserAvatar
                   src={user?.avatar_url}
@@ -490,16 +402,16 @@ export default function StudentLayout() {
                   size="md"
                 />
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#1F2937] dark:text-white truncate flex items-center gap-1.5">
+                  <p className="text-sm font-bold text-[#1F2937] truncate flex items-center gap-1.5">
                     <span>{user?.full_name || user?.username || "Student"}</span>
                   </p>
-                  <p className="text-[11px] text-zinc-400 truncate font-mono">{user?.email}</p>
+                  <p className="text-[11px] text-[#6B7280] truncate font-mono">{user?.email}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition active:scale-95"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#4B5563] hover:text-[#1F2937] hover:bg-[#FFFFFF] transition active:scale-95"
                 aria-label="Close Menu"
               >
                 <X className="w-5 h-5" />
@@ -515,10 +427,10 @@ export default function StudentLayout() {
                   setIsMobileDrawerOpen(false);
                   setIsSpinPracticeOpen(true);
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-purple-600 text-white shadow-md shadow-purple-600/20 hover:bg-purple-700 transition active:scale-[0.98] cursor-pointer mb-2"
+                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-[#FF8C42] hover:bg-[#F07828] text-white shadow-sm transition active:scale-[0.98] cursor-pointer mb-2"
               >
                 <span className="text-base shrink-0">🎡</span>
-                <span className="flex-1 text-left truncate">Spin Practice (Speaking &amp; Writing)</span>
+                <span className="flex-1 text-left truncate">Spin Practice</span>
                 <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">
                   IELTS
                 </span>
@@ -533,10 +445,10 @@ export default function StudentLayout() {
                     end={item.end}
                     onClick={() => setIsMobileDrawerOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition active:scale-[0.98] ${
+                      `flex min-h-[44px] items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition active:scale-[0.98] ${
                         isActive
-                          ? "bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/20"
-                          : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-white"
+                          ? "bg-[#FF8C42] text-white font-semibold shadow-sm"
+                          : "text-[#4B5563] hover:bg-[#FFFFFF] hover:text-[#1F2937]"
                       }`
                     }
                   >
@@ -550,33 +462,19 @@ export default function StudentLayout() {
                   </NavLink>
                 );
               })}
-
-              {/* Student Feedback & Reviews Trigger inside Drawer */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileDrawerOpen(false);
-                  setIsFeedbackModalOpen(true);
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition active:scale-[0.98]"
-              >
-                <Star className="w-4 h-4 shrink-0 fill-amber-500" />
-                <span className="flex-1 text-left truncate">Student Reviews & Feedback</span>
-              </button>
             </nav>
 
             {/* Drawer Footer */}
-            <div className="p-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/30">
-              <ThemeToggle />
+            <div className="p-4 border-t border-[#E7DEC8] flex items-center justify-end bg-[#F5EFE6]">
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileDrawerOpen(false);
                   logout();
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition active:scale-95"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#1F2937] bg-[#FFFFFF] border border-[#E7DEC8] hover:bg-[#FAF7F2] transition active:scale-95"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4 text-[#FF8C42]" />
                 <span>Sign Out</span>
               </button>
             </div>

@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
-import { Logo, Modal, ThemeToggle } from "@/components/ui";
+import { Logo, Modal } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { AxiosError } from "axios";
 import { FaInstagram, FaTelegramPlane } from "react-icons/fa";
@@ -89,97 +89,91 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#FBFBFA] dark:bg-[#0B0F19] text-zinc-900 dark:text-zinc-100 transition-colors">
-      {/* Left Brand Showcase Panel (Desktop) */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-slate-950 p-12 lg:flex border-r border-black/[0.08] dark:border-white/[0.08]">
-        {/* Ambient Mesh Halos */}
-        <div className="absolute -left-20 -top-20 h-96 w-96 rounded-full bg-indigo-600/25 blur-3xl pointer-events-none" />
-        <div className="absolute -right-20 -bottom-20 h-96 w-96 rounded-full bg-purple-600/20 blur-3xl pointer-events-none" />
-
+    <div className="flex min-h-screen bg-[#FAF7F2] text-[#1F2937]">
+      {/* Left Brand Showcase Panel (Desktop) — Warm Light Ivory/Cream */}
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#F5EFE6] p-12 lg:flex border-r border-[#E7DEC8]">
         {/* Top Header */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Logo className="h-10 w-10 text-base" />
             <div>
-              <p className="text-sm font-bold tracking-tight text-white">Asadbek Khasanov</p>
-              <p className="text-xs text-indigo-300 font-medium">Learning Center · Candidate & Examiner Desk</p>
+              <p className="text-sm font-bold tracking-tight text-[#1F2937]">Asadbek Khasanov</p>
+              <p className="text-xs text-[#6B7280] font-medium">Learning Center · Candidate &amp; Examiner Desk</p>
             </div>
           </div>
-          <ThemeToggle />
         </div>
 
         {/* Hero Copy & Value Proposition */}
-        <div className="relative z-10 space-y-8 my-auto max-w-lg">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3.5 py-1 text-xs font-semibold text-indigo-300 backdrop-blur-md">
-            <span>✨ Commercial LMS Platform 2.0</span>
+        <div className="relative z-10 space-y-6 my-auto max-w-lg">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E7DEC8] bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#FF8C42]">
+            <span>English Life LMS</span>
           </div>
-          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
+          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1F2937] leading-tight">
             Rigorous English language mastery with continuous evaluation.
           </h2>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Experience structured curriculum delivery, multi-block homework assessments, instant voice feedback, and transparent gamified milestones.
+          <p className="text-sm text-[#4B5563] leading-relaxed">
+            Structured curriculum delivery, interactive worksheets, 4-stage vocabulary training, authentic IELTS Listening &amp; Writing mocks, and instant AI feedback.
           </p>
 
-          <div className="grid grid-cols-1 gap-3.5 pt-2">
-            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3.5 backdrop-blur-md">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-300 font-bold text-sm">
-                🎯
+          <div className="grid grid-cols-1 gap-3 pt-2">
+            <div className="flex items-start gap-3 rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] p-4 shadow-xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF4EB] text-[#FF8C42] font-bold text-sm">
+                01
               </span>
               <div>
-                <p className="text-xs font-bold text-white">Sequential Task Progression</p>
-                <p className="text-[11px] text-slate-400">Strict prerequisite cycles with cycle progression & monthly free-pass safeguards.</p>
+                <p className="text-xs font-bold text-[#1F2937]">Sequential Task Progression</p>
+                <p className="text-xs text-[#6B7280] mt-0.5">Step-by-step Reading &amp; Listening progression with gated teacher explanation videos.</p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3.5 backdrop-blur-md">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-300 font-bold text-sm">
-                ⭐
+            <div className="flex items-start gap-3 rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] p-4 shadow-xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF4EB] text-[#FF8C42] font-bold text-sm">
+                02
               </span>
               <div>
-                <p className="text-xs font-bold text-white">Reward Economy & Daily Streaks</p>
-                <p className="text-[11px] text-slate-400">Real-time Star ledger, weekly group leaderboards, and XP leveling milestones.</p>
+                <p className="text-xs font-bold text-[#1F2937]">4-Stage Vocabulary &amp; Mistake Bank</p>
+                <p className="text-xs text-[#6B7280] mt-0.5">Flashcards, matching, Gemini AI gap-fill stories, and personalized mistake drills.</p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3.5 backdrop-blur-md">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-sm">
-                🎙️
+            <div className="flex items-start gap-3 rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] p-4 shadow-xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF4EB] text-[#FF8C42] font-bold text-sm">
+                03
               </span>
               <div>
-                <p className="text-xs font-bold text-white">Voice & Notebook Feedback</p>
-                <p className="text-[11px] text-slate-400">Direct audio recordings, inline error marking, and personalized teacher guidance.</p>
+                <p className="text-xs font-bold text-[#1F2937]">Interactive Worksheets &amp; AI Examiner</p>
+                <p className="text-xs text-[#6B7280] mt-0.5">Annotate worksheets directly on screen and receive structured IELTS band feedback.</p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Footer Quote */}
-        <div className="relative z-10 border-t border-white/10 pt-6">
-          <p className="text-xs italic text-slate-400">
+        <div className="relative z-10 border-t border-[#E7DEC8] pt-6">
+          <p className="text-xs italic text-[#4B5563]">
             &ldquo;Consistency transforms talent into fluency.&rdquo;
           </p>
-          <p className="text-[11px] font-semibold text-slate-300 mt-1">— Asadbek Khasanov, Head Instructor</p>
+          <p className="text-xs font-semibold text-[#1F2937] mt-1">— Asadbek Khasanov, Head Instructor</p>
         </div>
       </div>
 
       {/* Right Side Auth Container */}
-      <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-10 lg:px-16">
+      <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-10 lg:px-16 bg-[#FAF7F2]">
         <div className="mx-auto w-full max-w-sm space-y-6">
           {/* Mobile Header Bar */}
           <div className="flex items-center justify-between lg:hidden mb-2">
             <div className="flex items-center gap-2.5">
               <Logo className="h-8 w-8 text-sm" />
               <div>
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">Asadbek Khasanov</p>
-                <p className="text-[10px] text-zinc-500 dark:text-zinc-400">Learning Center</p>
+                <p className="text-xs font-bold text-[#1F2937]">Asadbek Khasanov</p>
+                <p className="text-[11px] text-[#6B7280]">Learning Center</p>
               </div>
             </div>
-            <ThemeToggle />
           </div>
 
           <div className="space-y-1.5 text-center lg:text-left">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Sign in to your account</h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1F2937]">Sign in to your account</h1>
+            <p className="text-xs text-[#6B7280]">
               Enter your credentials to access your Candidate or Examiner Desk.
             </p>
           </div>
@@ -209,17 +203,17 @@ export default function LoginPage() {
           {/* Form Card */}
           <form
             onSubmit={handleSubmit}
-            className="card p-6 space-y-4 border border-[#EAE9E5] dark:border-[#30363D] bg-white dark:bg-[#161B22] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.03)]"
+            className="card p-6 space-y-4 border border-[#E7DEC8] bg-[#FFFFFF] shadow-sm"
           >
             <div>
-              <label className="label text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+              <label className="label text-xs font-semibold text-[#1F2937]">
                 Username or Email
               </label>
               <input
                 type="text"
                 required
                 autoComplete="username"
-                className="input text-sm"
+                className="input text-sm min-h-[44px]"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Username or email address"
@@ -229,13 +223,13 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="label text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                <label className="label text-xs font-semibold text-[#1F2937]">
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline focus:outline-none"
+                  className="text-xs font-semibold text-[#FF8C42] hover:text-[#F07828] hover:underline focus:outline-none"
                 >
                   Forgot password?
                 </button>
@@ -245,7 +239,7 @@ export default function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   required
                   autoComplete="current-password"
-                  className="input text-sm pr-10"
+                  className="input text-sm pr-10 min-h-[44px]"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -255,7 +249,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#6B7280] hover:text-[#1F2937] transition-colors"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -265,7 +259,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 font-semibold text-sm transition-all"
+              className="w-full min-h-[44px] rounded-xl bg-[#FF8C42] hover:bg-[#F07828] text-white flex items-center justify-center gap-2 py-2.5 font-bold text-sm transition-colors shadow-sm"
             >
               {isSubmitting ? (
                 <>
@@ -278,16 +272,16 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-center text-xs text-[#6B7280]">
             New student?{" "}
-            <Link to="/register" className="font-semibold text-brand-600 dark:text-brand-400 hover:underline">
+            <Link to="/register" className="font-semibold text-[#FF8C42] hover:text-[#F07828] hover:underline">
               Create an account
             </Link>
           </p>
 
           {/* Social Follow Links */}
-          <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/60 dark:bg-[#161B22]/60 p-4 text-center backdrop-blur-xs">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2.5">
+          <div className="rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-4 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-2.5">
               Connect with Instructor
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -295,18 +289,18 @@ export default function LoginPage() {
                 href={import.meta.env.VITE_INSTAGRAM_URL || "https://instagram.com/teacher_khasanov"}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-pink-700 dark:text-pink-300 bg-pink-50 dark:bg-pink-950/40 hover:bg-pink-100 dark:hover:bg-pink-900/60 border border-pink-200 dark:border-pink-850 rounded-xl transition shadow-xs"
+                className="flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#1F2937] bg-[#FAF7F2] hover:bg-[#F5EFE6] border border-[#E7DEC8] rounded-xl transition"
               >
-                <FaInstagram className="text-pink-600 dark:text-pink-400 text-sm" />
+                <FaInstagram className="text-[#FF8C42] text-sm" />
                 <span>Instagram</span>
               </a>
               <a
                 href={import.meta.env.VITE_TELEGRAM_URL || "https://t.me/Khasanov_SK"}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-850 rounded-xl transition shadow-xs"
+                className="flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#1F2937] bg-[#FAF7F2] hover:bg-[#F5EFE6] border border-[#E7DEC8] rounded-xl transition"
               >
-                <FaTelegramPlane className="text-sky-600 dark:text-sky-400 text-sm" />
+                <FaTelegramPlane className="text-[#FF8C42] text-sm" />
                 <span>Telegram</span>
               </a>
             </div>
