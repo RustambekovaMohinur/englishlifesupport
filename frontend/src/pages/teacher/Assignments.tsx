@@ -532,7 +532,7 @@ export default function AssignmentsPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#E07A38] hover:bg-[#C96524] active:scale-95 text-white shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#D97736] hover:bg-[#BF6326] active:scale-95 text-white shadow-xs flex items-center gap-2 transition-all cursor-pointer"
             onClick={() => setWritingMockOpen(true)}
             title="Create a group-scoped Computer-Delivered IELTS Writing Mock (.html) with instant AI feedback"
           >
@@ -541,7 +541,7 @@ export default function AssignmentsPage() {
           </button>
           <button
             type="button"
-            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-[#EFE9DD] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1E242B] dark:text-white border border-[#E2D9C8] dark:border-zinc-700 shadow-2xs flex items-center gap-2 transition-all cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-[#EFEAE0] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1F242B] dark:text-white border border-[#E5DEC9] dark:border-zinc-700 shadow-2xs flex items-center gap-2 transition-all cursor-pointer"
             onClick={() => setSpinPromptsOpen(true)}
             title="Manage Speaking Questions & Writing Topics for student spin wheels"
           >
@@ -564,19 +564,19 @@ export default function AssignmentsPage() {
       </div>
 
       {/* Prominent Quick Tool Banner: Speaking & Writing Spin Prompts Manager */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-purple-600/10 via-indigo-600/10 to-pink-600/10 border-2 border-purple-500/30 dark:border-purple-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFFFF] border border-[#E5DEC9] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-2xl shrink-0 shadow-md shadow-purple-600/30">
+          <div className="w-11 h-11 rounded-2xl bg-[#EFEAE0] border border-[#E5DEC9] text-[#D97736] flex items-center justify-center text-2xl shrink-0">
             🎡
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-sm sm:text-base font-bold text-[#1F242B] flex items-center gap-2 flex-wrap">
               <span>Speaking &amp; Writing Spin Prompts Manager</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300">
-                Active Feature
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
+                Active
               </span>
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+            <p className="text-xs text-[#5A626A] mt-0.5">
               Manage teacher-configured Speaking Questions and Writing Topics that students spin during homework submissions.
             </p>
           </div>
@@ -584,9 +584,8 @@ export default function AssignmentsPage() {
         <button
           type="button"
           onClick={() => setSpinPromptsOpen(true)}
-          className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-purple-600 hover:bg-purple-700 active:scale-95 text-white shadow-md shadow-purple-600/25 flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
+          className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#D97736] hover:bg-[#BF6326] active:scale-95 text-white shadow-xs flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
         >
-          <span className="text-base">🎡</span>
           <span>Open Spin Prompts</span>
         </button>
       </div>
@@ -842,7 +841,7 @@ export default function AssignmentsPage() {
                   )}
                 </div>
                 {primaryDocFile && (
-                  <p className="text-[11px] text-[#4E7A5E] dark:text-emerald-400">
+                  <p className="text-[11px] text-[#3F7A5E] dark:text-emerald-400">
                     ✓ Attached: {primaryDocFile.name} ({(primaryDocFile.size / (1024 * 1024)).toFixed(1)} MB)
                   </p>
                 )}
@@ -1357,7 +1356,7 @@ export default function AssignmentsPage() {
                     {a.group_name}
                   </span>
                   {isCardActive ? (
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EEF5F0]0/10 text-[#4E7A5E] dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EEF5F0]0/10 text-[#3F7A5E] dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#EEF5F0]0 animate-pulse" />
                       ACTIVE CYCLE {a.cycle_number ?? 1}
                     </span>
@@ -1377,14 +1376,14 @@ export default function AssignmentsPage() {
                   )}
                   {Boolean(a.has_explanation_video) && (
                     <span
-                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EFE9DD] text-[#1E242B] border border-[#E2D9C8] flex items-center gap-1"
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9] flex items-center gap-1"
                       title={a.explanation_video_name || "Explanation video attached"}
                     >
                       🎬 Explanation Video
                     </span>
                   )}
                   {a.sequence_track && a.sequence_number != null && (
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F7F3EB] text-[#1E242B] border border-[#E2D9C8]">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F7F4EE] text-[#1F242B] border border-[#E5DEC9]">
                       {a.sequence_track === "listening" ? "🎧 Listening" : "📖 Reading"} #{a.sequence_number}
                     </span>
                   )}
@@ -1429,7 +1428,7 @@ export default function AssignmentsPage() {
               {/* Action Buttons: Q&A Discussion, Explanation Video, Edit, View Submissions, Delete */}
               <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto self-end sm:self-center shrink-0">
                 <label
-                  className={`btn-secondary text-xs px-2.5 py-1.5 min-h-[36px] flex items-center gap-1 font-semibold cursor-pointer border-[#E2D9C8] bg-[#F7F3EB] hover:bg-[#EFE9DD] text-[#1E242B] ${
+                  className={`btn-secondary text-xs px-2.5 py-1.5 min-h-[36px] flex items-center gap-1 font-semibold cursor-pointer border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-[#1F242B] ${
                     uploadingVideoId === a.id ? "opacity-60 pointer-events-none" : ""
                   }`}
                   title="Upload compressed explanation video to Backblaze B2 (unlocks for students only after submission)"

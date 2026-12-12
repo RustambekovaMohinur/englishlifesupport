@@ -30,7 +30,7 @@ interface AIFeedbackCardProps {
 
 function getBandColor(band?: number | null) {
   if (!band) return "bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700";
-  if (band >= 7.5) return "bg-[#EEF5F0] text-[#4E7A5E] border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800";
+  if (band >= 7.5) return "bg-[#EEF5F0] text-[#3F7A5E] border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800";
   if (band >= 6.0) return "bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800";
   if (band >= 5.0) return "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800";
   return "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800";
@@ -396,7 +396,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
                     <div key={i} className="text-xs p-2 rounded-lg bg-purple-50/50 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/40">
                       <span className="line-through text-rose-500 font-medium">{v.word}</span>
                       <span className="text-zinc-400 mx-1">→</span>
-                      <span className="font-bold text-[#4E7A5E] dark:text-emerald-400">{v.advanced}</span>
+                      <span className="font-bold text-[#3F7A5E] dark:text-emerald-400">{v.advanced}</span>
                       <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">{v.context}</p>
                     </div>
                   ))}
@@ -457,7 +457,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
           {strengths.length > 0 && (
             <div className="p-3.5 rounded-xl bg-[#EEF5F0]/40 dark:bg-emerald-950/20 border border-[#C5DBCC]/70 dark:border-emerald-900/40 space-y-2">
               <h6 className="text-[11px] font-bold text-[#3D634B] dark:text-emerald-300 flex items-center gap-1.5 uppercase tracking-wider">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#4E7A5E] dark:text-emerald-400" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#3F7A5E] dark:text-emerald-400" />
                 <span>What Went Well</span>
               </h6>
               <ul className="space-y-1.5">
@@ -526,7 +526,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
                             <span className="line-through text-rose-700 font-mono bg-rose-50 px-1.5 py-0.5 rounded">
                               {c.original}
                             </span>
-                            <span className="text-[#5C6470]">→</span>
+                            <span className="text-[#5A626A]">→</span>
                             <span className="text-[#3D634B] font-semibold font-mono bg-[#EEF5F0] px-1.5 py-0.5 rounded">
                               {c.correction}
                             </span>
@@ -540,11 +540,11 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
                               }
                               className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition ${
                                 savedCorrections[idx]
-                                  ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#4E7A5E]"
-                                  : "bg-[#F7F3EB] hover:bg-[#FDF1E8] border-[#E2D9C8] text-[#1E242B] hover:border-[#E07A38]"
+                                  ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#3F7A5E]"
+                                  : "bg-[#F7F4EE] hover:bg-[#FDF1E8] border-[#E5DEC9] text-[#1F242B] hover:border-[#D97736]"
                               }`}
                             >
-                              <BookMarked className="w-3 h-3 text-[#E07A38]" />
+                              <BookMarked className="w-3 h-3 text-[#D97736]" />
                               <span>
                                 {savedCorrections[idx]
                                   ? "Saved ✓"
@@ -556,7 +556,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
                           )}
                         </div>
                         {c.explanation && (
-                          <p className="text-[11px] text-[#5C6470] pl-1">
+                          <p className="text-[11px] text-[#5A626A] pl-1">
                             {c.explanation}
                           </p>
                         )}
@@ -572,7 +572,7 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
         {/* Section 3 (Writing): Vocabulary */}
         {isNoScoreWriting && (writingVocabSec.summary || vocabUpgrades.length > 0 || writingVocabSec.register_notes) && (
           <div className="space-y-2.5">
-            <h5 className="text-[11px] font-bold uppercase tracking-wider text-[#4E7A5E] dark:text-emerald-300 flex items-center gap-1.5">
+            <h5 className="text-[11px] font-bold uppercase tracking-wider text-[#3F7A5E] dark:text-emerald-300 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>3. Vocabulary</span>
             </h5>

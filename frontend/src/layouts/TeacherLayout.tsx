@@ -65,10 +65,10 @@ export default function TeacherLayout() {
   }, []);
 
   return (
-    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#F7F3EB] dark:bg-[#0B0F19] font-sans antialiased text-[#1E242B] dark:text-zinc-100 transition-colors">
+    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#F7F4EE] dark:bg-[#0B0F19] font-sans antialiased text-[#1F242B] dark:text-zinc-100 transition-colors">
       {/* Desktop Sidebar (lg:flex, hidden on tablet and mobile) */}
       <aside
-        className={`hidden flex-col border-r border-[#E2D9C8] dark:border-white/[0.08] bg-[#EFE9DD] dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
+        className={`hidden flex-col border-r border-[#E5DEC9] dark:border-white/[0.08] bg-[#EFEAE0] dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
           isCollapsed ? "w-16 px-2" : "w-64 px-4"
         }`}
       >
@@ -116,8 +116,8 @@ export default function TeacherLayout() {
                     isCollapsed ? "justify-center px-0" : "justify-start px-3 gap-3"
                   } ${
                     isActive
-                      ? "bg-[#E07A38] text-white shadow-sm shadow-[#E07A38]/25 font-semibold"
-                      : "text-[#5C6470] dark:text-zinc-400 hover:bg-white/80 dark:hover:bg-zinc-800 hover:text-[#1E242B] dark:hover:text-white"
+                      ? "bg-[#D97736] text-white shadow-sm shadow-[#D97736]/25 font-semibold"
+                      : "text-[#5A626A] dark:text-zinc-400 hover:bg-white/80 dark:hover:bg-zinc-800 hover:text-[#1F242B] dark:hover:text-white"
                   }`
                 }
               >
@@ -197,12 +197,12 @@ export default function TeacherLayout() {
       {/* Main Content Area: Viewport-Confined Container */}
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Tablet & Mobile Header (lg:hidden) */}
-        <header className="flex h-16 items-center justify-between gap-2 border-b border-[#E2D9C8] dark:border-white/[0.08] bg-[#EFE9DD]/95 dark:bg-[#111827]/90 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
+        <header className="flex h-16 items-center justify-between gap-2 border-b border-[#E5DEC9] dark:border-white/[0.08] bg-[#EFEAE0]/95 dark:bg-[#111827]/90 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             <button
               type="button"
               onClick={() => setIsMobileDrawerOpen(true)}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center -ml-1 rounded-xl text-[#5C6470] dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center -ml-1 rounded-xl text-[#5A626A] dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
               title="Open Navigation Menu"
               aria-label="Open Navigation Menu"
             >
@@ -210,17 +210,17 @@ export default function TeacherLayout() {
             </button>
             <Logo className="h-7 w-7 text-xs shrink-0" />
             <div className="min-w-0">
-              <span className="font-bold text-[#1E242B] dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[110px] sm:max-w-xs">
+              <span className="font-bold text-[#1F242B] dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[110px] sm:max-w-xs">
                 {user?.full_name || user?.username || "Teacher"}
               </span>
-              <span className="text-[10px] text-[#5C6470] dark:text-zinc-400 block truncate">Examiner Desk</span>
+              <span className="text-[10px] text-[#5A626A] dark:text-zinc-400 block truncate">Examiner Desk</span>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSpinPromptsOpen(true)}
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#C96524] dark:text-amber-300 hover:bg-white/80 dark:hover:bg-zinc-800 transition active:scale-95 cursor-pointer"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#BF6326] dark:text-amber-300 hover:bg-white/80 dark:hover:bg-zinc-800 transition active:scale-95 cursor-pointer"
               title="Spin Prompts Manager"
               aria-label="Spin Prompts Manager"
             >
@@ -240,7 +240,7 @@ export default function TeacherLayout() {
             <button
               type="button"
               onClick={() => logout()}
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#5C6470] hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition active:scale-95"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#5A626A] hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition active:scale-95"
               title="Sign Out (Logout)"
               aria-label="Logout"
             >
@@ -250,15 +250,15 @@ export default function TeacherLayout() {
         </header>
 
         {/* Desktop Header (lg:flex) */}
-        <header className="hidden items-center justify-between border-b border-[#E2D9C8] bg-[#EFE9DD] px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
+        <header className="hidden items-center justify-between border-b border-[#E5DEC9] bg-[#EFEAE0] px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6470] dark:text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#5A626A] dark:text-zinc-400">
               Examiner Desk / Teacher Portal
             </span>
             <button
               type="button"
               onClick={() => setSpinPromptsOpen(true)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white hover:bg-[#FDF1E8] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1E242B] dark:text-white border border-[#E2D9C8] dark:border-zinc-700 px-3.5 py-1.5 text-xs font-semibold transition shadow-2xs cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white hover:bg-[#FDF1E8] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1F242B] dark:text-white border border-[#E5DEC9] dark:border-zinc-700 px-3.5 py-1.5 text-xs font-semibold transition shadow-2xs cursor-pointer"
               title="Open Speaking & Writing Spin Prompts Manager"
             >
               <span>🎡</span>
@@ -277,20 +277,20 @@ export default function TeacherLayout() {
                 size="sm"
               />
               <div className="text-left hidden xl:block">
-                <p className="text-xs font-semibold text-[#1E242B] dark:text-white leading-tight group-hover:text-[#E07A38] transition">
+                <p className="text-xs font-semibold text-[#1F242B] dark:text-white leading-tight group-hover:text-[#D97736] transition">
                   {user?.full_name || user?.username || "Instructor"}
                 </p>
-                <p className="text-[10px] text-[#5C6470] font-mono">
+                <p className="text-[10px] text-[#5A626A] font-mono">
                   {user?.email}
                 </p>
               </div>
             </NavLink>
             <button
               onClick={() => logout()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E2D9C8] dark:border-white/[0.1] bg-white dark:bg-zinc-800 px-3 py-1.5 text-xs font-medium text-[#1E242B] dark:text-zinc-200 hover:bg-[#FDF1E8] dark:hover:bg-zinc-700 transition shadow-2xs active:scale-95"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E5DEC9] dark:border-white/[0.1] bg-white dark:bg-zinc-800 px-3 py-1.5 text-xs font-medium text-[#1F242B] dark:text-zinc-200 hover:bg-[#FDF1E8] dark:hover:bg-zinc-700 transition shadow-2xs active:scale-95"
               title="Sign out of your account"
             >
-              <LogOut className="h-3.5 w-3.5 text-[#5C6470]" />
+              <LogOut className="h-3.5 w-3.5 text-[#5A626A]" />
               <span>Logout</span>
             </button>
           </div>
@@ -313,24 +313,24 @@ export default function TeacherLayout() {
           aria-label="Teacher Navigation Drawer"
         >
           <div
-            className="fixed inset-0 bg-[#1E242B]/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#1F242B]/40 backdrop-blur-xs"
             onClick={() => setIsMobileDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-[#F7F3EB] border-r border-[#E2D9C8] flex flex-col py-5 px-4 shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-[#F7F4EE] border-r border-[#E5DEC9] flex flex-col py-5 px-4 shadow-2xl">
             <div className="flex items-center justify-between mb-5 px-1">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Logo className="h-8 w-8 text-xs shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#1E242B] truncate">
+                  <p className="text-sm font-bold text-[#1F242B] truncate">
                     {user?.full_name || user?.username || "Teacher"}
                   </p>
-                  <p className="text-[11px] text-[#5C6470]">Examiner Desk</p>
+                  <p className="text-[11px] text-[#5A626A]">Examiner Desk</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#5C6470] hover:bg-[#FFFFFF]"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#5A626A] hover:bg-[#FFFFFF]"
                 aria-label="Close navigation menu"
               >
                 <X className="w-5 h-5" />
@@ -349,8 +349,8 @@ export default function TeacherLayout() {
                     className={({ isActive }) =>
                       `flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                         isActive
-                          ? "bg-[#E07A38] text-white shadow-sm font-semibold"
-                          : "text-[#5C6470] hover:bg-[#FFFFFF] hover:text-[#1E242B]"
+                          ? "bg-[#D97736] text-white shadow-sm font-semibold"
+                          : "text-[#5A626A] hover:bg-[#FFFFFF] hover:text-[#1F242B]"
                       }`
                     }
                   >
@@ -367,7 +367,7 @@ export default function TeacherLayout() {
                     setIsMobileDrawerOpen(false);
                     setSpinPromptsOpen(true);
                   }}
-                  className="w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1E242B] bg-[#FFFFFF] hover:bg-[#EFE9DD] border border-[#E2D9C8]"
+                  className="w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#1F242B] bg-[#FFFFFF] hover:bg-[#EFEAE0] border border-[#E5DEC9]"
                 >
                   <span className="text-base shrink-0">🎡</span>
                   <span>Spin Prompts Manager</span>
@@ -375,16 +375,16 @@ export default function TeacherLayout() {
               </div>
             </nav>
 
-            <div className="mt-4 pt-4 border-t border-[#E2D9C8] flex items-center justify-end">
+            <div className="mt-4 pt-4 border-t border-[#E5DEC9] flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileDrawerOpen(false);
                   logout();
                 }}
-                className="min-h-[44px] rounded-xl px-3.5 py-2 text-sm font-semibold text-[#1E242B] bg-[#FFFFFF] border border-[#E2D9C8] hover:bg-[#EFE9DD] flex items-center gap-2"
+                className="min-h-[44px] rounded-xl px-3.5 py-2 text-sm font-semibold text-[#1F242B] bg-[#FFFFFF] border border-[#E5DEC9] hover:bg-[#EFEAE0] flex items-center gap-2"
               >
-                <LogOut className="w-4 h-4 text-[#E07A38]" />
+                <LogOut className="w-4 h-4 text-[#D97736]" />
                 <span>Sign Out</span>
               </button>
             </div>

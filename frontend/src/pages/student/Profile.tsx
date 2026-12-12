@@ -422,7 +422,7 @@ export default function StudentProfilePage() {
         </div>
 
         {/* 500-Star Verified Checkmark Shop (7-Day Duration) */}
-        <div className="pt-4 border-t border-[#E2D9C8]">
+        <div className="pt-4 border-t border-[#E5DEC9]">
           <CheckmarkShopCard />
         </div>
 

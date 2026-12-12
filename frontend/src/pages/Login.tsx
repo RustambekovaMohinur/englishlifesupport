@@ -89,91 +89,91 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F7F3EB] text-[#1E242B]">
+    <div className="flex min-h-screen bg-[#F7F4EE] text-[#1F242B]">
       {/* Left Brand Showcase Panel (Desktop) — Warm Light Ivory/Cream */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#EFE9DD] p-12 lg:flex border-r border-[#E2D9C8]">
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#EFEAE0] p-12 lg:flex border-r border-[#E5DEC9]">
         {/* Top Header */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Logo className="h-10 w-10 text-base" />
             <div>
-              <p className="text-sm font-bold tracking-tight text-[#1E242B]">Asadbek Khasanov</p>
-              <p className="text-xs text-[#5C6470] font-medium">Learning Center · Candidate &amp; Examiner Desk</p>
+              <p className="text-sm font-bold tracking-tight text-[#1F242B]">Asadbek Khasanov</p>
+              <p className="text-xs text-[#5A626A] font-medium">Learning Center · Candidate &amp; Examiner Desk</p>
             </div>
           </div>
         </div>
 
         {/* Hero Copy & Value Proposition */}
         <div className="relative z-10 space-y-6 my-auto max-w-lg">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#E2D9C8] bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#E07A38]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E5DEC9] bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#D97736]">
             <span>English Life LMS</span>
           </div>
-          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1E242B] leading-tight">
+          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1F242B] leading-tight">
             Rigorous English language mastery with continuous evaluation.
           </h2>
-          <p className="text-sm text-[#5C6470] leading-relaxed">
+          <p className="text-sm text-[#5A626A] leading-relaxed">
             Structured curriculum delivery, interactive worksheets, 4-stage vocabulary training, authentic IELTS Listening &amp; Writing mocks, and instant AI feedback.
           </p>
 
           <div className="grid grid-cols-1 gap-3 pt-2">
-            <div className="flex items-start gap-3 rounded-xl border border-[#E2D9C8] bg-[#FFFFFF] p-4 shadow-xs">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#E07A38] font-bold text-sm">
+            <div className="flex items-start gap-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 shadow-xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#D97736] font-bold text-sm">
                 01
               </span>
               <div>
-                <p className="text-xs font-bold text-[#1E242B]">Sequential Task Progression</p>
-                <p className="text-xs text-[#5C6470] mt-0.5">Step-by-step Reading &amp; Listening progression with gated teacher explanation videos.</p>
+                <p className="text-xs font-bold text-[#1F242B]">Sequential Task Progression</p>
+                <p className="text-xs text-[#5A626A] mt-0.5">Step-by-step Reading &amp; Listening progression with gated teacher explanation videos.</p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 rounded-xl border border-[#E2D9C8] bg-[#FFFFFF] p-4 shadow-xs">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#E07A38] font-bold text-sm">
+            <div className="flex items-start gap-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 shadow-xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#D97736] font-bold text-sm">
                 02
               </span>
               <div>
-                <p className="text-xs font-bold text-[#1E242B]">4-Stage Vocabulary &amp; Mistake Bank</p>
-                <p className="text-xs text-[#5C6470] mt-0.5">Flashcards, matching, Gemini AI gap-fill stories, and personalized mistake drills.</p>
+                <p className="text-xs font-bold text-[#1F242B]">4-Stage Vocabulary &amp; Mistake Bank</p>
+                <p className="text-xs text-[#5A626A] mt-0.5">Flashcards, matching, Gemini AI gap-fill stories, and personalized mistake drills.</p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 rounded-xl border border-[#E2D9C8] bg-[#FFFFFF] p-4 shadow-xs">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#E07A38] font-bold text-sm">
+            <div className="flex items-start gap-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 shadow-xs">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#D97736] font-bold text-sm">
                 03
               </span>
               <div>
-                <p className="text-xs font-bold text-[#1E242B]">Interactive Worksheets &amp; AI Examiner</p>
-                <p className="text-xs text-[#5C6470] mt-0.5">Annotate worksheets directly on screen and receive structured IELTS band feedback.</p>
+                <p className="text-xs font-bold text-[#1F242B]">Interactive Worksheets &amp; AI Examiner</p>
+                <p className="text-xs text-[#5A626A] mt-0.5">Annotate worksheets directly on screen and receive structured IELTS band feedback.</p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Footer Quote */}
-        <div className="relative z-10 border-t border-[#E2D9C8] pt-6">
-          <p className="text-xs italic text-[#5C6470]">
+        <div className="relative z-10 border-t border-[#E5DEC9] pt-6">
+          <p className="text-xs italic text-[#5A626A]">
             &ldquo;Consistency transforms talent into fluency.&rdquo;
           </p>
-          <p className="text-xs font-semibold text-[#1E242B] mt-1">— Asadbek Khasanov, Head Instructor</p>
+          <p className="text-xs font-semibold text-[#1F242B] mt-1">— Asadbek Khasanov, Head Instructor</p>
         </div>
       </div>
 
       {/* Right Side Auth Container */}
-      <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-10 lg:px-16 bg-[#F7F3EB]">
+      <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-10 lg:px-16 bg-[#F7F4EE]">
         <div className="mx-auto w-full max-w-sm space-y-6">
           {/* Mobile Header Bar */}
           <div className="flex items-center justify-between lg:hidden mb-2">
             <div className="flex items-center gap-2.5">
               <Logo className="h-8 w-8 text-sm" />
               <div>
-                <p className="text-xs font-bold text-[#1E242B]">Asadbek Khasanov</p>
-                <p className="text-[11px] text-[#5C6470]">Learning Center</p>
+                <p className="text-xs font-bold text-[#1F242B]">Asadbek Khasanov</p>
+                <p className="text-[11px] text-[#5A626A]">Learning Center</p>
               </div>
             </div>
           </div>
 
           <div className="space-y-1.5 text-center lg:text-left">
-            <h1 className="text-2xl font-bold tracking-tight text-[#1E242B]">Sign in to your account</h1>
-            <p className="text-xs text-[#5C6470]">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1F242B]">Sign in to your account</h1>
+            <p className="text-xs text-[#5A626A]">
               Enter your credentials to access your Candidate or Examiner Desk.
             </p>
           </div>
@@ -203,10 +203,10 @@ export default function LoginPage() {
           {/* Form Card */}
           <form
             onSubmit={handleSubmit}
-            className="card p-6 space-y-4 border border-[#E2D9C8] bg-[#FFFFFF] shadow-sm"
+            className="card p-6 space-y-4 border border-[#E5DEC9] bg-[#FFFFFF] shadow-sm"
           >
             <div>
-              <label className="label text-xs font-semibold text-[#1E242B]">
+              <label className="label text-xs font-semibold text-[#1F242B]">
                 Username or Email
               </label>
               <input
@@ -223,13 +223,13 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="label text-xs font-semibold text-[#1E242B]">
+                <label className="label text-xs font-semibold text-[#1F242B]">
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  className="text-xs font-semibold text-[#E07A38] hover:text-[#C96524] hover:underline focus:outline-none"
+                  className="text-xs font-semibold text-[#D97736] hover:text-[#BF6326] hover:underline focus:outline-none"
                 >
                   Forgot password?
                 </button>
@@ -249,7 +249,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6470] hover:text-[#1E242B] transition-colors"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5A626A] hover:text-[#1F242B] transition-colors"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -259,7 +259,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full min-h-[44px] rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white flex items-center justify-center gap-2 py-2.5 font-bold text-sm transition-colors shadow-sm"
+              className="w-full min-h-[44px] rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white flex items-center justify-center gap-2 py-2.5 font-bold text-sm transition-colors shadow-sm"
             >
               {isSubmitting ? (
                 <>
@@ -272,16 +272,16 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="text-center text-xs text-[#5C6470]">
+          <p className="text-center text-xs text-[#5A626A]">
             New student?{" "}
-            <Link to="/register" className="font-semibold text-[#E07A38] hover:text-[#C96524] hover:underline">
+            <Link to="/register" className="font-semibold text-[#D97736] hover:text-[#BF6326] hover:underline">
               Create an account
             </Link>
           </p>
 
           {/* Social Follow Links */}
-          <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-4 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#5C6470] mb-2.5">
+          <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#5A626A] mb-2.5">
               Connect with Instructor
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -289,18 +289,18 @@ export default function LoginPage() {
                 href={import.meta.env.VITE_INSTAGRAM_URL || "https://instagram.com/teacher_khasanov"}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#1E242B] bg-[#F7F3EB] hover:bg-[#EFE9DD] border border-[#E2D9C8] rounded-xl transition"
+                className="flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#1F242B] bg-[#F7F4EE] hover:bg-[#EFEAE0] border border-[#E5DEC9] rounded-xl transition"
               >
-                <FaInstagram className="text-[#E07A38] text-sm" />
+                <FaInstagram className="text-[#D97736] text-sm" />
                 <span>Instagram</span>
               </a>
               <a
                 href={import.meta.env.VITE_TELEGRAM_URL || "https://t.me/Khasanov_SK"}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#1E242B] bg-[#F7F3EB] hover:bg-[#EFE9DD] border border-[#E2D9C8] rounded-xl transition"
+                className="flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#1F242B] bg-[#F7F4EE] hover:bg-[#EFEAE0] border border-[#E5DEC9] rounded-xl transition"
               >
-                <FaTelegramPlane className="text-[#E07A38] text-sm" />
+                <FaTelegramPlane className="text-[#D97736] text-sm" />
                 <span>Telegram</span>
               </a>
             </div>

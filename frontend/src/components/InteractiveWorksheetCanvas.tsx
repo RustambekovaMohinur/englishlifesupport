@@ -43,8 +43,8 @@ interface TextAction {
 type CanvasAction = StrokeAction | TextAction;
 
 const PEN_COLORS = [
-  { label: "Charcoal", value: "#1E242B" },
-  { label: "Warm Orange", value: "#E07A38" },
+  { label: "Charcoal", value: "#1F242B" },
+  { label: "Warm Orange", value: "#D97736" },
   { label: "Blue", value: "#2563EB" },
   { label: "Red", value: "#DC2626" },
 ];
@@ -66,7 +66,7 @@ export function InteractiveWorksheetCanvas({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tool, setTool] = useState<ToolMode>("pen");
-  const [color, setColor] = useState<string>("#1E242B");
+  const [color, setColor] = useState<string>("#1F242B");
   const [zoom, setZoom] = useState<number>(1);
   const [actions, setActions] = useState<CanvasAction[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -281,13 +281,13 @@ export function InteractiveWorksheetCanvas({
   };
 
   return (
-    <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-3.5 sm:p-5 shadow-sm space-y-3.5">
+    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-3.5 sm:p-5 shadow-sm space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-sm sm:text-base font-bold text-[#1E242B]">
+          <h4 className="text-sm sm:text-base font-bold text-[#1F242B]">
             Interactive Worksheet Canvas
           </h4>
-          <p className="text-xs text-[#5C6470]">
+          <p className="text-xs text-[#5A626A]">
             Varaqni yuklab olmasdan ustiga to'g'ridan-to'g'ri yozing, belgilang va topshiring.
           </p>
         </div>
@@ -295,7 +295,7 @@ export function InteractiveWorksheetCanvas({
           type="button"
           disabled={loading || !!loadError}
           onClick={handleExportAndAttach}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E07A38] hover:bg-[#C96524] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#D97736] hover:bg-[#BF6326] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
         >
           <CheckCircle2 className="w-4 h-4" />
           {attachedOnce ? "Yangi versiyani biriktirish" : "Tayyor varaqni biriktirish"}
@@ -303,12 +303,12 @@ export function InteractiveWorksheetCanvas({
       </div>
 
       {/* Minimalist Touch-Friendly Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#F7F3EB] border border-[#E2D9C8]">
+      <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9]">
         <button
           type="button"
           onClick={() => setTool("pen")}
           className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-            tool === "pen" ? "bg-[#E07A38] text-white" : "bg-[#FFFFFF] text-[#1E242B] border border-[#E2D9C8]"
+            tool === "pen" ? "bg-[#D97736] text-white" : "bg-[#FFFFFF] text-[#1F242B] border border-[#E5DEC9]"
           }`}
         >
           <PenTool className="w-4 h-4" />
@@ -318,7 +318,7 @@ export function InteractiveWorksheetCanvas({
           type="button"
           onClick={() => setTool("highlighter")}
           className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-            tool === "highlighter" ? "bg-[#E07A38] text-white" : "bg-[#FFFFFF] text-[#1E242B] border border-[#E2D9C8]"
+            tool === "highlighter" ? "bg-[#D97736] text-white" : "bg-[#FFFFFF] text-[#1F242B] border border-[#E5DEC9]"
           }`}
         >
           <Highlighter className="w-4 h-4" />
@@ -328,7 +328,7 @@ export function InteractiveWorksheetCanvas({
           type="button"
           onClick={() => setTool("text")}
           className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-            tool === "text" ? "bg-[#E07A38] text-white" : "bg-[#FFFFFF] text-[#1E242B] border border-[#E2D9C8]"
+            tool === "text" ? "bg-[#D97736] text-white" : "bg-[#FFFFFF] text-[#1F242B] border border-[#E5DEC9]"
           }`}
         >
           <Type className="w-4 h-4" />
@@ -338,7 +338,7 @@ export function InteractiveWorksheetCanvas({
           type="button"
           onClick={() => setTool("pan")}
           className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-            tool === "pan" ? "bg-[#E07A38] text-white" : "bg-[#FFFFFF] text-[#1E242B] border border-[#E2D9C8]"
+            tool === "pan" ? "bg-[#D97736] text-white" : "bg-[#FFFFFF] text-[#1F242B] border border-[#E5DEC9]"
           }`}
         >
           <Move className="w-4 h-4" />
@@ -357,7 +357,7 @@ export function InteractiveWorksheetCanvas({
                 if (tool === "highlighter" || tool === "pan") setTool("pen");
               }}
               className={`w-7 h-7 rounded-full border-2 transition ${
-                color === c.value ? "border-[#E07A38] scale-110" : "border-white shadow-sm"
+                color === c.value ? "border-[#D97736] scale-110" : "border-white shadow-sm"
               }`}
               style={{ backgroundColor: c.value }}
             />
@@ -368,18 +368,18 @@ export function InteractiveWorksheetCanvas({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))}
-            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FFFFFF] border border-[#E2D9C8] text-[#1E242B] flex items-center justify-center hover:bg-[#EFE9DD]"
+            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-[#1F242B] flex items-center justify-center hover:bg-[#EFEAE0]"
             title="Zoom Out"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="text-xs font-mono font-semibold text-[#1E242B] w-11 text-center">
+          <span className="text-xs font-mono font-semibold text-[#1F242B] w-11 text-center">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(2.25, +(z + 0.25).toFixed(2)))}
-            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FFFFFF] border border-[#E2D9C8] text-[#1E242B] flex items-center justify-center hover:bg-[#EFE9DD]"
+            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-[#1F242B] flex items-center justify-center hover:bg-[#EFEAE0]"
             title="Zoom In"
           >
             <ZoomIn className="w-4 h-4" />
@@ -387,7 +387,7 @@ export function InteractiveWorksheetCanvas({
           <button
             type="button"
             onClick={() => setZoom(1)}
-            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FFFFFF] border border-[#E2D9C8] text-[#1E242B] flex items-center justify-center hover:bg-[#EFE9DD]"
+            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-[#1F242B] flex items-center justify-center hover:bg-[#EFEAE0]"
             title="Reset Zoom"
           >
             <RotateCcw className="w-4 h-4" />
@@ -396,7 +396,7 @@ export function InteractiveWorksheetCanvas({
             type="button"
             disabled={actions.length === 0}
             onClick={() => setActions((prev) => prev.slice(0, -1))}
-            className="min-h-[44px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E2D9C8] text-[#1E242B] disabled:opacity-40 inline-flex items-center gap-1 text-xs font-semibold hover:bg-[#EFE9DD]"
+            className="min-h-[44px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-[#1F242B] disabled:opacity-40 inline-flex items-center gap-1 text-xs font-semibold hover:bg-[#EFEAE0]"
           >
             <Undo2 className="w-4 h-4" />
             Undo
@@ -415,7 +415,7 @@ export function InteractiveWorksheetCanvas({
 
       {/* Inline Text Input Bar when student taps canvas in Text mode */}
       {pendingTextPos && (
-        <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-[#EFE9DD] border border-[#E2D9C8]">
+        <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-[#EFEAE0] border border-[#E5DEC9]">
           <input
             type="text"
             autoFocus
@@ -428,12 +428,12 @@ export function InteractiveWorksheetCanvas({
               }
             }}
             placeholder="Javobingizni yozing va 'Qo'shish' bosing..."
-            className="flex-1 min-w-[180px] min-h-[44px] px-3 rounded-lg border border-[#E2D9C8] bg-[#FFFFFF] text-sm text-[#1E242B] focus:outline-none focus:ring-2 focus:ring-[#E07A38]"
+            className="flex-1 min-w-[180px] min-h-[44px] px-3 rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
           />
           <button
             type="button"
             onClick={handleCommitText}
-            className="min-h-[44px] px-4 rounded-lg bg-[#E07A38] hover:bg-[#C96524] text-white text-xs font-bold"
+            className="min-h-[44px] px-4 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold"
           >
             Qo'shish
           </button>
@@ -443,7 +443,7 @@ export function InteractiveWorksheetCanvas({
               setPendingTextPos(null);
               setTextDraft("");
             }}
-            className="min-h-[44px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E2D9C8] text-xs font-semibold text-[#1E242B]"
+            className="min-h-[44px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-semibold text-[#1F242B]"
           >
             Bekor
           </button>
@@ -452,8 +452,8 @@ export function InteractiveWorksheetCanvas({
 
       {/* Canvas Viewport */}
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-12 rounded-xl bg-[#F7F3EB] text-sm text-[#5C6470]">
-          <Loader2 className="w-5 h-5 animate-spin text-[#E07A38]" />
+        <div className="flex items-center justify-center gap-2 py-12 rounded-xl bg-[#F7F4EE] text-sm text-[#5A626A]">
+          <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
           <span>Worksheet yuklanmoqda...</span>
         </div>
       ) : loadError ? (
@@ -461,7 +461,7 @@ export function InteractiveWorksheetCanvas({
           {loadError}
         </div>
       ) : (
-        <div className="w-full max-h-[65vh] overflow-auto rounded-xl border border-[#E2D9C8] bg-[#F7F3EB] p-2">
+        <div className="w-full max-h-[65vh] overflow-auto rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-2">
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}

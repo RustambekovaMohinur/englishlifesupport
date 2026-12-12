@@ -362,16 +362,15 @@ export default function GroupDetailPage() {
               </p>
             )}
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                🔄 Cycle {groupDetail.current_cycle || 1} Active
+              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-md bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
+                Cycle {groupDetail.current_cycle || 1} Active
               </span>
               <button
                 type="button"
                 onClick={() => setIsPublishBatchOpen(true)}
-                className="btn-sm bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5"
+                className="btn-sm min-h-[38px] bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow-xs transition flex items-center gap-1.5"
                 title="Publish homework batch for this cohort, archive past tasks, and start clean cycle"
               >
-                <span>🚀</span>
                 <span>Publish Homework Batch (Start Cycle)</span>
               </button>
             </div>
@@ -380,16 +379,16 @@ export default function GroupDetailPage() {
           {/* Group Progress Summary Pills: Current Cycle & Historical */}
           <div className="flex flex-col gap-2.5 min-w-[260px]">
             {/* Current Cycle Progress */}
-            <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/30 p-3">
-              <div className="flex items-center justify-between text-xs font-semibold text-indigo-900 dark:text-indigo-200 mb-1">
+            <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#1F242B] mb-1">
                 <span>Cycle {groupDetail.current_cycle || 1} Progress</span>
-                <span className="text-xs font-bold text-indigo-700 dark:text-indigo-400">
+                <span className="text-xs font-bold text-[#3F7A5E]">
                   {groupDetail.cycle_completion_percentage ?? avgProgress}%
                 </span>
               </div>
-              <div className="h-2 w-full bg-indigo-200/60 dark:bg-indigo-900/60 rounded-full overflow-hidden">
+              <div className="h-2 w-full bg-[#EFEAE0] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full transition-all duration-500"
+                  className="h-full bg-[#3F7A5E] rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(100, Math.max(0, groupDetail.cycle_completion_percentage ?? avgProgress))}%` }}
                 />
               </div>

@@ -182,59 +182,59 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F7F3EB] text-[#1E242B]">
+    <div className="flex min-h-screen bg-[#F7F4EE] text-[#1F242B]">
       {/* Left Brand Showcase Panel (Desktop) — Warm Light Ivory/Cream */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#EFE9DD] p-12 lg:flex border-r border-[#E2D9C8]">
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#EFEAE0] p-12 lg:flex border-r border-[#E5DEC9]">
         {/* Top Header */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Logo className="h-10 w-10 text-base" />
             <div>
-              <p className="text-sm font-bold tracking-tight text-[#1E242B]">{teacherDisplayName}</p>
-              <p className="text-xs text-[#5C6470] font-medium">Candidate Enrollment</p>
+              <p className="text-sm font-bold tracking-tight text-[#1F242B]">{teacherDisplayName}</p>
+              <p className="text-xs text-[#5A626A] font-medium">Candidate Enrollment</p>
             </div>
           </div>
         </div>
 
         {/* Hero Copy */}
         <div className="relative z-10 space-y-6 my-auto max-w-lg">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#E2D9C8] bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#E07A38]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E5DEC9] bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#D97736]">
             <span>Start Your Learning Journey</span>
           </div>
-          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1E242B] leading-tight">
+          <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1F242B] leading-tight">
             Join an active cohort with structured progression.
           </h2>
-          <p className="text-sm text-[#5C6470] leading-relaxed">
+          <p className="text-sm text-[#5A626A] leading-relaxed">
             Create your student account to access homework assignments, 4-stage vocabulary training, interactive worksheets, and instant feedback.
           </p>
 
           <div className="space-y-3 pt-2">
-            <div className="flex items-center gap-3 rounded-xl border border-[#E2D9C8] bg-[#FFFFFF] p-3.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#E07A38] font-bold text-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-3.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#D97736] font-bold text-xs">
                 1
               </span>
-              <p className="text-xs text-[#5C6470]">Submit your registration details and select your class group.</p>
+              <p className="text-xs text-[#5A626A]">Submit your registration details and select your class group.</p>
             </div>
-            <div className="flex items-center gap-3 rounded-xl border border-[#E2D9C8] bg-[#FFFFFF] p-3.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#E07A38] font-bold text-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-3.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#D97736] font-bold text-xs">
                 2
               </span>
-              <p className="text-xs text-[#5C6470]">Instructor verifies and approves your placement in the group.</p>
+              <p className="text-xs text-[#5A626A]">Instructor verifies and approves your placement in the group.</p>
             </div>
-            <div className="flex items-center gap-3 rounded-xl border border-[#E2D9C8] bg-[#FFFFFF] p-3.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#E07A38] font-bold text-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-3.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDF1E8] text-[#D97736] font-bold text-xs">
                 3
               </span>
-              <p className="text-xs text-[#5C6470]">Access your tasks, build your Mistake Bank, and earn Stars.</p>
+              <p className="text-xs text-[#5A626A]">Access your tasks, build your Mistake Bank, and earn Stars.</p>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="relative z-10 border-t border-[#E2D9C8] pt-6">
-          <p className="text-xs text-[#5C6470]">
+        <div className="relative z-10 border-t border-[#E5DEC9] pt-6">
+          <p className="text-xs text-[#5A626A]">
             Already enrolled?{" "}
-            <Link to="/login" className="font-semibold text-[#E07A38] hover:text-[#C96524] underline">
+            <Link to="/login" className="font-semibold text-[#D97736] hover:text-[#BF6326] underline">
               Sign in to your Candidate Desk
             </Link>
           </p>
@@ -242,22 +242,22 @@ export default function RegisterPage() {
       </div>
 
       {/* Right Side Registration Form */}
-      <div className="flex flex-1 flex-col justify-center px-6 py-10 sm:px-10 lg:px-16 overflow-y-auto bg-[#F7F3EB]">
+      <div className="flex flex-1 flex-col justify-center px-6 py-10 sm:px-10 lg:px-16 overflow-y-auto bg-[#F7F4EE]">
         <div className="mx-auto w-full max-w-md space-y-6">
           {/* Mobile Header Bar */}
           <div className="flex items-center justify-between lg:hidden mb-2">
             <div className="flex items-center gap-2.5">
               <Logo className="h-8 w-8 text-sm" />
               <div>
-                <p className="text-xs font-bold text-[#1E242B]">English Life Academy</p>
-                <p className="text-[11px] text-[#5C6470]">Student Registration</p>
+                <p className="text-xs font-bold text-[#1F242B]">English Life Academy</p>
+                <p className="text-[11px] text-[#5A626A]">Student Registration</p>
               </div>
             </div>
           </div>
 
           <div className="space-y-1.5 text-center lg:text-left">
-            <h1 className="text-2xl font-bold tracking-tight text-[#1E242B]">Create student account</h1>
-            <p className="text-xs text-[#5C6470]">
+            <h1 className="text-2xl font-bold tracking-tight text-[#1F242B]">Create student account</h1>
+            <p className="text-xs text-[#5A626A]">
               Complete your profile to request enrollment in a class group.
             </p>
           </div>

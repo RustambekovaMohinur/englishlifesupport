@@ -393,7 +393,7 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
             }}
             className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
               mode === "speaking"
-                ? "bg-white dark:bg-zinc-800 text-[#4E7A5E] dark:text-emerald-400 shadow-md border border-emerald-500/20"
+                ? "bg-white dark:bg-zinc-800 text-[#3F7A5E] dark:text-emerald-400 shadow-md border border-emerald-500/20"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
@@ -412,8 +412,8 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
             }}
             className={`flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
               mode === "writing"
-                ? "bg-[#FFFFFF] text-[#E07A38] shadow-sm border border-[#E07A38]/30"
-                : "text-[#5C6470] hover:text-[#1E242B]"
+                ? "bg-[#FFFFFF] text-[#D97736] shadow-sm border border-[#D97736]/30"
+                : "text-[#5A626A] hover:text-[#1F242B]"
             }`}
           >
             <PenTool className="w-4 h-4 shrink-0" />
@@ -440,7 +440,7 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
                   type="button"
                   disabled={isSpinning}
                   onClick={() => setWheelItems(buildWheelSlice(allPrompts))}
-                  className="text-[11px] font-semibold text-[#E07A38] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="text-[11px] font-semibold text-[#D97736] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <Shuffle className="w-3 h-3" />
                   Shuffle wheel
@@ -455,21 +455,21 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
 
         {/* Loading / Empty / Wheel Section */}
         {isLoading ? (
-          <div className="p-10 rounded-2xl border border-[#E2D9C8] bg-[#F7F3EB] flex flex-col items-center justify-center gap-3">
-            <Spinner className="w-7 h-7 text-[#E07A38]" />
-            <p className="text-xs text-[#5C6470]">Loading your group&apos;s {mode} prompts...</p>
+          <div className="p-10 rounded-2xl border border-[#E5DEC9] bg-[#F7F4EE] flex flex-col items-center justify-center gap-3">
+            <Spinner className="w-7 h-7 text-[#D97736]" />
+            <p className="text-xs text-[#5A626A]">Loading your group&apos;s {mode} prompts...</p>
           </div>
         ) : allPrompts.length === 0 ? (
-          <div className="p-6 sm:p-8 rounded-2xl border border-dashed border-[#E2D9C8] bg-[#F7F3EB] text-center space-y-3">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FDF1E8] text-[#E07A38] flex items-center justify-center">
+          <div className="p-6 sm:p-8 rounded-2xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] text-center space-y-3">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FDF1E8] text-[#D97736] flex items-center justify-center">
               <Inbox className="w-6 h-6" />
             </div>
-            <h4 className="text-sm sm:text-base font-bold text-[#1E242B]">
+            <h4 className="text-sm sm:text-base font-bold text-[#1F242B]">
               No {mode === "speaking" ? "Speaking Questions" : "Writing Topics"} yet for your group
             </h4>
-            <p className="text-xs text-[#5C6470] max-w-md mx-auto leading-relaxed">
+            <p className="text-xs text-[#5A626A] max-w-md mx-auto leading-relaxed">
               Your teacher hasn&apos;t added active {mode} spin prompts for{" "}
-              <strong className="text-[#1E242B]">{groupName || "your group"}</strong> yet.
+              <strong className="text-[#1F242B]">{groupName || "your group"}</strong> yet.
               You can try switching to {mode === "speaking" ? "Writing" : "Speaking"} or check back once your teacher adds them.
             </p>
             <div className="pt-1 flex justify-center">
@@ -483,12 +483,12 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
             </div>
           </div>
         ) : (
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#F7F3EB] border border-[#E2D9C8] flex flex-col items-center justify-center space-y-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#F7F4EE] border border-[#E5DEC9] flex flex-col items-center justify-center space-y-4">
             {/* Wheel Visual Container with Marker Pin */}
             <div className="relative flex items-center justify-center">
               {/* Top Pointer Needle */}
               <div className="absolute -top-3 z-20 flex flex-col items-center pointer-events-none">
-                <div className="w-0 h-0 border-l-[9px] border-l-transparent border-r-[9px] border-r-transparent border-t-[18px] border-t-[#E07A38] drop-shadow-sm" />
+                <div className="w-0 h-0 border-l-[9px] border-l-transparent border-r-[9px] border-r-transparent border-t-[18px] border-t-[#D97736] drop-shadow-sm" />
               </div>
 
               <canvas
@@ -504,7 +504,7 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
               type="button"
               disabled={isSpinning || isLoading}
               onClick={handleSpin}
-              className="w-full sm:w-auto px-8 py-3 rounded-2xl font-bold text-sm sm:text-base bg-[#E07A38] hover:bg-[#C96524] active:scale-95 text-white shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer min-h-[46px] disabled:opacity-60"
+              className="w-full sm:w-auto px-8 py-3 rounded-2xl font-bold text-sm sm:text-base bg-[#D97736] hover:bg-[#BF6326] active:scale-95 text-white shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer min-h-[46px] disabled:opacity-60"
             >
               {isSpinning ? (
                 <>
@@ -523,10 +523,10 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
 
         {/* Chosen Prompt Card + Interactive Practice Tools */}
         {chosenPrompt && (
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFFFF] border-2 border-[#E07A38]/50 shadow-sm space-y-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFFFF] border-2 border-[#D97736]/50 shadow-sm space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FDF1E8] text-[#E07A38] border border-[#FED7AA] flex items-center gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FDF1E8] text-[#D97736] border border-[#FED7AA] flex items-center gap-1">
                   <Sparkles className="w-3 h-3" />
                   {chosenCategory || "Selected Prompt"}
                 </span>
@@ -555,7 +555,7 @@ export const StudentSpinPracticeModal: React.FC<StudentSpinPracticeModalProps> =
                     <Clock className="w-4 h-4 shrink-0" />
                     <span>Speaking Timer (Aim for 1–2 mins)</span>
                   </div>
-                  <div className="font-mono text-base font-extrabold text-[#4E7A5E] dark:text-emerald-400">
+                  <div className="font-mono text-base font-extrabold text-[#3F7A5E] dark:text-emerald-400">
                     {formatTimer(timerSeconds)}
                   </div>
                 </div>

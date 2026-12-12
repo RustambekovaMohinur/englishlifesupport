@@ -46,8 +46,8 @@ export function CheckmarkShopCard({ compact = false }: CheckmarkShopCardProps) {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-5 flex items-center gap-2 text-xs text-[#5C6470]">
-        <Loader2 className="w-4 h-4 animate-spin text-[#E07A38]" />
+      <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 flex items-center gap-2 text-xs text-[#5A626A]">
+        <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
         <span>Checkmark Shop yuklanmoqda...</span>
       </div>
     );
@@ -56,36 +56,36 @@ export function CheckmarkShopCard({ compact = false }: CheckmarkShopCardProps) {
   if (!status) return null;
 
   return (
-    <div className="rounded-2xl border border-[#E2D9C8] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-4">
+    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <div
             className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
               status.is_active
-                ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#4E7A5E]"
-                : "bg-[#FDF1E8] border-[#E2D9C8] text-[#E07A38]"
+                ? "bg-[#EEF5F0] border-[#C5DBCC] text-[#3F7A5E]"
+                : "bg-[#FDF1E8] border-[#E5DEC9] text-[#D97736]"
             }`}
           >
             <BadgeCheck className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm sm:text-base font-bold text-[#1E242B]">
+              <h3 className="text-sm sm:text-base font-bold text-[#1F242B]">
                 500-Star Checkmark Shop
               </h3>
               {status.is_active ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EEF5F0] text-[#4E7A5E] border border-[#C5DBCC]">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
                   <Clock className="w-3 h-3" />
                   Active · {status.days_remaining} kun qoldi
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFE9DD] text-[#5C6470]">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFEAE0] text-[#5A626A]">
                   7-Day Badge · 500 ⭐
                 </span>
               )}
             </div>
             {!compact && (
-              <p className="text-xs text-[#5C6470] mt-1 leading-relaxed">
+              <p className="text-xs text-[#5A626A] mt-1 leading-relaxed">
                 Topshiriqlar, 4-bosqichli lug&apos;at va AI xatolar mashqi orqali yulduz to&apos;plang va 500 ⭐ evaziga 7 kunlik rasmiy Checkmark belgisini oching.
               </p>
             )}
@@ -96,7 +96,7 @@ export function CheckmarkShopCard({ compact = false }: CheckmarkShopCardProps) {
           type="button"
           disabled={!status.can_redeem || redeeming}
           onClick={handleRedeem}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E07A38] hover:bg-[#C96524] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#D97736] hover:bg-[#BF6326] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
         >
           {redeeming ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -111,9 +111,9 @@ export function CheckmarkShopCard({ compact = false }: CheckmarkShopCardProps) {
 
       {/* Progress Bar Toward 500 Stars */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#5C6470]">
-          <span className="inline-flex items-center gap-1 text-[#1E242B]">
-            <Star className="w-3.5 h-3.5 fill-[#E07A38] text-[#E07A38]" />
+        <div className="flex items-center justify-between text-xs font-semibold text-[#5A626A]">
+          <span className="inline-flex items-center gap-1 text-[#1F242B]">
+            <Star className="w-3.5 h-3.5 fill-[#D97736] text-[#D97736]" />
             {status.total_stars} / {status.cost} Stars
           </span>
           <span>
@@ -122,10 +122,10 @@ export function CheckmarkShopCard({ compact = false }: CheckmarkShopCardProps) {
               : "Redeem qilishga tayyor!"}
           </span>
         </div>
-        <div className="w-full h-2.5 rounded-full bg-[#EFE9DD] overflow-hidden">
+        <div className="w-full h-2.5 rounded-full bg-[#EFEAE0] overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
-              status.is_active || status.can_redeem ? "bg-[#4E7A5E]" : "bg-[#E07A38]"
+              status.is_active || status.can_redeem ? "bg-[#3F7A5E]" : "bg-[#D97736]"
             }`}
             style={{ width: `${status.progress_percent}%` }}
           />

@@ -273,7 +273,7 @@ export default function TeacherDashboardPage() {
             onClick={() => setSelectedGroupId("")}
             className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
               selectedGroupId === ""
-                ? "bg-[#E07A38] text-white shadow-xs"
+                ? "bg-[#D97736] text-white shadow-xs"
                 : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-750"
             }`}
           >
@@ -288,7 +288,7 @@ export default function TeacherDashboardPage() {
                 onClick={() => setSelectedGroupId(g.id)}
                 className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
                   isSelected
-                    ? "bg-[#E07A38] text-white shadow-xs"
+                    ? "bg-[#D97736] text-white shadow-xs"
                     : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-750"
                 }`}
               >
@@ -512,7 +512,7 @@ export default function TeacherDashboardPage() {
                       <button
                         type="button"
                         onClick={() => setSotwModalOpen(true)}
-                        className="btn-sm bg-[#E07A38] hover:bg-[#C96524] text-white font-semibold rounded-lg px-4 py-2 shrink-0 flex items-center gap-1.5 shadow-xs transition"
+                        className="btn-sm bg-[#D97736] hover:bg-[#BF6326] text-white font-semibold rounded-lg px-4 py-2 shrink-0 flex items-center gap-1.5 shadow-xs transition"
                       >
                         <Trophy className="w-4 h-4 text-amber-300" />
                         <span>Award Student of the Week</span>
@@ -579,7 +579,7 @@ export default function TeacherDashboardPage() {
                         <button
                           type="submit"
                           disabled={sotwSubmitting || !sotwStudentId}
-                          className="btn-sm bg-[#E07A38] hover:bg-[#C96524] text-white font-semibold rounded-lg px-4 py-2 text-xs flex items-center gap-1.5"
+                          className="btn-sm bg-[#D97736] hover:bg-[#BF6326] text-white font-semibold rounded-lg px-4 py-2 text-xs flex items-center gap-1.5"
                         >
                           {sotwSubmitting ? (
                             "Awarding..."
@@ -596,11 +596,11 @@ export default function TeacherDashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="p-5 sm:p-6 rounded-2xl bg-[#FFFFFF] border border-[#E2D9C8] space-y-4">
+              <div className="p-5 sm:p-6 rounded-2xl bg-[#FFFFFF] border border-[#E5DEC9] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-[#1E242B] flex items-center gap-2">
-                      <GraduationCap className="w-4 h-4 text-[#E07A38]" />
+                    <h3 className="text-sm font-bold text-[#1F242B] flex items-center gap-2">
+                      <GraduationCap className="w-4 h-4 text-[#D97736]" />
                       <span>Academy Cohorts Overview (All {groups.length} Groups)</span>
                     </h3>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">

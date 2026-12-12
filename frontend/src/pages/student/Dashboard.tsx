@@ -52,7 +52,7 @@ function getSkillPill(title: string) {
     return { label: "Reading", icon: "📚", bg: "bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30" };
   }
   if (lower.includes("write") || lower.includes("essay") || lower.includes("grammar")) {
-    return { label: "Writing", icon: "✍️", bg: "bg-[#EEF5F0] dark:bg-[#EEF5F0]0/15 text-[#4E7A5E] dark:text-emerald-300 border-[#C5DBCC] dark:border-emerald-500/30" };
+    return { label: "Writing", icon: "✍️", bg: "bg-[#EEF5F0] dark:bg-[#EEF5F0]0/15 text-[#3F7A5E] dark:text-emerald-300 border-[#C5DBCC] dark:border-emerald-500/30" };
   }
   return { label: "Core Task", icon: "⚡", bg: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30" };
 }
@@ -261,15 +261,15 @@ export default function StudentDashboardPage() {
       ) : (
         <div className="rounded-2xl bg-[#EEF5F0] dark:bg-emerald-950/30 border border-[#C5DBCC] dark:border-emerald-500/30 p-4 text-zinc-900 dark:text-white flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <CheckCircle2 className="h-6 w-6 text-[#4E7A5E] dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="h-6 w-6 text-[#3F7A5E] dark:text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <p className="text-sm font-bold text-[#3D634B] dark:text-emerald-300">All Daily Missions Completed!</p>
-              <p className="text-xs text-[#4E7A5E] dark:text-slate-300">You are completely up to date with your assigned homework and learning streak.</p>
+              <p className="text-xs text-[#3F7A5E] dark:text-slate-300">You are completely up to date with your assigned homework and learning streak.</p>
             </div>
           </div>
           <Link
             to="/student/assignments"
-            className="text-xs font-semibold text-[#4E7A5E] hover:text-[#3D634B] dark:text-emerald-300 dark:hover:text-emerald-200 underline whitespace-nowrap"
+            className="text-xs font-semibold text-[#3F7A5E] hover:text-[#3D634B] dark:text-emerald-300 dark:hover:text-emerald-200 underline whitespace-nowrap"
           >
             View All Tasks →
           </Link>
@@ -312,16 +312,16 @@ export default function StudentDashboardPage() {
 
       {/* Telegram Parent Bot Linking Banner (shown if not yet connected) */}
       {parentInfo && !parentInfo.is_parent_linked && (
-        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2D9C8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E5DEC9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#EFE9DD] border border-[#E2D9C8] text-[#E07A38] flex items-center justify-center text-lg shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#EFEAE0] border border-[#E5DEC9] text-[#D97736] flex items-center justify-center text-lg shrink-0">
               👨‍👩‍👧
             </div>
             <div className="min-w-0">
-              <span className="text-sm font-bold text-[#1E242B] block">
+              <span className="text-sm font-bold text-[#1F242B] block">
                 Connect your parent to the Telegram Bot
               </span>
-              <p className="text-xs text-[#5C6470] truncate">
+              <p className="text-xs text-[#5A626A] truncate">
                 Your results and stars are automatically sent to your parent after each deadline.
               </p>
             </div>
@@ -329,7 +329,7 @@ export default function StudentDashboardPage() {
           <button
             type="button"
             onClick={() => navigate("/student/profile")}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#E07A38] hover:bg-[#C96524] active:scale-95 text-white shadow-xs transition shrink-0 self-end sm:self-auto cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#D97736] hover:bg-[#BF6326] active:scale-95 text-white shadow-xs transition shrink-0 self-end sm:self-auto cursor-pointer"
           >
             <span>Ulash &amp; QR Kod →</span>
           </button>
@@ -337,21 +337,21 @@ export default function StudentDashboardPage() {
       )}
 
       {/* Speaking & Writing Spin Practice Quick Action Card */}
-      <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2D9C8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div className="rounded-2xl bg-[#FFFFFF] border border-[#E5DEC9] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-[#EFE9DD] border border-[#E2D9C8] text-[#E07A38] flex items-center justify-center text-2xl shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#EFEAE0] border border-[#E5DEC9] text-[#D97736] flex items-center justify-center text-2xl shrink-0">
             🎡
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-base font-extrabold text-[#1E242B]">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#1F242B]">
                 Speaking &amp; Writing Spin Practice
               </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FDF1E8] text-[#E07A38] border border-[#FED7AA]">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FDF1E8] text-[#D97736] border border-[#FED7AA]">
                 IELTS Randomizer
               </span>
             </div>
-            <p className="text-xs text-[#5C6470] mt-0.5">
+            <p className="text-xs text-[#5A626A] mt-0.5">
               Spin the wheel for random IELTS Speaking questions and Writing topics from your examiner to practice anytime.
             </p>
           </div>
@@ -360,7 +360,7 @@ export default function StudentDashboardPage() {
         <button
           type="button"
           onClick={() => setSpinPracticeOpen(true)}
-          className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#E07A38] hover:bg-[#C96524] active:scale-95 text-white shadow-sm flex items-center justify-center gap-2 transition cursor-pointer shrink-0 min-h-[44px]"
+          className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#D97736] hover:bg-[#BF6326] active:scale-95 text-white shadow-sm flex items-center justify-center gap-2 transition cursor-pointer shrink-0 min-h-[44px]"
         >
           <span>Spin Practice Now</span>
         </button>
@@ -372,43 +372,43 @@ export default function StudentDashboardPage() {
       {/* Hero Banner & Gamification Streak Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left Hero Card */}
-        <div className="md:col-span-1 lg:col-span-8 relative overflow-hidden rounded-2xl bg-[#FFFFFF] border border-[#E2D9C8] shadow-xs p-4 sm:p-6 text-[#1E242B] flex flex-col justify-between min-h-[170px] sm:min-h-[200px]">
+        <div className="md:col-span-1 lg:col-span-8 relative overflow-hidden rounded-2xl bg-[#FFFFFF] border border-[#E5DEC9] shadow-xs p-4 sm:p-6 text-[#1F242B] flex flex-col justify-between min-h-[170px] sm:min-h-[200px]">
           {/* Top Content */}
           <div className="relative z-10 space-y-1.5 sm:space-y-2">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider bg-[#EFE9DD] text-[#1E242B] border border-[#E2D9C8] px-2.5 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9] px-2.5 py-0.5 rounded-full">
                 English Life
               </span>
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FDF1E8] text-[#E07A38] border border-[#FED7AA]">
+              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FDF1E8] text-[#D97736] border border-[#FED7AA]">
                 {displayLevel}
               </span>
             </div>
-            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#1E242B]">
+            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#1F242B]">
               Keep going, {(data.fullName ?? data.full_name)?.split(" ")[0] || "Student"}!
             </h1>
-            <p className="text-xs sm:text-sm text-[#5C6470]">
+            <p className="text-xs sm:text-sm text-[#5A626A]">
               Every lesson brings you closer to your goals. {(data.groupName ?? data.group_name) ? `Cohort: ${data.groupName ?? data.group_name}` : ""}
               {(data.teacherName ?? data.teacher_name) ? ` · Examiner: ${data.teacherName ?? data.teacher_name}` : ""}
             </p>
           </div>
 
           {/* Bottom Progress Row with On Track Pill */}
-          <div className="relative z-10 mt-3 sm:mt-5 pt-2.5 sm:pt-3 border-t border-[#E2D9C8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+          <div className="relative z-10 mt-3 sm:mt-5 pt-2.5 sm:pt-3 border-t border-[#E5DEC9] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
             <div className="flex-1 space-y-1">
-              <div className="flex justify-between text-[11px] sm:text-xs font-medium text-[#5C6470] tabular-nums font-mono">
+              <div className="flex justify-between text-[11px] sm:text-xs font-medium text-[#5A626A] tabular-nums font-mono">
                 <span>Progress: {rate}%</span>
                 <span>{completedTasks}/{totalActiveTasks} tasks</span>
               </div>
-              <div className="h-2 w-full bg-[#EFE9DD] rounded-full overflow-hidden">
+              <div className="h-2 w-full bg-[#EFEAE0] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#E07A38] rounded-full transition-all duration-500 ease-out"
+                  className="h-full bg-[#D97736] rounded-full transition-all duration-500 ease-out"
                   style={{ width: `${Math.min(100, Math.max(0, parseFloat(rate)))}%` }}
                 />
               </div>
             </div>
             <Link
               to="/student/assignments"
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 text-xs font-bold px-4 py-2 rounded-xl bg-[#E07A38] hover:bg-[#C96524] text-white shadow-xs transition active:scale-95 shrink-0 self-start sm:self-center"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 text-xs font-bold px-4 py-2 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white shadow-xs transition active:scale-95 shrink-0 self-start sm:self-center"
             >
               <span>My Tasks</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -521,7 +521,7 @@ export default function StudentDashboardPage() {
 
                       <div className="flex items-center justify-end sm:justify-start gap-2 shrink-0 self-end sm:self-center">
                         {a.submitted ? (
-                          <span className="text-xs font-semibold text-[#4E7A5E] dark:text-emerald-400 bg-[#EEF5F0] dark:bg-emerald-950/40 px-3 py-1 rounded-lg border border-[#C5DBCC] dark:border-emerald-800">
+                          <span className="text-xs font-semibold text-[#3F7A5E] dark:text-emerald-400 bg-[#EEF5F0] dark:bg-emerald-950/40 px-3 py-1 rounded-lg border border-[#C5DBCC] dark:border-emerald-800">
                             ✓ Submitted
                           </span>
                         ) : a.is_locked ? (
@@ -633,12 +633,12 @@ export default function StudentDashboardPage() {
                   const rank = index + 1;
                   const medalBorder =
                     rank === 1
-                      ? "border-[#E07A38]/50 bg-[#FDF1E8]/60 text-[#1E242B]"
+                      ? "border-[#D97736]/50 bg-[#FDF1E8]/60 text-[#1F242B]"
                       : rank === 2
-                      ? "border-[#C5DBCC] bg-[#EEF5F0]/60 text-[#1E242B]"
+                      ? "border-[#C5DBCC] bg-[#EEF5F0]/60 text-[#1F242B]"
                       : rank === 3
-                      ? "border-[#E2D9C8] bg-[#EFE9DD]/60 text-[#1E242B]"
-                      : "border-[#E2D9C8] bg-[#FFFFFF] text-[#5C6470]";
+                      ? "border-[#E5DEC9] bg-[#EFEAE0]/60 text-[#1F242B]"
+                      : "border-[#E5DEC9] bg-[#FFFFFF] text-[#5A626A]";
 
                   const placeBadge =
                     rank === 1
@@ -664,8 +664,8 @@ export default function StudentDashboardPage() {
                       title={`View ${entry.student_name}'s profile`}
                       className={`p-3 rounded-xl text-xs flex flex-col gap-2 border transition-all cursor-pointer ${medalBorder} ${
                         entry.is_current_user
-                          ? "ring-2 ring-[#E07A38]/50 shadow-xs"
-                          : "hover:border-[#E07A38]/60 hover:shadow-xs"
+                          ? "ring-2 ring-[#D97736]/50 shadow-xs"
+                          : "hover:border-[#D97736]/60 hover:shadow-xs"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -673,12 +673,12 @@ export default function StudentDashboardPage() {
                           <span
                             className={`px-2 py-0.5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 ${
                               rank === 1
-                                ? "bg-[#E07A38] text-white"
+                                ? "bg-[#D97736] text-white"
                                 : rank === 2
-                                ? "bg-[#4E7A5E] text-white"
+                                ? "bg-[#3F7A5E] text-white"
                                 : rank === 3
-                                ? "bg-[#EFE9DD] text-[#1E242B] border border-[#E2D9C8]"
-                                : "bg-[#F7F3EB] text-[#5C6470]"
+                                ? "bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9]"
+                                : "bg-[#F7F4EE] text-[#5A626A]"
                             }`}
                           >
                             {placeBadge}
@@ -732,7 +732,7 @@ export default function StudentDashboardPage() {
                 {gamify.recent_transactions.slice(0, 5).map((t) => (
                   <li key={t.id} className="py-2 flex items-center justify-between">
                     <span className="truncate max-w-[160px] text-neutral-700 dark:text-neutral-300">{t.description || t.reason}</span>
-                    <span className={`font-bold tabular-nums font-mono ${t.amount >= 0 ? "text-[#4E7A5E] dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                    <span className={`font-bold tabular-nums font-mono ${t.amount >= 0 ? "text-[#3F7A5E] dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                       {t.amount > 0 ? `+${t.amount}` : t.amount} ⭐
                     </span>
                   </li>
