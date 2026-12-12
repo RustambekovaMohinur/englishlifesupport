@@ -250,7 +250,7 @@ export default function TeacherLayout() {
         </header>
 
         {/* Desktop Header (lg:flex) */}
-        <header className="hidden items-center justify-between border-b border-[#E8DFD3] dark:border-white/[0.08] bg-[#F5EFE6]/95 dark:bg-[#111827]/90 backdrop-blur-md px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
+        <header className="hidden items-center justify-between border-b border-[#E7DEC8] bg-[#F5EFE6] px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-zinc-400">
               Examiner Desk / Teacher Portal

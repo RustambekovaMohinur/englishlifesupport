@@ -72,10 +72,17 @@ export const tokenStorage = {
 };
 
 function resolveApiBaseUrl(): { rawUrl: string; baseUrl: string } {
+  const isLocalHost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+  const defaultFallback = isLocalHost
+    ? "http://127.0.0.1:8000"
+    : "https://englishlifesupport-4ojx.onrender.com";
+
   const envUrl = (
     import.meta.env?.VITE_API_BASE_URL ||
     import.meta.env?.VITE_API_URL ||
-    "https://englishlifesupport-4ojx.onrender.com"
+    defaultFallback
   ).trim().replace(/\/+$/, "");
 
   let baseUrl: string;
@@ -104,7 +111,7 @@ export const API_BASE_URL = RESOLVED_API_BASE_URL;
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json", ...(tokenStorage.getAccess() ? { Authorization: `Bearer ${tokenStorage.getAccess()}` } : {}) },
-  timeout: 30000,
+  timeout: 15000,
 });
 
 api.interceptors.request.use((config) => {

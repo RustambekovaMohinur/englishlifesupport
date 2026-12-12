@@ -9,37 +9,37 @@
     max-width: 100vw;
   }
   body {
-    @apply bg-[#FAF7F2] dark:bg-[#0B0F19] text-[#1F2937] dark:text-zinc-100 antialiased;
+    @apply bg-[#FAF7F2] text-[#1F2937] antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply tracking-[-0.02em] text-[#1F2937] dark:text-white;
+    @apply tracking-[-0.02em] text-[#1F2937];
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FF8C42] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#F07828] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FF8C42] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#F07828] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#E8DFD3] dark:border-white/[0.1] bg-white dark:bg-zinc-800/80 px-4 py-2.5 text-sm font-medium text-[#1F2937] dark:text-zinc-200 shadow-xs transition-all hover:bg-[#F5EFE6] dark:hover:bg-zinc-700/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] px-4 py-2.5 text-sm font-medium text-[#1F2937] transition-colors hover:bg-[#F5EFE6] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-red-700 active:scale-[0.98];
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-red-700 active:scale-[0.99];
   }
   .card {
-    @apply rounded-2xl border border-[#EAE3D9] dark:border-[#1e2535] bg-white dark:bg-[#161B22] p-5 shadow-[0_1px_2px_rgba(31,41,55,0.04),0_4px_14px_rgba(31,41,55,0.03)] dark:shadow-[0_0_0_1px_rgba(255,140,66,0.06),0_8px_32px_rgba(0,0,0,0.5)];
+    @apply rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-5 sm:p-6 shadow-[0_1px_2px_rgba(31,41,55,0.03)];
   }
   .card-glow {
-    @apply rounded-2xl border border-[#EAE3D9] dark:border-[#2a3347] bg-white dark:bg-[#161B22] p-5 shadow-[0_1px_3px_rgba(31,41,55,0.05),0_6px_18px_rgba(31,41,55,0.03)] dark:shadow-[0_0_0_1px_rgba(255,140,66,0.12),0_8px_32px_rgba(0,0,0,0.45)];
+    @apply rounded-2xl border border-[#E7DEC8] bg-[#FFFFFF] p-5 sm:p-6 shadow-[0_1px_3px_rgba(31,41,55,0.04)];
   }
   .input {
-    @apply w-full min-h-[44px] rounded-xl border border-[#E5DDD1] dark:border-zinc-700 bg-white dark:bg-[#0D1117] px-3.5 py-2.5 text-sm text-[#1F2937] dark:text-zinc-100 shadow-xs outline-none transition focus:border-[#FF8C42] focus:ring-2 focus:ring-[#FF8C42]/20 dark:focus:ring-[#FF8C42]/30;
+    @apply w-full min-h-[44px] rounded-xl border border-[#E7DEC8] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#1F2937] outline-none transition-colors focus:border-[#FF8C42] focus:ring-2 focus:ring-[#FF8C42]/20;
   }
   select.input option, option {
-    @apply bg-white dark:bg-[#0D1117] text-[#1F2937] dark:text-zinc-100;
+    @apply bg-[#FFFFFF] text-[#1F2937];
   }
   .label {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#4B5563] dark:text-zinc-400;
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#6B7280];
   }
   .badge {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium font-mono tabular-nums;

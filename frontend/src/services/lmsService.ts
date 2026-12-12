@@ -77,9 +77,9 @@ export const getTeacherDashboard = (group_id?: string) => {
   if (group_id && group_id.trim() !== "") {
     params.group_id = group_id.trim();
   }
-  return api.get<TeacherDashboard>("/dashboard/teacher", { params }).then((r) => r.data);
+  return cachedGet<TeacherDashboard>("/dashboard/teacher", params, 60_000);
 };
-export const getStudentDashboard = () => cachedGet<StudentDashboard>("/dashboard/student");
+export const getStudentDashboard = () => cachedGet<StudentDashboard>("/dashboard/student", undefined, 60_000);
 
 // --- Students (teacher) ---
 export interface StudentQuery {

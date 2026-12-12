@@ -265,7 +265,7 @@ export default function StudentLayout() {
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Tablet & Mobile Header (lg:hidden) */}
         {!isSubmitPage && (
-          <header className="flex h-16 items-center justify-between gap-2 border-b border-[#E8DFD3] dark:border-white/[0.08] bg-[#F5EFE6]/95 dark:bg-[#111827]/90 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
+          <header className="flex h-16 items-center justify-between gap-2 border-b border-[#E7DEC8] bg-[#F5EFE6] px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
             <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
               <button
                 type="button"
@@ -310,7 +310,7 @@ export default function StudentLayout() {
         )}
 
         {/* Desktop Header (lg:flex) */}
-        <header className="hidden items-center justify-between border-b border-[#E8DFD3] dark:border-white/[0.08] bg-[#F5EFE6]/95 dark:bg-[#111827]/90 backdrop-blur-md px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
+        <header className="hidden items-center justify-between border-b border-[#E7DEC8] bg-[#F5EFE6] px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-zinc-400">
               Student Portal
