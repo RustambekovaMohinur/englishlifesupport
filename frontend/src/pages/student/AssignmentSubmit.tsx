@@ -59,6 +59,8 @@ import {
 import { AssignmentForStudent, SubmissionOut } from "@/types";
 import { AIFeedbackCard } from "@/components/AIFeedbackCard";
 import { HtmlTaskSplitView } from "@/components/HtmlTaskSplitView";
+import { ListeningExamPlayer } from "@/components/ListeningExamPlayer";
+import { ExplanationVideoCard } from "@/components/ExplanationVideoCard";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 import { TopicSpinWheel } from "@/components/TopicSpinWheel";
 import { safeCompressImage, compressImage, compressImages, fileToBase64, base64ToFile } from "@/utils/imageCompressor";
@@ -1106,51 +1108,79 @@ export default function StudentAssignmentSubmitPage() {
 
           {/* Teacher Attached File or Audio Player */}
           {assignment.file_url && (
-            <div className="p-4 bg-brand-50/60 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 rounded-xl space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
-                    {isAudioFile ? <Volume2 className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-brand-900 dark:text-brand-200">
-                      {isAudioFile
-                        ? "Listening / Speaking Audio Prompt"
-                        : isHtmlTaskFile
-                          ? "Interactive Split-Screen Writing Task (HTML)"
-                          : "Attached Homework Document"}
-                    </p>
-                    <p className="text-xs text-brand-700 dark:text-brand-300 truncate">
-                      {assignment.file_original_name}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {isHtmlTaskFile && activeTab !== "text" && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("text")}
-                      className="btn-sm bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition"
-                    >
-                      Open Split-Screen Workspace
-                    </button>
-                  )}
-                  <FileDownloadButton
-                    url={assignment.file_url}
-                    filename={assignment.file_original_name}
-                    className="btn-sm btn-primary text-xs shrink-0"
-                  >
-                    Download File
-                  </FileDownloadButton>
-                </div>
-              </div>
+            (() => {
+              const isListeningExam =
+                Boolean(isAudioFile) &&
+                (assignment.sequence_track === "listening" || /\blisten/i.test(assignment.title || ""));
 
-              {isAudioFile && (
-                <div className="pt-2 border-t border-brand-200/60 dark:border-brand-800/60">
-                  <AuthenticatedAudio url={assignment.file_url} className="w-full" />
+              if (isListeningExam) {
+                return (
+                  <ListeningExamPlayer
+                    assignmentId={assignment.id}
+                    audioUrl={assignment.file_url}
+                    fileName={assignment.file_original_name}
+                    isAlreadySubmitted={Boolean(existingSubmission)}
+                  />
+                );
+              }
+
+              return (
+                <div className="p-4 bg-[#FAF7F2] border border-[#E7DEC8] rounded-xl space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#F5EFE6] text-[#FF8C42] flex items-center justify-center shrink-0">
+                        {isAudioFile ? <Volume2 className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#1F2937]">
+                          {isAudioFile
+                            ? "Listening / Speaking Audio Prompt"
+                            : isHtmlTaskFile
+                              ? "Interactive Split-Screen Writing Task (HTML)"
+                              : "Attached Homework Document"}
+                        </p>
+                        <p className="text-xs text-[#6B7280] truncate">
+                          {assignment.file_original_name}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isHtmlTaskFile && activeTab !== "text" && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("text")}
+                          className="btn-sm bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition"
+                        >
+                          Open Split-Screen Workspace
+                        </button>
+                      )}
+                      <FileDownloadButton
+                        url={assignment.file_url}
+                        filename={assignment.file_original_name}
+                        className="btn-sm btn-primary text-xs shrink-0"
+                      >
+                        Download File
+                      </FileDownloadButton>
+                    </div>
+                  </div>
+
+                  {isAudioFile && (
+                    <div className="pt-2 border-t border-[#E7DEC8]">
+                      <AuthenticatedAudio url={assignment.file_url} className="w-full" />
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()
+          )}
+
+          {/* Teacher Explanation Video (Authenticated B2 Stream, Unlocked After Submission) */}
+          {assignment.has_explanation_video && (
+            <ExplanationVideoCard
+              assignmentId={assignment.id}
+              videoName={assignment.explanation_video_name}
+              unlocked={Boolean(existingSubmission || assignment.explanation_video_unlocked)}
+            />
           )}
 
           {/* Teacher Attached Images Gallery */}

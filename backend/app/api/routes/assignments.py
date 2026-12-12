@@ -159,6 +159,103 @@ async def _get_assignment_with_relations(db: AsyncSession, assignment_id: uuid.U
     return (await db.execute(query)).scalars().first()
 
 
+def _extract_explanation_video_meta(description: str | Assignment | None) -> dict | None:
+    """Extracts Backblaze B2 explanation video metadata stored in assignment.description JSON."""
+    if description is not None and not isinstance(description, str):
+        description = getattr(description, "description", None)
+    raw_desc = (description or "").strip()
+    if not (raw_desc.startswith("[") or raw_desc.startswith("{")):
+        return None
+    try:
+        parsed = json.loads(raw_desc)
+        blocks = parsed if isinstance(parsed, list) else [parsed]
+        for blk in blocks:
+            if isinstance(blk, dict) and blk.get("explanation_video_path"):
+                return {
+                    "path": str(blk.get("explanation_video_path")),
+                    "name": str(blk.get("explanation_video_name") or "explanation.mp4"),
+                    "content_type": str(blk.get("explanation_video_content_type") or "video/mp4"),
+                }
+    except Exception:
+        pass
+    return None
+
+
+def _embed_explanation_video_in_description(
+    description: str,
+    video_path: str,
+    video_name: str,
+    content_type: str,
+) -> str:
+    """Persists explanation video B2 metadata cleanly inside assignment.description JSON."""
+    raw_desc = (description or "").strip()
+    blocks: list[dict] = []
+    if raw_desc.startswith("["):
+        try:
+            parsed = json.loads(raw_desc)
+            if isinstance(parsed, list):
+                blocks = [b for b in parsed if isinstance(b, dict)]
+        except Exception:
+            blocks = []
+    elif raw_desc.startswith("{"):
+        try:
+            parsed = json.loads(raw_desc)
+            if isinstance(parsed, dict):
+                blocks = [parsed]
+        except Exception:
+            blocks = []
+    elif raw_desc:
+        blocks = [{"type": "reading", "content": raw_desc}]
+
+    updated = False
+    for blk in blocks:
+        if blk.get("type") == "explanation_video" or blk.get("explanation_video_path"):
+            blk["explanation_video_path"] = video_path
+            blk["explanation_video_name"] = video_name
+            blk["explanation_video_content_type"] = content_type
+            updated = True
+            break
+
+    if not updated:
+        blocks.append({
+            "type": "explanation_video",
+            "explanation_video_path": video_path,
+            "explanation_video_name": video_name,
+            "explanation_video_content_type": content_type,
+        })
+
+    return json.dumps(blocks)
+
+
+def _detect_sequence_track(assignment: Assignment | str) -> tuple[str | None, int | None]:
+    """
+    Detects whether an assignment is part of a numbered Reading or Listening test sequence
+    (e.g., 'Reading Passage 1', 'Reading Test 2', 'Listening Test 1', 'Listening 2').
+    Returns (track_name, sequence_number) or (None, None).
+    """
+    import re as _re
+    if isinstance(assignment, str):
+        title = assignment.strip()
+    else:
+        title = (getattr(assignment, "title", None) or "").strip()
+    lower = title.lower()
+
+    track: str | None = None
+    if any(k in lower for k in ("listening", "listen")):
+        track = "listening"
+    elif any(k in lower for k in ("reading", "passage")):
+        track = "reading"
+
+    if not track:
+        return None, None
+
+    match = _re.search(r"(?:test|passage|part|unit|day|#|listening|reading)\s*(\d+)\b", lower)
+    if not match:
+        match = _re.search(r"\b(\d+)\b", lower)
+    seq_num = int(match.group(1)) if match else None
+    return track, seq_num
+
+
 def _extract_embedded_html(description: str | None) -> str | None:
     """Returns embedded full UTF-8 HTML task content stored permanently in PostgreSQL description JSON, if any."""
     raw_desc = (description or "").strip()
@@ -321,6 +418,8 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
     assign_unlock = getattr(assignment, "unlock_at", None)
     is_locked_calc = bool(assign_unlock and now_chk < ensure_utc(assign_unlock))
     mock_meta = _extract_mock_meta(assignment)
+    video_meta = _extract_explanation_video_meta(assignment.description)
+    seq_track, seq_num = _detect_sequence_track(assignment)
 
     has_embedded_html = bool(_extract_embedded_html(assignment.description))
     resolved_file_url = f"/api/assignments/{assignment.id}/file" if (assignment.file_path or has_embedded_html) else None
@@ -353,6 +452,10 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
         target_student_ids=mock_meta["target_student_ids"],
         parent_notification_sent=bool(parent_notifs_count > 0),
         parent_notifications_sent_count=parent_notifs_count,
+        has_explanation_video=bool(video_meta),
+        explanation_video_name=video_meta["name"] if video_meta else None,
+        sequence_track=seq_track,
+        sequence_number=seq_num,
     )
 
 
@@ -899,8 +1002,40 @@ async def _build_student_assignments(
                         prereq_title = prereq.title if prereq else "previous assignment"
                         lock_reason = f"Locked: Complete '{prereq_title}' to unlock"
             else:
-                is_locked = False
-                lock_reason = None
+                # Sequential 1 -> 2 -> 3 progression specifically for numbered Reading & Listening tests
+                # (strictly per-student; Test 1 is unlocked initially, Test N unlocks after Test N-1 is submitted)
+                seq_track_cur, seq_num_cur = _detect_sequence_track(assignment)
+                if seq_track_cur in ("reading", "listening") and seq_num_cur is not None and seq_num_cur > 1:
+                    same_track_prev = [
+                        cand for cand in assign_map.values()
+                        if cand.id != assignment.id
+                        and (getattr(cand, "cycle_number", 1) or 1) == assign_cycle
+                        and _detect_sequence_track(cand)[0] == seq_track_cur
+                        and _detect_sequence_track(cand)[1] is not None
+                        and _detect_sequence_track(cand)[1] < seq_num_cur
+                    ]
+                    if same_track_prev:
+                        same_track_prev.sort(key=lambda c: _detect_sequence_track(c)[1] or 0)
+                        prev_test = same_track_prev[-1]
+                        prev_ovr = override_map.get(prev_test.id)
+                        prev_done = (
+                            prev_test.id in submitted_assign_ids
+                            or (prev_ovr and (prev_ovr.is_unlocked or getattr(prev_ovr, "is_exempted", False)))
+                        )
+                        if not prev_done:
+                            is_locked = True
+                            prereq_id = prev_test.id
+                            prereq = prev_test
+                            lock_reason = f"Locked: Complete '{prev_test.title}' first to unlock"
+                        else:
+                            is_locked = False
+                            lock_reason = None
+                    else:
+                        is_locked = False
+                        lock_reason = None
+                else:
+                    is_locked = False
+                    lock_reason = None
 
         # Check time-based / curriculum-offset release (respects teacher unlock/exemption override!)
         if not is_locked and submission is None and not is_ovr_unlocked and not is_ovr_exempted:
@@ -956,6 +1091,8 @@ async def _build_student_assignments(
                 detailed_status = "COMPLETED_ON_TIME"
 
         mock_meta = _extract_mock_meta(assignment)
+        exp_video = _extract_explanation_video_meta(assignment.description)
+        seq_track, seq_num = _detect_sequence_track(assignment)
         has_embedded_html = bool(_extract_embedded_html(assignment.description))
         result.append(
             AssignmentForStudent(
@@ -986,6 +1123,11 @@ async def _build_student_assignments(
                 is_writing_mock=mock_meta["is_writing_mock"],
                 mock_task_type=mock_meta["mock_task_type"],
                 target_student_ids=mock_meta["target_student_ids"],
+                has_explanation_video=bool(exp_video),
+                explanation_video_name=exp_video["name"] if exp_video else None,
+                explanation_video_unlocked=bool(exp_video and submission is not None),
+                sequence_track=seq_track,
+                sequence_number=seq_num,
                 lock_reason=lock_reason,
                 is_exempted=is_ovr_exempted,
                 unlocked_by_teacher=is_ovr_unlocked,
@@ -1272,6 +1414,96 @@ async def download_assignment_file(
         media_type=media_type,
         filename=assignment.file_original_name or "assignment_file",
         content_disposition_type="inline" if is_previewable else "attachment",
+    )
+
+
+@router.post("/{assignment_id}/explanation-video", response_model=AssignmentOut, dependencies=[Depends(require_teacher)])
+@teacher_assignments_router.post("/{assignment_id}/explanation-video", response_model=AssignmentOut, dependencies=[Depends(require_teacher)], include_in_schema=False)
+async def upload_assignment_explanation_video(
+    assignment_id: uuid.UUID,
+    video: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    """
+    Teacher-only: compresses and uploads an explanation video to Backblaze B2 storage.
+    Stored privately and streamed ONLY after student submission via GET /{assignment_id}/explanation-video.
+    """
+    from app.utils.files import save_explanation_video
+
+    assignment = await _get_assignment_with_relations(db, assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+
+    rel_path, orig_name, content_type, _size = await save_explanation_video(video, assignment.group_id, db=db)
+    assignment.description = _embed_explanation_video_in_description(
+        assignment.description,
+        rel_path,
+        orig_name,
+        content_type,
+    )
+    await db.commit()
+    assignment = await _get_assignment_with_relations(db, assignment_id)
+    sub_count = (
+        await db.execute(select(func.count()).select_from(Submission).where(Submission.assignment_id == assignment.id))
+    ).scalar_one()
+    group_name = assignment.group.name if assignment.group else ""
+    return _assignment_to_out(assignment, group_name, sub_count, [])
+
+
+@router.get("/{assignment_id}/explanation-video")
+@teacher_assignments_router.get("/{assignment_id}/explanation-video", include_in_schema=False)
+async def stream_assignment_explanation_video(
+    assignment_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Authenticated & Gated Explanation Video Streaming:
+    - Teachers/Admins can always preview.
+    - Students MUST belong to the assignment's group AND have submitted the assignment first
+      (403 Forbidden before submission — zero early answer leaks, zero raw public URLs).
+    """
+    assignment = (await db.execute(select(Assignment).where(Assignment.id == assignment_id))).scalar_one_or_none()
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+
+    exp_video = _extract_explanation_video_meta(assignment.description)
+    if not exp_video:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No explanation video uploaded for this assignment")
+
+    if current_user.role == UserRole.STUDENT:
+        student_profile = (
+            await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+        ).scalar_one_or_none()
+        if not _is_student_allowed_for_assignment(assignment, student_profile):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+        has_sub = (
+            await db.execute(
+                select(Submission.id).where(
+                    Submission.assignment_id == assignment.id,
+                    Submission.student_id == student_profile.id,
+                    Submission.is_archived.is_(False),
+                ).limit(1)
+            )
+        ).scalar_one_or_none()
+        if has_sub is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Submit your assignment first to unlock the teacher explanation video.",
+            )
+
+    path = await resolve_submission_file_async(
+        exp_video["path"],
+        db=db,
+        fallback_name=exp_video["name"],
+    )
+    return FileResponse(
+        path=path,
+        media_type=exp_video["content_type"] or "video/mp4",
+        filename=exp_video["name"] or "explanation.mp4",
+        content_disposition_type="inline",
     )
 
 

@@ -5,7 +5,7 @@ import { EmptyState, LoadingRows, useConfirm, FileDownloadButton, Spinner } from
 import { AssignmentDiscussionDrawer } from "@/components/AssignmentDiscussionDrawer";
 import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
 import { SpinPromptsManagerModal } from "@/components/SpinPromptsManagerModal";
-import { createAssignment, deleteAssignment, listAssignments, listGroups, updateAssignmentInPlace, notifyParentsMissingHomework } from "@/services/lmsService";
+import { createAssignment, deleteAssignment, listAssignments, listGroups, updateAssignmentInPlace, notifyParentsMissingHomework, uploadAssignmentExplanationVideo } from "@/services/lmsService";
 import { AssignmentOut, Group } from "@/types";
 import { compressImage } from "@/utils/imageCompressor";
 
@@ -81,6 +81,26 @@ export default function AssignmentsPage() {
   const [showBuilder, setShowBuilder] = useState(false);
   const [discussionAssignment, setDiscussionAssignment] = useState<AssignmentOut | null>(null);
   const [alertingAssignmentId, setAlertingAssignmentId] = useState<string | null>(null);
+  const [uploadingVideoId, setUploadingVideoId] = useState<string | null>(null);
+
+  async function handleUploadExplanationVideo(a: AssignmentOut, file: File | null) {
+    if (!file) return;
+    setUploadingVideoId(a.id);
+    const toastId = toast.loading("Video siqilmoqda va Backblaze B2 ga yuklanmoqda...");
+    try {
+      const res = await uploadAssignmentExplanationVideo(a.id, file);
+      const mb = (res.compressed_size_bytes / (1024 * 1024)).toFixed(1);
+      toast.success(`Video tahlil saqlandi (${mb} MB). O'quvchilarga faqat topshirgandan keyin ochiladi.`, {
+        id: toastId,
+        duration: 5000,
+      });
+      refresh();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail ?? "Video tahlilni yuklab bo'lmadi", { id: toastId });
+    } finally {
+      setUploadingVideoId(null);
+    }
+  }
 
   async function handleAlertParents(a: AssignmentOut) {
     setAlertingAssignmentId(a.id);
@@ -1355,6 +1375,19 @@ export default function AssignmentsPage() {
                       {a.target_student_ids && a.target_student_ids.length > 0 ? ` (${a.target_student_ids.length} students)` : ""}
                     </span>
                   )}
+                  {Boolean(a.has_explanation_video) && (
+                    <span
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F5EFE6] text-[#1F2937] border border-[#E7DEC8] flex items-center gap-1"
+                      title={a.explanation_video_name || "Explanation video attached"}
+                    >
+                      🎬 Explanation Video
+                    </span>
+                  )}
+                  {a.sequence_track && a.sequence_number != null && (
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[#1F2937] border border-[#E7DEC8]">
+                      {a.sequence_track === "listening" ? "🎧 Listening" : "📖 Reading"} #{a.sequence_number}
+                    </span>
+                  )}
                   {Boolean(a.parent_notification_sent || (a.parent_notifications_sent_count ?? 0) > 0) && (
                     <span
                       className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 flex items-center gap-1 shadow-2xs"
@@ -1393,8 +1426,34 @@ export default function AssignmentsPage() {
                 </div>
               </div>
 
-              {/* Action Buttons: Q&A Discussion, Edit, View Submissions, Delete */}
+              {/* Action Buttons: Q&A Discussion, Explanation Video, Edit, View Submissions, Delete */}
               <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto self-end sm:self-center shrink-0">
+                <label
+                  className={`btn-secondary text-xs px-2.5 py-1.5 min-h-[36px] flex items-center gap-1 font-semibold cursor-pointer border-[#E7DEC8] bg-[#FAF7F2] hover:bg-[#F5EFE6] text-[#1F2937] ${
+                    uploadingVideoId === a.id ? "opacity-60 pointer-events-none" : ""
+                  }`}
+                  title="Upload compressed explanation video to Backblaze B2 (unlocks for students only after submission)"
+                >
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv,.m4v"
+                    className="hidden"
+                    disabled={uploadingVideoId === a.id}
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] || null;
+                      e.target.value = "";
+                      handleUploadExplanationVideo(a, picked);
+                    }}
+                  />
+                  {uploadingVideoId === a.id ? (
+                    <>
+                      <Spinner className="w-3.5 h-3.5" />
+                      <span>Uploading...</span>
+                    </>
+                  ) : (
+                    <span>{a.has_explanation_video ? "🎬 Replace Video" : "🎬 Add Video"}</span>
+                  )}
+                </label>
                 <button
                   type="button"
                   disabled={alertingAssignmentId === a.id}

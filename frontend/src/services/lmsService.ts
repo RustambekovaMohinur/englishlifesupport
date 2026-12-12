@@ -264,6 +264,26 @@ export const listMyAssignments = () => cachedGet<AssignmentForStudent[]>("/assig
 export const listPastDeadlineAssignments = () =>
   cachedGet<AssignmentForStudent[]>("/assignments/past-deadlines");
 
+export const uploadAssignmentExplanationVideo = (assignmentId: string, video: File) => {
+  const formData = new FormData();
+  formData.append("video", video);
+  return api
+    .post<{
+      success: boolean;
+      assignment_id: string;
+      has_explanation_video: boolean;
+      explanation_video_name: string;
+      compressed_size_bytes: number;
+    }>(`/assignments/${assignmentId}/explanation-video`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 300000,
+    })
+    .then((r) => {
+      apiCache.invalidate("/assignments");
+      return r.data;
+    });
+};
+
 
 // --- Submissions ---
 export interface SubmissionQuery {

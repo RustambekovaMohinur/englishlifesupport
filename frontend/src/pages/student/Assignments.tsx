@@ -272,6 +272,16 @@ export default function StudentAssignmentsPage() {
 
           {/* Metadata: files, vocab, stars */}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+            {a.sequence_track && a.sequence_number != null && (
+              <span className="inline-flex items-center gap-1 text-[#1F2937] bg-[#F5EFE6] px-2 py-0.5 rounded-md font-semibold border border-[#E7DEC8]">
+                {a.sequence_track === "listening" ? "🎧 Listening" : "📖 Reading"} Test {a.sequence_number}
+              </span>
+            )}
+            {a.has_explanation_video && (
+              <span className="inline-flex items-center gap-1 text-[#1F2937] bg-[#FAF7F2] px-2 py-0.5 rounded-md font-medium border border-[#E7DEC8]">
+                🎬 {a.explanation_video_unlocked || a.submission_status ? "Video tahlil ochiq" : "Video tahlil (topshirgach ochiladi)"}
+              </span>
+            )}
             {(a.is_writing_mock || /\.(html?)$/i.test(a.file_original_name || "")) && (
               <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-md font-extrabold border border-rose-200 dark:border-rose-800/70">
                 📝 IELTS WRITING MOCK · CDI {a.mock_task_type === "task2" ? "(Task 2)" : "(Task 1)"}

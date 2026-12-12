@@ -442,6 +442,10 @@ export interface AssignmentOut {
   target_student_ids?: string[];
   parent_notification_sent?: boolean;
   parent_notifications_sent_count?: number;
+  has_explanation_video?: boolean;
+  explanation_video_name?: string | null;
+  sequence_track?: "reading" | "listening" | string | null;
+  sequence_number?: number | null;
 }
 
 export interface AssignmentForStudent {
@@ -484,6 +488,11 @@ export interface AssignmentForStudent {
   is_suspicious?: boolean;
   similarity_score?: number | null;
   flag_reason?: string | null;
+  has_explanation_video?: boolean;
+  explanation_video_name?: string | null;
+  explanation_video_unlocked?: boolean;
+  sequence_track?: "reading" | "listening" | string | null;
+  sequence_number?: number | null;
 }
 
 export interface AssignmentComment {

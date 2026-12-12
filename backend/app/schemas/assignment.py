@@ -132,6 +132,10 @@ class AssignmentOut(BaseModel):
     is_writing_mock: bool = False
     mock_task_type: str | None = None
     target_student_ids: list[str] = []
+    has_explanation_video: bool = False
+    explanation_video_name: str | None = None
+    sequence_track: str | None = None
+    sequence_number: int | None = None
 
     model_config = {"from_attributes": True}
 
@@ -164,6 +168,11 @@ class AssignmentForStudent(BaseModel):
     is_writing_mock: bool = False
     mock_task_type: str | None = None
     target_student_ids: list[str] = []
+    has_explanation_video: bool = False
+    explanation_video_name: str | None = None
+    explanation_video_unlocked: bool = False
+    sequence_track: str | None = None
+    sequence_number: int | None = None
     lock_reason: str | None = None
     is_exempted: bool = False
     unlocked_by_teacher: bool = False

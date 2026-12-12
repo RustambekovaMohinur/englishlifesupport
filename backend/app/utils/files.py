@@ -890,3 +890,103 @@ async def process_submission_image_concurrent(
     return relative_path, original_name, content_type, total_size, order_index, storage_backend
 
 
+
+
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".mkv", ".m4v"}
+
+
+async def save_explanation_video(
+    file: UploadFile,
+    group_id: uuid.UUID,
+    db: AsyncSession | None = None,
+) -> tuple[str, str, str, int]:
+    """
+    Validates, optionally compresses (via ffmpeg to compact 720p H.264/AAC MP4 if available,
+    with safe fallback), and uploads a teacher explanation video to Backblaze B2 storage.
+    Served exclusively through authenticated/gated backend routes (never raw public URLs).
+    """
+    import asyncio
+    import shutil
+
+    orig_name = Path(file.filename or "explanation.mp4").name
+    _assert_safe_extension(orig_name)
+    ext = Path(orig_name).suffix.lower()
+    raw_ct = (file.content_type or "").lower().split(";")[0].strip()
+    if ext not in ALLOWED_VIDEO_EXTENSIONS and not raw_ct.startswith("video/"):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Only video files (.mp4, .webm, .mov, .mkv) are supported for explanation videos.",
+        )
+    if not ext or ext not in ALLOWED_VIDEO_EXTENSIONS:
+        ext = ".mp4"
+
+    exp_dir = get_upload_root() / "assignments" / str(group_id) / "explanations"
+    exp_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_dest = exp_dir / f"{uuid.uuid4().hex}_raw{ext}"
+    max_video_bytes = max(settings.max_upload_size_bytes, 200 * 1024 * 1024)
+    total_size = 0
+    chunk_size = 1024 * 1024
+
+    with raw_dest.open("wb") as out_file:
+        while chunk := await file.read(chunk_size):
+            total_size += len(chunk)
+            if total_size > max_video_bytes:
+                out_file.close()
+                raw_dest.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail="Explanation video exceeds the 200MB upload limit.",
+                )
+            out_file.write(chunk)
+
+    final_dest = raw_dest
+    final_ct = raw_ct if raw_ct.startswith("video/") else "video/mp4"
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin:
+        compressed_dest = exp_dir / f"{uuid.uuid4().hex}.mp4"
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                ffmpeg_bin,
+                "-y",
+                "-i",
+                str(raw_dest),
+                "-vf",
+                "scale=-2:'min(720,ih)'",
+                "-c:v",
+                "libx264",
+                "-crf",
+                "28",
+                "-preset",
+                "veryfast",
+                "-movflags",
+                "+faststart",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "96k",
+                str(compressed_dest),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            await asyncio.wait_for(proc.wait(), timeout=120.0)
+            if proc.returncode == 0 and compressed_dest.is_file() and compressed_dest.stat().st_size > 0:
+                raw_dest.unlink(missing_ok=True)
+                final_dest = compressed_dest
+                final_ct = "video/mp4"
+                orig_name = f"{Path(orig_name).stem}.mp4"
+            else:
+                compressed_dest.unlink(missing_ok=True)
+        except Exception as comp_exc:
+            logger.warning("ffmpeg compression skipped/failed (%s); storing original video.", comp_exc)
+            compressed_dest.unlink(missing_ok=True)
+
+    final_size = final_dest.stat().st_size
+    relative_path = str(final_dest.relative_to(get_upload_root())).replace("\\", "/")
+
+    if db is not None:
+        data = final_dest.read_bytes()
+        await save_file_blob(db, relative_path, data, final_ct, orig_name)
+
+    return relative_path, orig_name, final_ct, final_size
