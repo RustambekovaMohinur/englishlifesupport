@@ -15,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { Logo, ThemeToggle } from "@/components/ui";
-import { MarqueeTicker } from "@/components/MarqueeTicker";
 import { useAuth } from "@/hooks/useAuth";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { PlatformFeedbackFloatingTrigger } from "@/components/PlatformFeedbackModal";
@@ -74,10 +73,10 @@ export default function TeacherLayout() {
   }, []);
 
   return (
-    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#FBFBFA] dark:bg-[#0B0F19] font-sans antialiased text-zinc-900 dark:text-zinc-100 transition-colors">
+    <div className="flex h-dvh max-h-dvh w-full max-w-full overflow-hidden bg-[#FAF7F2] dark:bg-[#0B0F19] font-sans antialiased text-[#1F2937] dark:text-zinc-100 transition-colors">
       {/* Desktop Sidebar (lg:flex, hidden on tablet and mobile) */}
       <aside
-        className={`hidden flex-col border-r border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
+        className={`hidden flex-col border-r border-[#E8DFD3] dark:border-white/[0.08] bg-[#F5EFE6] dark:bg-[#111827] py-5 lg:flex shrink-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] relative z-40 ${
           isCollapsed ? "w-16 px-2" : "w-64 px-4"
         }`}
       >
@@ -121,12 +120,12 @@ export default function TeacherLayout() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `group relative flex items-center rounded-xl py-2.5 text-sm font-medium transition-all active:scale-[0.98] ${
+                  `group relative flex min-h-[44px] items-center rounded-xl py-2.5 text-sm font-medium transition-all active:scale-[0.98] ${
                     isCollapsed ? "justify-center px-0" : "justify-start px-3 gap-3"
                   } ${
                     isActive
-                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25 font-semibold"
-                      : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white"
+                      ? "bg-[#FF8C42] text-white shadow-sm shadow-[#FF8C42]/25 font-semibold"
+                      : "text-[#4B5563] dark:text-zinc-400 hover:bg-white/80 dark:hover:bg-zinc-800 hover:text-[#1F2937] dark:hover:text-white"
                   }`
                 }
               >
@@ -208,12 +207,12 @@ export default function TeacherLayout() {
       {/* Main Content Area: Viewport-Confined Container */}
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Tablet & Mobile Header (lg:hidden) */}
-        <header className="flex h-16 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#111827]/80 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
+        <header className="flex h-16 items-center justify-between gap-2 border-b border-[#E8DFD3] dark:border-white/[0.08] bg-[#F5EFE6]/95 dark:bg-[#111827]/90 backdrop-blur-md px-3 sm:px-6 lg:hidden shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             <button
               type="button"
               onClick={() => setIsMobileDrawerOpen(true)}
-              className="p-2 -ml-1 rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center -ml-1 rounded-xl text-[#4B5563] dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800 transition active:scale-95 shrink-0"
               title="Open Navigation Menu"
               aria-label="Open Navigation Menu"
             >
@@ -221,21 +220,21 @@ export default function TeacherLayout() {
             </button>
             <Logo className="h-7 w-7 text-xs shrink-0" />
             <div className="min-w-0">
-              <span className="font-bold text-zinc-900 dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[110px] sm:max-w-xs">
+              <span className="font-bold text-[#1F2937] dark:text-white block leading-tight text-sm tracking-tight truncate max-w-[110px] sm:max-w-xs">
                 {user?.full_name || user?.username || "Teacher"}
               </span>
-              <span className="text-[10px] text-zinc-500 dark:text-zinc-400 block truncate">Examiner Desk</span>
+              <span className="text-[10px] text-[#6B7280] dark:text-zinc-400 block truncate">Examiner Desk</span>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSpinPromptsOpen(true)}
-              className="p-1.5 rounded-xl text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition active:scale-95 cursor-pointer"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#D96518] dark:text-amber-300 hover:bg-white/80 dark:hover:bg-zinc-800 transition active:scale-95 cursor-pointer"
               title="Spin Prompts Manager"
               aria-label="Spin Prompts Manager"
             >
-              <span className="text-lg">🎡</span>
+              <span className="text-base">🎡</span>
             </button>
             <ThemeToggle />
             <NavLink
@@ -252,7 +251,7 @@ export default function TeacherLayout() {
             <button
               type="button"
               onClick={() => logout()}
-              className="p-2 rounded-xl text-zinc-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition active:scale-95"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#6B7280] hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition active:scale-95"
               title="Sign Out (Logout)"
               aria-label="Logout"
             >
@@ -262,15 +261,15 @@ export default function TeacherLayout() {
         </header>
 
         {/* Desktop Header (lg:flex) */}
-        <header className="hidden items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#111827]/80 backdrop-blur-md px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
+        <header className="hidden items-center justify-between border-b border-[#E8DFD3] dark:border-white/[0.08] bg-[#F5EFE6]/95 dark:bg-[#111827]/90 backdrop-blur-md px-8 py-3.5 lg:flex shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-zinc-400">
               Examiner Desk / Teacher Portal
             </span>
             <button
               type="button"
               onClick={() => setSpinPromptsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white border border-purple-500 px-3.5 py-1.5 text-xs font-bold transition shadow-xs cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white hover:bg-[#FFF8F2] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1F2937] dark:text-white border border-[#E8DFD3] dark:border-zinc-700 px-3.5 py-1.5 text-xs font-semibold transition shadow-2xs cursor-pointer"
               title="Open Speaking & Writing Spin Prompts Manager"
             >
               <span>🎡</span>
@@ -289,10 +288,10 @@ export default function TeacherLayout() {
                 size="sm"
               />
               <div className="text-left hidden xl:block">
-                <p className="text-xs font-semibold text-zinc-900 dark:text-white leading-tight group-hover:text-brand-600 transition">
+                <p className="text-xs font-semibold text-[#1F2937] dark:text-white leading-tight group-hover:text-[#FF8C42] transition">
                   {user?.full_name || user?.username || "Instructor"}
                 </p>
-                <p className="text-[10px] text-zinc-400 font-mono">
+                <p className="text-[10px] text-[#6B7280] font-mono">
                   {user?.email}
                 </p>
               </div>
@@ -300,19 +299,14 @@ export default function TeacherLayout() {
             <ThemeToggle />
             <button
               onClick={() => logout()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white transition shadow-xs active:scale-95"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E8DFD3] dark:border-white/[0.1] bg-white dark:bg-zinc-800 px-3 py-1.5 text-xs font-medium text-[#1F2937] dark:text-zinc-200 hover:bg-[#FFF8F2] dark:hover:bg-zinc-700 transition shadow-2xs active:scale-95"
               title="Sign out of your account"
             >
-              <LogOut className="h-3.5 w-3.5 text-zinc-500" />
+              <LogOut className="h-3.5 w-3.5 text-[#6B7280]" />
               <span>Logout</span>
             </button>
           </div>
         </header>
-
-        {/* Top Notice & Motivation Running Marquee */}
-        <div className="shrink-0">
-          <MarqueeTicker />
-        </div>
 
         {/* Content Container: Right-aligned ultra-slim stealth scrollbar */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden scroll-container-right p-3 sm:p-6 lg:p-8 pb-28 sm:pb-24 lg:pb-8">

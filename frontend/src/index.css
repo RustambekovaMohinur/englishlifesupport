@@ -9,41 +9,104 @@
     max-width: 100vw;
   }
   body {
-    @apply bg-[#FBFBFA] dark:bg-[#0B0F19] text-zinc-900 dark:text-zinc-100 antialiased;
+    @apply bg-[#FAF7F2] dark:bg-[#0B0F19] text-[#1F2937] dark:text-zinc-100 antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply tracking-[-0.02em] text-zinc-900 dark:text-white;
+    @apply tracking-[-0.02em] text-[#1F2937] dark:text-white;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FF8C42] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#F07828] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-zinc-800/80 px-4 py-2.5 text-sm font-medium text-zinc-700 dark:text-zinc-200 shadow-sm transition-all hover:bg-zinc-50 dark:hover:bg-zinc-700/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#E8DFD3] dark:border-white/[0.1] bg-white dark:bg-zinc-800/80 px-4 py-2.5 text-sm font-medium text-[#1F2937] dark:text-zinc-200 shadow-xs transition-all hover:bg-[#F5EFE6] dark:hover:bg-zinc-700/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-red-700 active:scale-[0.98];
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-red-700 active:scale-[0.98];
   }
   .card {
-    @apply rounded-2xl border border-[#EAE9E5] dark:border-[#1e2535] bg-white dark:bg-[#161B22] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.02)] dark:shadow-[0_0_0_1px_rgba(99,102,241,0.06),0_8px_32px_rgba(0,0,0,0.5)];
+    @apply rounded-2xl border border-[#EAE3D9] dark:border-[#1e2535] bg-white dark:bg-[#161B22] p-5 shadow-[0_1px_2px_rgba(31,41,55,0.04),0_4px_14px_rgba(31,41,55,0.03)] dark:shadow-[0_0_0_1px_rgba(255,140,66,0.06),0_8px_32px_rgba(0,0,0,0.5)];
   }
   .card-glow {
-    @apply rounded-2xl border border-indigo-200/60 dark:border-indigo-800/40 bg-white dark:bg-[#161B22] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.02)] dark:shadow-[0_0_0_1px_rgba(99,102,241,0.15),0_8px_32px_rgba(99,102,241,0.08),0_0_60px_rgba(99,102,241,0.04)];
+    @apply rounded-2xl border border-[#EAE3D9] dark:border-[#2a3347] bg-white dark:bg-[#161B22] p-5 shadow-[0_1px_3px_rgba(31,41,55,0.05),0_6px_18px_rgba(31,41,55,0.03)] dark:shadow-[0_0_0_1px_rgba(255,140,66,0.12),0_8px_32px_rgba(0,0,0,0.45)];
   }
   .input {
-    @apply w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#0D1117] px-3.5 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 shadow-xs outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30;
+    @apply w-full min-h-[44px] rounded-xl border border-[#E5DDD1] dark:border-zinc-700 bg-white dark:bg-[#0D1117] px-3.5 py-2.5 text-sm text-[#1F2937] dark:text-zinc-100 shadow-xs outline-none transition focus:border-[#FF8C42] focus:ring-2 focus:ring-[#FF8C42]/20 dark:focus:ring-[#FF8C42]/30;
   }
   select.input option, option {
-    @apply bg-white dark:bg-[#0D1117] text-zinc-900 dark:text-zinc-100;
+    @apply bg-white dark:bg-[#0D1117] text-[#1F2937] dark:text-zinc-100;
   }
   .label {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400;
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#4B5563] dark:text-zinc-400;
   }
   .badge {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium font-mono tabular-nums;
   }
+}
+
+/* Celebratory Submission Overlay Animations (Snowflakes + Star Reward) */
+@keyframes lms-snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(var(--snow-drift, 24px), 108vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes lms-star-fly {
+  0% {
+    transform: translate3d(0, 28px, 0) scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    transform: translate3d(0, 0, 0) scale(1.15);
+    opacity: 1;
+  }
+  70% {
+    transform: translate3d(0, -14px, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -56px, 0) scale(0.75);
+    opacity: 0;
+  }
+}
+
+@keyframes lms-celebrate-pop {
+  0% {
+    transform: translate3d(0, 16px, 0) scale(0.94);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-lms-snowfall {
+  animation-name: lms-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.animate-lms-star-fly {
+  animation: lms-star-fly 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-lms-celebrate-pop {
+  animation: lms-celebrate-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes marquee {
@@ -124,12 +187,12 @@ html, body, #root, aside, nav, header, .card, main {
               color 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* 1. Light Theme */
+/* 1. Light Theme (Warm 4-Tone Ivory / Cream / White / Warm Orange) */
 .theme-light,
 .theme-light body,
 .theme-light #root {
-  background-color: #F8FAFC !important;
-  color: #0F172A !important;
+  background-color: #FAF7F2 !important;
+  color: #1F2937 !important;
 }
 .theme-light [class*="bg-[#FBFBFA]"],
 .theme-light [class*="dark:bg-[#0B0F19]"] {
@@ -138,22 +201,22 @@ html, body, #root, aside, nav, header, .card, main {
 .theme-light aside,
 .theme-light nav,
 .theme-light header {
-  background: #FFFFFF !important;
-  border-color: #E2E8F0 !important;
-  color: #0F172A !important;
+  background: #F5EFE6 !important;
+  border-color: #E8DFD3 !important;
+  color: #1F2937 !important;
 }
 .theme-light .card {
   background: #FFFFFF !important;
-  border-color: #E2E8F0 !important;
-  color: #0F172A !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05) !important;
+  border-color: #EAE3D9 !important;
+  color: #1F2937 !important;
+  box-shadow: 0 1px 3px 0 rgba(31, 41, 55, 0.05) !important;
 }
 .theme-light input,
 .theme-light select,
 .theme-light textarea {
   background: #FFFFFF !important;
-  border-color: #CBD5E1 !important;
-  color: #0F172A !important;
+  border-color: #E5DDD1 !important;
+  color: #1F2937 !important;
 }
 
 /* 2. Dark Theme */

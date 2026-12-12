@@ -393,10 +393,10 @@ export default function StudentAssignmentsPage() {
             }}
             className={
               isTaskLocked
-                ? "px-3 py-1.5 rounded-xl font-semibold text-xs bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 hover:bg-amber-500/20 flex items-center gap-1.5 transition ml-auto"
+                ? "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#F5EFE6] text-[#92400E] dark:bg-amber-500/10 dark:text-amber-400 border border-[#E8DFD3] dark:border-amber-500/25 flex items-center gap-1.5 transition ml-auto"
                 : isPastDue && !a.submission_status
-                ? "px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-amber-600 hover:bg-amber-500 text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
-                : "px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-blue-600 hover:bg-blue-500 text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
+                ? "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#D96518] hover:bg-[#B45309] text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
+                : "min-h-[40px] px-3.5 py-1.5 rounded-xl font-semibold text-xs bg-[#FF8C42] hover:bg-[#F07828] text-white shadow-xs flex items-center gap-1 transition active:scale-95 ml-auto"
             }
           >
             {isTaskLocked ? (

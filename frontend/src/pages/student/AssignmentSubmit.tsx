@@ -59,6 +59,7 @@ import {
 import { AssignmentForStudent, SubmissionOut } from "@/types";
 import { AIFeedbackCard } from "@/components/AIFeedbackCard";
 import { HtmlTaskSplitView } from "@/components/HtmlTaskSplitView";
+import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 import { TopicSpinWheel } from "@/components/TopicSpinWheel";
 import { safeCompressImage, compressImage, compressImages, fileToBase64, base64ToFile } from "@/utils/imageCompressor";
 import toast from "react-hot-toast";
@@ -699,9 +700,18 @@ export default function StudentAssignmentSubmitPage() {
       } catch {}
 
       const submittedWriting = Boolean((combinedText && combinedText.trim().length > 0) || isHtmlTaskFile);
+      triggerSubmissionCelebration({
+        title: isHtmlTaskFile
+          ? "IELTS Writing Mock Submitted!"
+          : "Awesome work! Assignment Submitted",
+        subtitle: submittedWriting
+          ? "Your AI Examiner feedback, corrections & band report are loading now."
+          : "Your submission has been recorded cleanly.",
+        stars: 10,
+      });
+
       if (submittedWriting && createdSub) {
-        // Stay on page so student immediately sees live AI Writing Feedback (Feedback, Grammar & Vocabulary)
-        // without waiting for teacher approval!
+        // Stay on page so student immediately sees live AI Writing Feedback
         setExistingSubmission(createdSub);
         setAssignment((prev) =>
           prev
@@ -712,14 +722,10 @@ export default function StudentAssignmentSubmitPage() {
               }
             : prev
         );
-        toast.success("Writing submitted! Generating instant AI Feedback, Grammar & Vocabulary...", {
-          id: "submit-success",
-        });
         setTimeout(() => {
           document.getElementById("ai-feedback-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }, 150);
       } else {
-        toast.success("Homework submitted successfully! 🚀", { id: "submit-success" });
         navigate("/student/assignments");
       }
     } catch (err: any) {

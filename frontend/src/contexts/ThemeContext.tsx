@@ -59,11 +59,11 @@ function applyThemeClass(id: string) {
   const root = document.documentElement;
   // Remove all theme classes
   Object.values(THEME_CSS).forEach((cls) => root.classList.remove(cls));
-  const cls = THEME_CSS[id] ?? THEME_CSS["dark"];
+  const cls = THEME_CSS[id] ?? THEME_CSS["light"];
   if (cls && cls !== "theme-default") root.classList.add(cls);
 
-  // Synchronize dark class on <html> for Tailwind's dark: variants
-  if (id === "light") {
+  // Synchronize dark class on <html>: default & light use our warm 4-tone Ivory/Cream/White/Orange palette
+  if (id === "default" || id === "light") {
     root.classList.remove("dark");
   } else {
     root.classList.add("dark");

@@ -512,20 +512,20 @@ export default function AssignmentsPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md shadow-indigo-600/30 border-2 border-indigo-500 flex items-center gap-2 transition-all cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#FF8C42] hover:bg-[#F07828] active:scale-95 text-white shadow-xs flex items-center gap-2 transition-all cursor-pointer"
             onClick={() => setWritingMockOpen(true)}
             title="Create a group-scoped Computer-Delivered IELTS Writing Mock (.html) with instant AI feedback"
           >
-            <span className="text-base">📝</span>
+            <span>📝</span>
             <span>IELTS Writing Mock</span>
           </button>
           <button
             type="button"
-            className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-600 hover:bg-purple-700 active:scale-95 text-white shadow-md shadow-purple-600/30 border-2 border-purple-500 flex items-center gap-2 transition-all cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-[#F5EFE6] dark:bg-zinc-800 dark:hover:bg-zinc-700 active:scale-95 text-[#1F2937] dark:text-white border border-[#E8DFD3] dark:border-zinc-700 shadow-2xs flex items-center gap-2 transition-all cursor-pointer"
             onClick={() => setSpinPromptsOpen(true)}
             title="Manage Speaking Questions & Writing Topics for student spin wheels"
           >
-            <span className="text-base">🎡</span>
+            <span>🎡</span>
             <span>Spin Prompts</span>
           </button>
           <button
