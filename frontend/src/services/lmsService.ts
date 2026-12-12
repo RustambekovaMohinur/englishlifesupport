@@ -344,7 +344,9 @@ export const submitHomework = (
   storage_url?: string | null,
   file_original_name?: string | null,
   tab_switch_count?: number,
-  verification_code?: string | null
+  verification_code?: string | null,
+  blur_count?: number,
+  copy_paste_count?: number
 ) => {
   const formData = new FormData();
   formData.append("assignment_id", String(assignment_id));
@@ -357,6 +359,12 @@ export const submitHomework = (
 
   if (tab_switch_count !== undefined && tab_switch_count > 0) {
     formData.append("tab_switch_count", String(tab_switch_count));
+  }
+  if (blur_count !== undefined && blur_count > 0) {
+    formData.append("blur_count", String(blur_count));
+  }
+  if (copy_paste_count !== undefined && copy_paste_count > 0) {
+    formData.append("copy_paste_count", String(copy_paste_count));
   }
 
   if (verification_code && verification_code.trim()) {
@@ -959,3 +967,68 @@ export const deleteSpinPrompt = (id: string): Promise<void> =>
 
 export const seedDefaultSpinPrompts = (params?: { group_id?: string }): Promise<{ success: boolean; message: string }> =>
   api.post<{ success: boolean; message: string }>("/spin-prompts/seed-defaults", null, { params }).then((r) => r.data);
+
+
+// --- Mistake Bank & AI Practice Generator ---
+export interface StudentMistakeItem {
+  id: string;
+  student_id: string;
+  assignment_id?: string | null;
+  skill: string;
+  topic?: string | null;
+  mistake_text: string;
+  correction_text?: string | null;
+  explanation?: string | null;
+  is_mastered: boolean;
+  practice_count: number;
+  created_at: string;
+}
+
+export interface MistakePracticeQuestion {
+  id: string;
+  mistake_id?: string | null;
+  type: "multiple_choice" | "gap_fill" | "short_fix" | string;
+  prompt: string;
+  options: string[];
+  correct_answer: string;
+  explanation: string;
+}
+
+export const listMyMistakes = (params?: { skill?: string; is_mastered?: boolean }) =>
+  api.get<StudentMistakeItem[]>("/mistake-bank", { params }).then((r) => r.data);
+
+export const createStudentMistake = (body: {
+  skill: string;
+  topic?: string;
+  mistake_text: string;
+  correction_text?: string;
+  explanation?: string;
+  assignment_id?: string;
+}) => api.post<StudentMistakeItem>("/mistake-bank", body).then((r) => r.data);
+
+export const updateStudentMistake = (
+  id: string,
+  body: Partial<{
+    skill: string;
+    topic: string;
+    mistake_text: string;
+    correction_text: string;
+    explanation: string;
+    is_mastered: boolean;
+  }>
+) => api.patch<StudentMistakeItem>(`/mistake-bank/${id}`, body).then((r) => r.data);
+
+export const deleteStudentMistake = (id: string) => api.delete(`/mistake-bank/${id}`);
+
+export const generateMistakeAIPractice = (body?: { mistake_ids?: string[]; count?: number }) =>
+  api
+    .post<{ source: string; questions: MistakePracticeQuestion[] }>("/mistake-bank/practice-ai", body || { count: 5 })
+    .then((r) => r.data);
+
+export const completeMistakeAIPractice = (body: {
+  mastered_mistake_ids: string[];
+  practiced_mistake_ids: string[];
+}) =>
+  api
+    .post<{ updated_count: number; mastered_count: number }>("/mistake-bank/complete-practice", body)
+    .then((r) => r.data);

@@ -41,6 +41,7 @@ const ChatHubPage = lazy(() => import("@/pages/student/ChatHub"));
 const SocialHubPage = lazy(() => import("@/pages/student/SocialHub"));
 const StudentProfilePage = lazy(() => import("@/pages/student/Profile"));
 const StudentPastDeadlinesPage = lazy(() => import("@/pages/student/PastDeadlines"));
+const StudentMistakeBankPage = lazy(() => import("@/pages/student/MistakeBank"));
 const ParentPortalPage = lazy(() => import("@/pages/student/ParentPortal"));
 
 function RootRedirect() {
@@ -93,6 +94,7 @@ export default function App() {
               <Route path="past-deadlines" element={<StudentPastDeadlinesPage />} />
               <Route path="assignments/:assignmentId/submit" element={<StudentAssignmentSubmitPage />} />
               <Route path="vocabulary" element={<StudentWordlistsPage />} />
+              <Route path="mistakes" element={<StudentMistakeBankPage />} />
               <Route path="submissions" element={<StudentSubmissionsPage />} />
               <Route path="results" element={<StudentResultsPage />} />
               <Route path="leaderboard" element={<StudentDashboardPage />} />

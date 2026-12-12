@@ -61,6 +61,7 @@ import { AIFeedbackCard } from "@/components/AIFeedbackCard";
 import { HtmlTaskSplitView } from "@/components/HtmlTaskSplitView";
 import { ListeningExamPlayer } from "@/components/ListeningExamPlayer";
 import { ExplanationVideoCard } from "@/components/ExplanationVideoCard";
+import { InteractiveWorksheetCanvas } from "@/components/InteractiveWorksheetCanvas";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 import { TopicSpinWheel } from "@/components/TopicSpinWheel";
 import { safeCompressImage, compressImage, compressImages, fileToBase64, base64ToFile } from "@/utils/imageCompressor";
@@ -242,18 +243,33 @@ export default function StudentAssignmentSubmitPage() {
   const [externalLink, setExternalLink] = useState("");
   const [textAnswer, setTextAnswer] = useState("");
   const [tabSwitchCount, setTabSwitchCount] = useState<number>(0);
+  const [blurCount, setBlurCount] = useState<number>(0);
+  const [copyPasteCount, setCopyPasteCount] = useState<number>(0);
+  const [activeWorksheetIdx, setActiveWorksheetIdx] = useState<number | null>(null);
   const [selectedSpunPrompt, setSelectedSpunPrompt] = useState<string | null>(null);
 
-  // Tab-switch tracker for submission integrity shield
+  // Non-blocking exam & mock integrity telemetry tracker (tab switches, window blur, copy/paste)
   useEffect(() => {
     function handleVisibilityChange() {
       if (document.hidden) {
         setTabSwitchCount((prev) => prev + 1);
       }
     }
+    function handleWindowBlur() {
+      setBlurCount((prev) => prev + 1);
+    }
+    function handleCopyOrPaste() {
+      setCopyPasteCount((prev) => prev + 1);
+    }
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", handleWindowBlur);
+    document.addEventListener("paste", handleCopyOrPaste);
+    document.addEventListener("copy", handleCopyOrPaste);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("blur", handleWindowBlur);
+      document.removeEventListener("paste", handleCopyOrPaste);
+      document.removeEventListener("copy", handleCopyOrPaste);
     };
   }, []);
 
@@ -678,7 +694,10 @@ export default function StudentAssignmentSubmitPage() {
           directStorageUrl ? null : docFile,
           directStorageUrl,
           directFileName,
-          tabSwitchCount
+          tabSwitchCount,
+          undefined,
+          blurCount,
+          copyPasteCount
         );
 
       let createdSub: SubmissionOut | null = null;
@@ -1183,25 +1202,40 @@ export default function StudentAssignmentSubmitPage() {
             />
           )}
 
-          {/* Teacher Attached Images Gallery */}
+          {/* Teacher Attached Images Gallery + Interactive Worksheet Canvas */}
           {assignment.images && assignment.images.length > 0 && (
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+            <div className="rounded-xl border border-[#E7DEC8] bg-[#FAF7F2] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#1F2937] flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-[#FF8C42]" />
                   Attached Images & Worksheets ({assignment.images.length})
                 </span>
-                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Click to enlarge</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveWorksheetIdx((prev) => (prev === null ? 0 : null))}
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#FF8C42] hover:bg-[#F07828] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <PenTool className="w-3.5 h-3.5" />
+                    {activeWorksheetIdx === null ? "Worksheet ustida chizish" : "Canvasni yopish"}
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {assignment.images.map((img, idx) => (
                   <div
                     key={img.id}
                     onClick={() => {
-                      setLightboxIndex(idx);
-                      setLightboxOpen(true);
+                      if (activeWorksheetIdx !== null) {
+                        setActiveWorksheetIdx(idx);
+                      } else {
+                        setLightboxIndex(idx);
+                        setLightboxOpen(true);
+                      }
                     }}
-                    className="group relative cursor-pointer overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800 aspect-square hover:shadow-md transition-all duration-150"
+                    className={`group relative cursor-pointer overflow-hidden rounded-xl border bg-white aspect-square hover:shadow-md transition-all duration-150 ${
+                      activeWorksheetIdx === idx ? "border-[#FF8C42] ring-2 ring-[#FF8C42]/40" : "border-[#E7DEC8]"
+                    }`}
                   >
                     <AuthenticatedImage
                       url={`/api/assignments/${assignment.id}/images/${img.id}`}
@@ -1210,12 +1244,33 @@ export default function StudentAssignmentSubmitPage() {
                     />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <span className="text-xs font-semibold text-white bg-black/70 px-2.5 py-1 rounded-lg flex items-center gap-1">
-                        <Eye className="w-3.5 h-3.5" /> View
+                        {activeWorksheetIdx !== null ? (
+                          <>
+                            <PenTool className="w-3.5 h-3.5" /> Chizish
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-3.5 h-3.5" /> View
+                          </>
+                        )}
                       </span>
                     </div>
                   </div>
                 ))}
               </div>
+
+              {activeWorksheetIdx !== null && assignment.images[activeWorksheetIdx] && (
+                <div className="pt-2">
+                  <InteractiveWorksheetCanvas
+                    imageUrl={`/api/assignments/${assignment.id}/images/${assignment.images[activeWorksheetIdx].id}`}
+                    imageName={assignment.images[activeWorksheetIdx].original_name}
+                    onAttachCanvasImage={(file) => {
+                      setSubmissionImages((prev) => [...prev, file]);
+                      setActiveTab("files");
+                    }}
+                  />
+                </div>
+              )}
             </div>
           )}
 

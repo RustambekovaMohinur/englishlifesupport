@@ -353,6 +353,8 @@ async def submit_homework(
     file_type: str | None = Form(default=None),
     file_size_bytes: int | None = Form(default=None),
     tab_switch_count: int = Form(default=0),
+    blur_count: int = Form(default=0),
+    copy_paste_count: int = Form(default=0),
     verification_code: str | None = Form(default=None),
     profile: StudentProfile = Depends(get_current_student_profile),
     db: AsyncSession = Depends(get_db),
@@ -820,6 +822,27 @@ async def submit_homework(
                 await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))
     except Exception as gam_exc:
         logger.warning("Non-fatal gamification error during submit_homework for student %s: %s", profile.id, gam_exc)
+
+    # Record non-blocking exam integrity telemetry (tab switches, window blurs, copy/paste attempts)
+    safe_tabs = max(0, int(tab_switch_count or 0))
+    safe_blurs = max(0, int(blur_count or 0))
+    safe_pastes = max(0, int(copy_paste_count or 0))
+    if safe_tabs > 0 or safe_blurs > 0 or safe_pastes > 0:
+        telemetry_parts = []
+        if safe_tabs > 0:
+            telemetry_parts.append(f"{safe_tabs} tab switch")
+        if safe_blurs > 0:
+            telemetry_parts.append(f"{safe_blurs} window blur")
+        if safe_pastes > 0:
+            telemetry_parts.append(f"{safe_pastes} copy/paste")
+        telemetry_summary = "Integrity telemetry: " + ", ".join(telemetry_parts)
+        if submission.flag_reason:
+            if "Integrity telemetry:" not in submission.flag_reason:
+                submission.flag_reason = f"{submission.flag_reason} | {telemetry_summary}"[:500]
+        else:
+            submission.flag_reason = telemetry_summary[:500]
+        if safe_tabs >= 4 or safe_pastes >= 2:
+            submission.is_suspicious = True
 
     # Pre-create/update PENDING AI feedback row BEFORE committing so no expired ORM attributes
     # or lazy-loaded relationships are ever touched after db.commit() (prevents greenlet_spawn errors).

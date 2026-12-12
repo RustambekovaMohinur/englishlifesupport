@@ -61,6 +61,7 @@ from app.models.wordlist import (  # noqa: F401
     WordlistQuizAttempt,
     WordlistSet,
 )
+from app.models.mistake_bank import StudentMistake  # noqa: F401
 
 __all__ = [
     "Base",
@@ -109,4 +110,5 @@ __all__ = [
     "StudyGroup",
     "StudyGroupMember",
     "FileBlob",
+    "StudentMistake",
 ]
