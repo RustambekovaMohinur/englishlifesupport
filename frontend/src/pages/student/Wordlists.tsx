@@ -17,17 +17,18 @@ import { WordlistSetBrief, WordlistSetDetail, WeekendArenaOut } from "@/types";
 import { FlashcardDeck } from "@/components/FlashcardDeck";
 import { VocabularyQuiz } from "@/components/VocabularyQuiz";
 import { MatchPairsGame } from "@/components/MatchPairsGame";
+import { FourStageVocabTrainer } from "@/components/FourStageVocabTrainer";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { EmptyState, LoadingRows } from "@/components/ui";
 
-type StudyMode = "flashcards" | "quiz" | "match";
+type StudyMode = "trainer" | "flashcards" | "quiz" | "match";
 
 export default function StudentWordlistsPage() {
   const [sets, setSets] = useState<WordlistSetBrief[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedSet, setSelectedSet] = useState<WordlistSetDetail | null>(null);
   const [isLoadingDeck, setIsLoadingDeck] = useState(false);
-  const [studyMode, setStudyMode] = useState<StudyMode>("flashcards");
+  const [studyMode, setStudyMode] = useState<StudyMode>("trainer");
   const [arena, setArena] = useState<WeekendArenaOut | null>(null);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function StudentWordlistsPage() {
       .finally(() => setIsLoading(false));
   };
 
-  const handleSelectSet = async (setId: string, mode: StudyMode = "flashcards") => {
+  const handleSelectSet = async (setId: string, mode: StudyMode = "trainer") => {
     setIsLoadingDeck(true);
     setStudyMode(mode);
     try {
@@ -105,46 +106,65 @@ export default function StudentWordlistsPage() {
                 <span>Back to Vocabulary Decks</span>
               </button>
 
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-700/60 select-none overflow-x-auto max-w-full scrollbar-none w-full sm:w-auto justify-start sm:justify-center">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F5EFE6] border border-[#E7DEC8] select-none overflow-x-auto max-w-full scrollbar-none w-full sm:w-auto justify-start sm:justify-center">
+                <button
+                  type="button"
+                  onClick={() => setStudyMode("trainer")}
+                  className={`flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap touch-manipulation ${
+                    studyMode === "trainer"
+                      ? "bg-[#FF8C42] text-white shadow-xs"
+                      : "text-[#1F2937] hover:bg-[#FFFFFF]/70"
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>4-Stage Trainer</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setStudyMode("flashcards")}
-                  className={`flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap touch-manipulation ${
+                  className={`flex items-center gap-1.5 min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap touch-manipulation ${
                     studyMode === "flashcards"
-                      ? "bg-white dark:bg-[#111827] text-brand-600 dark:text-brand-400 shadow-xs"
-                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                      ? "bg-[#FFFFFF] text-[#FF8C42] shadow-xs"
+                      : "text-[#4B5563] hover:text-[#1F2937]"
                   }`}
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  <span>🎴 Flashcards</span>
+                  <span>Flashcards</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setStudyMode("quiz")}
-                  className={`flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap touch-manipulation ${
+                  className={`flex items-center gap-1.5 min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap touch-manipulation ${
                     studyMode === "quiz"
-                      ? "bg-white dark:bg-[#111827] text-brand-600 dark:text-brand-400 shadow-xs"
-                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                      ? "bg-[#FFFFFF] text-[#FF8C42] shadow-xs"
+                      : "text-[#4B5563] hover:text-[#1F2937]"
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>📝 Practice Quiz</span>
+                  <span>Practice Quiz</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setStudyMode("match")}
-                  className={`flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap touch-manipulation ${
+                  className={`flex items-center gap-1.5 min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap touch-manipulation ${
                     studyMode === "match"
-                      ? "bg-white dark:bg-[#111827] text-brand-600 dark:text-brand-400 shadow-xs"
-                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                      ? "bg-[#FFFFFF] text-[#FF8C42] shadow-xs"
+                      : "text-[#4B5563] hover:text-[#1F2937]"
                   }`}
                 >
-                  <span>🧩 Match Pairs</span>
+                  <span>Match Pairs</span>
                 </button>
               </div>
             </div>
 
-            <div className="card p-2 sm:p-6 lg:p-8 bg-white dark:bg-[#111827] border border-zinc-200/80 dark:border-zinc-800 overflow-x-hidden">
+            <div className="card p-3 sm:p-6 lg:p-8 bg-[#FFFFFF] border border-[#E7DEC8] overflow-x-hidden">
+              {studyMode === "trainer" && (
+                <FourStageVocabTrainer
+                  title={selectedSet.title}
+                  items={selectedSet.items || []}
+                  onCompleteAll={loadSets}
+                />
+              )}
               {studyMode === "flashcards" && (
                 <FlashcardDeck
                   items={selectedSet.items || []}

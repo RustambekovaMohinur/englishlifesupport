@@ -1032,3 +1032,28 @@ export const completeMistakeAIPractice = (body: {
   api
     .post<{ updated_count: number; mastered_count: number }>("/mistake-bank/complete-practice", body)
     .then((r) => r.data);
+
+
+// --- Phase 4: 4-Stage Vocabulary Trainer AI Gap-Fill Story ---
+export interface GapFillStoryBlank {
+  index: number;
+  answer: string;
+  hint: string;
+}
+
+export interface GapFillStoryResponse {
+  source: "gemini" | "fallback" | string;
+  story_title: string;
+  passage: string;
+  blanks: GapFillStoryBlank[];
+}
+
+export const generateVocabGapFillStory = (body: {
+  title?: string;
+  words: {
+    word: string;
+    definition?: string | null;
+    uzbek_translation?: string | null;
+    example?: string | null;
+  }[];
+}) => api.post<GapFillStoryResponse>("/wordlists/gap-fill-story", body).then((r) => r.data);

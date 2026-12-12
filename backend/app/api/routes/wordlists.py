@@ -1470,3 +1470,153 @@ async def delete_wordlist_set(
 # Route function aliases
 list_wordlists = list_wordlist_sets
 create_wordlist = create_wordlist_set
+
+
+# --- Phase 4: 4-Stage Vocabulary Trainer — Gemini AI Gap-Fill Story ---
+from pydantic import BaseModel as _BaseModel, Field as _Field
+from app.services.ai_examiner import DEFAULT_GEMINI_MODEL, resolve_gemini_api_keys
+
+
+class GapFillWordInput(_BaseModel):
+    word: str
+    definition: str | None = None
+    uzbek_translation: str | None = None
+    example: str | None = None
+
+
+class GapFillStoryRequest(_BaseModel):
+    title: str | None = None
+    words: list[GapFillWordInput] = _Field(..., min_length=1, max_length=12)
+
+
+class GapFillBlank(_BaseModel):
+    index: int
+    answer: str
+    hint: str
+
+
+class GapFillStoryResponse(_BaseModel):
+    source: str
+    story_title: str
+    passage: str
+    blanks: list[GapFillBlank]
+
+
+def _build_fallback_gap_fill_story(words: list[GapFillWordInput], title: str | None) -> GapFillStoryResponse:
+    import re as _re
+
+    chosen = words[:6]
+    sentences: list[str] = []
+    blanks: list[GapFillBlank] = []
+
+    for idx, item in enumerate(chosen, start=1):
+        w = item.word.strip()
+        hint_parts = [p for p in [(item.uzbek_translation or "").strip(), (item.definition or "").strip()] if p]
+        hint = " — ".join(hint_parts)[:140] or "Target vocabulary word"
+        blanks.append(GapFillBlank(index=idx, answer=w, hint=hint))
+
+        ex = (item.example or "").strip()
+        if ex and _re.search(_re.escape(w), ex, flags=_re.IGNORECASE):
+            masked = _re.sub(_re.escape(w), f"___{idx}___", ex, count=1, flags=_re.IGNORECASE)
+            sentences.append(masked)
+        else:
+            sentences.append(
+                f"In this context, the speaker wanted to use the expression ___{idx}___ accurately."
+            )
+
+    return GapFillStoryResponse(
+        source="fallback",
+        story_title=f"{title or 'Vocabulary'} — Context Practice",
+        passage=" ".join(sentences),
+        blanks=blanks,
+    )
+
+
+@router.post("/gap-fill-story", response_model=GapFillStoryResponse)
+async def generate_gap_fill_story(
+    payload: GapFillStoryRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Generates a short engaging gap-fill story using the student's target vocabulary words."""
+    import re as _re
+
+    clean_words = [w for w in payload.words if w.word and w.word.strip()][:8]
+    if not clean_words:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least 1 vocabulary word is required.")
+
+    keys = resolve_gemini_api_keys()
+    if keys:
+        compact_vocab = [
+            {
+                "word": w.word.strip(),
+                "uz": (w.uzbek_translation or "").strip()[:80],
+                "def": (w.definition or "").strip()[:100],
+            }
+            for w in clean_words
+        ]
+        prompt = (
+            "Write a short, engaging 4-6 sentence IELTS-level English story that naturally uses "
+            f"{min(len(compact_vocab), 6)} of the target vocabulary words below.\n"
+            "Replace each target word occurrence in the passage with numbered placeholders ___1___, ___2___, ___3___, etc. in exact order.\n"
+            "Return ONLY valid JSON with keys:\n"
+            "  story_title (short string),\n"
+            "  passage (string containing ___1___, ___2___, ...),\n"
+            "  blanks (array of {index: int, answer: exact target word string, hint: concise Uzbek/English hint}).\n\n"
+            f"TARGET WORDS:\n{json.dumps(compact_vocab, ensure_ascii=False)}"
+        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{DEFAULT_GEMINI_MODEL}:generateContent"
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.45,
+                "maxOutputTokens": 900,
+                "responseMimeType": "application/json",
+            },
+        }
+        for api_key in keys[:2]:
+            try:
+                async with httpx.AsyncClient(timeout=16.0) as client:
+                    resp = await client.post(
+                        url,
+                        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                        json=body,
+                    )
+                if resp.status_code != 200:
+                    continue
+                text = (
+                    resp.json()
+                    .get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                ).strip()
+                if not text:
+                    continue
+                text = _re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=_re.IGNORECASE | _re.DOTALL).strip()
+                parsed = json.loads(text)
+                passage = str(parsed.get("passage") or "").strip()
+                raw_blanks = parsed.get("blanks") or []
+                blanks: list[GapFillBlank] = []
+                for i, b in enumerate(raw_blanks, start=1):
+                    if isinstance(b, dict) and b.get("answer"):
+                        idx_num = int(b.get("index") or i)
+                        if f"___{idx_num}___" in passage:
+                            blanks.append(
+                                GapFillBlank(
+                                    index=idx_num,
+                                    answer=str(b["answer"]).strip(),
+                                    hint=str(b.get("hint") or "Vocabulary word").strip()[:140],
+                                )
+                            )
+                if passage and blanks:
+                    return GapFillStoryResponse(
+                        source="gemini",
+                        story_title=str(parsed.get("story_title") or payload.title or "AI Vocabulary Story").strip(),
+                        passage=passage,
+                        blanks=blanks,
+                    )
+            except Exception as exc:
+                logger.warning("Gemini gap-fill story attempt failed: %s", exc)
+                continue
+
+    return _build_fallback_gap_fill_story(clean_words, payload.title)
