@@ -15,7 +15,7 @@ import {
   Star,
   BookMarked,
 } from "lucide-react";
-import { Logo, ThemeToggle } from "@/components/ui";
+import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getMyPremiumStatus, getStudentDashboard } from "@/services/lmsService";
@@ -246,7 +246,6 @@ export default function StudentLayout() {
                   Logout
                 </span>
               </button>
-              <ThemeToggle />
             </>
           ) : (
             <>
@@ -257,7 +256,6 @@ export default function StudentLayout() {
                 <LogOut className="w-4 h-4" />
                 <span>Logout</span>
               </button>
-              <ThemeToggle />
             </>
           )}
         </div>
@@ -296,7 +294,6 @@ export default function StudentLayout() {
                 <Star className="w-3.5 h-3.5 fill-[#FF8C42] text-[#FF8C42]" />
                 <span>{starBalance}</span>
               </div>
-              <ThemeToggle />
               <NavLink
                 to="/student/profile"
                 className="flex items-center active:scale-95 transition-transform"
@@ -358,7 +355,6 @@ export default function StudentLayout() {
               <span>🎡</span>
               <span>Spin Practice</span>
             </button>
-            <ThemeToggle />
             <button
               onClick={() => logout()}
               className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white transition shadow-xs active:scale-95"

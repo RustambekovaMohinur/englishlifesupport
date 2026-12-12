@@ -14,7 +14,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { Logo, ThemeToggle } from "@/components/ui";
+import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { PlatformFeedbackFloatingTrigger } from "@/components/PlatformFeedbackModal";
@@ -176,7 +176,6 @@ export default function TeacherLayout() {
                   Logout
                 </span>
               </button>
-              <ThemeToggle />
             </>
           ) : (
             <>
@@ -190,7 +189,6 @@ export default function TeacherLayout() {
                   <span>Sign Out</span>
                 </button>
               </div>
-              <ThemeToggle />
             </>
           )}
         </div>
@@ -228,7 +226,6 @@ export default function TeacherLayout() {
             >
               <span className="text-base">🎡</span>
             </button>
-            <ThemeToggle />
             <NavLink
               to="/teacher/profile"
               className="flex items-center active:scale-95 transition-transform"
@@ -288,7 +285,6 @@ export default function TeacherLayout() {
                 </p>
               </div>
             </NavLink>
-            <ThemeToggle />
             <button
               onClick={() => logout()}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E8DFD3] dark:border-white/[0.1] bg-white dark:bg-zinc-800 px-3 py-1.5 text-xs font-medium text-[#1F2937] dark:text-zinc-200 hover:bg-[#FFF8F2] dark:hover:bg-zinc-700 transition shadow-2xs active:scale-95"

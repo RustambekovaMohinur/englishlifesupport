@@ -11,8 +11,11 @@ import {
   FileText,
   Lightbulb,
   Check,
+  BookMarked,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { SubmissionAIFeedbackOut } from "@/types";
+import { createStudentMistake } from "@/services/lmsService";
 import { Spinner } from "@/components/ui";
 
 interface AIFeedbackCardProps {
@@ -65,6 +68,33 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
 }) => {
   const [showTranscript, setShowTranscript] = useState(false);
   const [showCorrections, setShowCorrections] = useState(true);
+  const [savedCorrections, setSavedCorrections] = useState<Record<number, boolean>>({});
+  const [savingCorrectionIdx, setSavingCorrectionIdx] = useState<number | null>(null);
+
+  const handleSaveCorrectionToBank = async (
+    idx: number,
+    original: string,
+    correction: string,
+    explanation?: string
+  ) => {
+    if (savedCorrections[idx] || savingCorrectionIdx === idx) return;
+    setSavingCorrectionIdx(idx);
+    try {
+      await createStudentMistake({
+        skill: feedback?.assignment_type === "speaking" ? "speaking" : "writing",
+        topic: "AI Examiner Correction",
+        mistake_text: original,
+        correction_text: correction,
+        explanation: explanation || undefined,
+      });
+      setSavedCorrections((prev) => ({ ...prev, [idx]: true }));
+      toast.success("Mistake Bank ga saqlandi!");
+    } catch {
+      toast.error("Mistake Bank ga saqlab bo'lmadi.");
+    } finally {
+      setSavingCorrectionIdx(null);
+    }
+  };
 
   if (!feedback) {
     return null;
@@ -490,19 +520,44 @@ export const AIFeedbackCard: React.FC<AIFeedbackCardProps> = ({
                 {showCorrections && (
                   <div className="p-3 bg-white dark:bg-zinc-950/40 space-y-2.5 border-t border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
                     {corrections.map((c, idx) => (
-                      <div key={idx} className="pt-2 first:pt-0 space-y-1 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="line-through text-rose-600 dark:text-rose-400 font-mono bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
-                            {c.original}
-                          </span>
-                          <span className="text-zinc-400">→</span>
-                          <span className="text-emerald-700 dark:text-emerald-300 font-semibold font-mono bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
-                            {c.correction}
-                          </span>
+                      <div key={idx} className="pt-2.5 first:pt-0 space-y-1.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="line-through text-rose-700 font-mono bg-rose-50 px-1.5 py-0.5 rounded">
+                              {c.original}
+                            </span>
+                            <span className="text-[#6B7280]">→</span>
+                            <span className="text-emerald-800 font-semibold font-mono bg-emerald-50 px-1.5 py-0.5 rounded">
+                              {c.correction}
+                            </span>
+                          </div>
+                          {!isTeacher && (
+                            <button
+                              type="button"
+                              disabled={Boolean(savedCorrections[idx]) || savingCorrectionIdx === idx}
+                              onClick={() =>
+                                handleSaveCorrectionToBank(idx, c.original, c.correction, c.explanation)
+                              }
+                              className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition ${
+                                savedCorrections[idx]
+                                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                  : "bg-[#FAF7F2] hover:bg-[#FFF4EB] border-[#E7DEC8] text-[#1F2937] hover:border-[#FF8C42]"
+                              }`}
+                            >
+                              <BookMarked className="w-3 h-3 text-[#FF8C42]" />
+                              <span>
+                                {savedCorrections[idx]
+                                  ? "Saved ✓"
+                                  : savingCorrectionIdx === idx
+                                    ? "Saving..."
+                                    : "Save to Mistake Bank"}
+                              </span>
+                            </button>
+                          )}
                         </div>
                         {c.explanation && (
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pl-1">
-                            💡 {c.explanation}
+                          <p className="text-[11px] text-[#6B7280] pl-1">
+                            {c.explanation}
                           </p>
                         )}
                       </div>

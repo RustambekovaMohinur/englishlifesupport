@@ -8,10 +8,11 @@ import {
   Sparkles,
   Loader2,
   BookOpen,
+  BookMarked,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { WordlistItem, parseWordMeanings } from "@/types";
-import { generateVocabGapFillStory, GapFillStoryResponse } from "@/services/lmsService";
+import { generateVocabGapFillStory, createStudentMistake, GapFillStoryResponse } from "@/services/lmsService";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 
 interface FourStageVocabTrainerProps {
@@ -221,13 +222,44 @@ export function FourStageVocabTrainer({
   const [activeBlankIdx, setActiveBlankIdx] = useState<number | null>(null);
   const [storyGraded, setStoryGraded] = useState(false);
   const [storyScore, setStoryScore] = useState<{ correct: number; total: number } | null>(null);
+  const [savingMissed, setSavingMissed] = useState(false);
+  const [savedMissedDone, setSavedMissedDone] = useState(false);
   const storyRequestedRef = useRef(false);
+
+  const handleSaveMissedToMistakeBank = async () => {
+    if (!story || savingMissed || savedMissedDone) return;
+    const missed = story.blanks.filter((b) => {
+      const userVal = (blankAnswers[b.index] || "").trim().toLowerCase();
+      return userVal !== b.answer.trim().toLowerCase();
+    });
+    if (missed.length === 0) return;
+    setSavingMissed(true);
+    try {
+      for (const b of missed) {
+        const typed = (blankAnswers[b.index] || "").trim();
+        await createStudentMistake({
+          skill: "vocabulary",
+          topic: title,
+          mistake_text: typed ? `Blank #${b.index}: "${typed}"` : `Blank #${b.index}: (missed word)`,
+          correction_text: b.answer,
+          explanation: b.hint,
+        });
+      }
+      setSavedMissedDone(true);
+      toast.success(`${missed.length} ta so'z Mistake Bank ga saqlandi!`);
+    } catch {
+      toast.error("Mistake Bank ga saqlashda xatolik yuz berdi.");
+    } finally {
+      setSavingMissed(false);
+    }
+  };
 
   const loadGapFillStory = async () => {
     if (words.length === 0) return;
     setLoadingStory(true);
     setStoryGraded(false);
     setStoryScore(null);
+    setSavedMissedDone(false);
     setBlankAnswers({});
     try {
       const res = await generateVocabGapFillStory({
@@ -688,13 +720,35 @@ export function FourStageVocabTrainer({
               </div>
 
               {storyGraded && storyScore && (
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-bold text-emerald-900 flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    Natija: {storyScore.correct} / {storyScore.total} to'g'ri!
-                  </span>
-                  <span className="text-xs font-semibold text-emerald-700">
-                    +{storyScore.correct === storyScore.total ? 15 : 10} ⭐
-                  </span>
+                <div className="rounded-xl bg-[#FAF7F2] border border-[#E7DEC8] p-4 space-y-3">
+                  <div className="text-sm font-bold text-[#1F2937] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Natija: {storyScore.correct} / {storyScore.total} to&apos;g&apos;ri!
+                    </span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FFF4EB] text-[#FF8C42] border border-[#FED7AA]">
+                      +{storyScore.correct === storyScore.total ? 15 : 10} ⭐
+                    </span>
+                  </div>
+                  {storyScore.correct < storyScore.total && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E7DEC8]">
+                      <span className="text-xs text-[#4B5563]">
+                        Topa olmagan so&apos;zlaringizni Mistake Bank ga saqlab, keyinroq AI bilan mashq qiling.
+                      </span>
+                      <button
+                        type="button"
+                        disabled={savingMissed || savedMissedDone}
+                        onClick={handleSaveMissedToMistakeBank}
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#FF8C42] hover:bg-[#F07828] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <BookMarked className="w-3.5 h-3.5" />
+                        {savedMissedDone
+                          ? "Mistake Bank ga saqlandi ✓"
+                          : savingMissed
+                            ? "Saqlanmoqda..."
+                            : "Xatolarni Mistake Bank ga saqlash"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
