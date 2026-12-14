@@ -7,7 +7,6 @@ import { EmptyState, LoadingRows, StatCard } from "@/components/ui";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { PeerProfileModal } from "@/components/PeerProfileModal";
 import { PremiumBadge } from "@/components/PremiumBadge";
-import { PlatformFeedbackModal, PublicCommunityReviewsWall } from "@/components/PlatformFeedbackModal";
 import { StudentSpinPracticeModal } from "@/components/StudentSpinPracticeModal";
 import { CheckmarkShopCard } from "@/components/CheckmarkShopCard";
 import {
@@ -15,8 +14,6 @@ import {
   getMyStudentStats,
   getGamificationSummary,
   getWeeklyLeaderboard,
-  getPlatformFeedbackSummary,
-  getPublicFeedbacks,
   getParentLinkInfo,
 } from "@/services/lmsService";
 import {
@@ -24,8 +21,6 @@ import {
   StudentStatsOut,
   StudentGamificationSummary,
   WeeklyLeaderboardOut,
-  PlatformFeedbackSummary,
-  PublicFeedbackItem,
   ParentLinkInfo,
 } from "@/types";
 
@@ -90,21 +85,9 @@ export default function StudentDashboardPage() {
   const [parentInfo, setParentInfo] = useState<ParentLinkInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedbackSummary, setFeedbackSummary] = useState<PlatformFeedbackSummary | null>(null);
-  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [spinPracticeOpen, setSpinPracticeOpen] = useState(false);
-  const [publicFeedbacks, setPublicFeedbacks] = useState<PublicFeedbackItem[]>([]);
-  const [isLoadingPublicFeedbacks, setIsLoadingPublicFeedbacks] = useState(true);
   const [selectedPeerId, setSelectedPeerId] = useState<string | null>(null);
   const [isPeerModalOpen, setIsPeerModalOpen] = useState(false);
-
-  const fetchReviews = () => {
-    setIsLoadingPublicFeedbacks(true);
-    getPublicFeedbacks()
-      .then(setPublicFeedbacks)
-      .catch(() => null)
-      .finally(() => setIsLoadingPublicFeedbacks(false));
-  };
 
   const loadDashboard = () => {
     setIsLoading(true);
@@ -114,7 +97,6 @@ export default function StudentDashboardPage() {
       getMyStudentStats().then(setStats),
       getGamificationSummary().then(setGamify),
       getWeeklyLeaderboard().then(setLeaderboard),
-      getPlatformFeedbackSummary().then(setFeedbackSummary),
       getParentLinkInfo().then(setParentInfo),
     ])
       .then((results) => {
@@ -123,8 +105,6 @@ export default function StudentDashboardPage() {
         }
       })
       .finally(() => setIsLoading(false));
-
-    fetchReviews();
   };
 
   useEffect(() => {
@@ -275,40 +255,6 @@ export default function StudentDashboardPage() {
           </Link>
         </div>
       )}
-
-      {/* Community Satisfaction & Feedback Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-950/30 dark:via-zinc-900/40 border border-amber-300/60 dark:border-amber-800/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">
-            ⭐
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-zinc-900 dark:text-white">
-                {feedbackSummary?.average_rating ? `${feedbackSummary.average_rating} / 5.0` : "4.9 / 5.0"}
-              </span>
-              <div className="flex items-center text-amber-400 text-xs">
-                {"★".repeat(Math.max(0, Math.min(5, Math.round(feedbackSummary?.average_rating || 5))))}
-              </div>
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                ({feedbackSummary?.total_reviews ?? 0} reviews)
-              </span>
-            </div>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
-              {feedbackSummary?.user_has_reviewed
-                ? "You have reviewed the platform. You can update your feedback anytime!"
-                : "Rate the platform, share suggestions, and claim a +5 XP bonus!"}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setFeedbackModalOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white shadow-xs transition shrink-0 self-end sm:self-auto"
-        >
-          <span>{feedbackSummary?.user_has_reviewed ? "Update Review" : "⭐ Review Platform"}</span>
-        </button>
-      </div>
 
       {/* Telegram Parent Bot Linking Banner (shown if not yet connected) */}
       {parentInfo && !parentInfo.is_parent_linked && (
@@ -720,23 +666,6 @@ export default function StudentDashboardPage() {
           )}
         </div>
       </div>
-
-      {/* Transparent Community Reviews Wall */}
-      <PublicCommunityReviewsWall
-        feedbacks={publicFeedbacks}
-        isLoading={isLoadingPublicFeedbacks}
-        onOpenFeedbackModal={() => setFeedbackModalOpen(true)}
-        userHasReviewed={feedbackSummary?.user_has_reviewed}
-      />
-
-      <PlatformFeedbackModal
-        isOpen={feedbackModalOpen}
-        onClose={() => setFeedbackModalOpen(false)}
-        onSubmitted={() => {
-          getPlatformFeedbackSummary().then(setFeedbackSummary).catch(() => null);
-          fetchReviews();
-        }}
-      />
 
       <PeerProfileModal
         studentId={selectedPeerId}
