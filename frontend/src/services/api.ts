@@ -111,7 +111,7 @@ export const API_BASE_URL = RESOLVED_API_BASE_URL;
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json", ...(tokenStorage.getAccess() ? { Authorization: `Bearer ${tokenStorage.getAccess()}` } : {}) },
-  timeout: 15000,
+  timeout: 25000,
 });
 
 api.interceptors.request.use((config) => {
@@ -439,6 +439,21 @@ api.interceptors.response.use(
       skipUrl.endsWith("/auth/register") ||
       skipUrl.endsWith("/register")
     );
+    // Silent 1-time auto-retry for idempotent GET requests on transient cold-start timeouts / 502-504
+    const isGetReq = (originalRequest.method || "get").toLowerCase() === "get";
+    const statusCode = error.response?.status;
+    const isTransientErr =
+      error.code === "ECONNABORTED" ||
+      !statusCode ||
+      statusCode === 502 ||
+      statusCode === 503 ||
+      statusCode === 504;
+    if (isGetReq && isTransientErr && !(originalRequest as any)._getRetried) {
+      (originalRequest as any)._getRetried = true;
+      await new Promise((r) => setTimeout(r, 900));
+      return api(originalRequest);
+    }
+
     if (error.response?.status !== 401 || originalRequest._retry || isTokenEndpoint) {
       return Promise.reject(error);
     }

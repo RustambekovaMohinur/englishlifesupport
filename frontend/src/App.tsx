@@ -25,6 +25,7 @@ const TeacherProfilePage = lazy(() => import("@/pages/teacher/Profile"));
 const TeacherWordlistsPage = lazy(() => import("@/pages/teacher/Wordlists"));
 const TeacherCurriculumPage = lazy(() => import("@/pages/teacher/Curriculum"));
 const TeacherCompletionHubPage = lazy(() => import("@/pages/teacher/CompletionHub"));
+const TeacherFeedbacksPage = lazy(() => import("@/pages/teacher/Feedbacks"));
 const AdminLoginPage = lazy(() => import("@/pages/admin/Login"));
 const AdminDashboardPage = lazy(() => import("@/pages/admin/Dashboard"));
 const AdminTeachersPortalPage = lazy(() => import("@/pages/admin/Teachers"));
@@ -85,6 +86,7 @@ export default function App() {
               <Route path="groups/:groupId" element={<GroupDetailPage />} />
               <Route path="assignments" element={<AssignmentsPage />} />
               <Route path="completion-hub" element={<TeacherCompletionHubPage />} />
+              <Route path="feedbacks" element={<TeacherFeedbacksPage />} />
               <Route path="curriculum" element={<TeacherCurriculumPage />} />
               <Route path="wordlists" element={<TeacherWordlistsPage />} />
               <Route path="submissions" element={<SubmissionsPage />} />

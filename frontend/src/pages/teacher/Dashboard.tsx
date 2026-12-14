@@ -308,6 +308,57 @@ export default function TeacherDashboardPage() {
         </div>
       )}
 
+      {/* High-Value Live Teaching Command Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <Link
+          to="/teacher/completion-hub"
+          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#D97736] p-4 flex items-center justify-between gap-3 transition group"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#D97736]">Mocks &amp; Status</p>
+            <p className="text-sm font-bold text-[#1F242B] mt-0.5">Qilgan / Qilmagan Tracker</p>
+            <p className="text-xs text-[#5A626A] mt-0.5">Timed &amp; untimed mocks</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#D97736] group-hover:translate-x-0.5 transition-transform shrink-0" />
+        </Link>
+
+        <Link
+          to="/teacher/completion-hub"
+          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#3F7A5E] p-4 flex items-center justify-between gap-3 transition group"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#3F7A5E]">30-Day Writing</p>
+            <p className="text-sm font-bold text-[#1F242B] mt-0.5">Challenge Hub &amp; Results</p>
+            <p className="text-xs text-[#5A626A] mt-0.5">Add prompts &amp; track days</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#3F7A5E] group-hover:translate-x-0.5 transition-transform shrink-0" />
+        </Link>
+
+        <Link
+          to="/teacher/feedbacks"
+          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#D97736] p-4 flex items-center justify-between gap-3 transition group"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#D97736]">Student Voice</p>
+            <p className="text-sm font-bold text-[#1F242B] mt-0.5">Feedbacks &amp; Reviews</p>
+            <p className="text-xs text-[#5A626A] mt-0.5">Ratings &amp; quick replies</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#D97736] group-hover:translate-x-0.5 transition-transform shrink-0" />
+        </Link>
+
+        <Link
+          to="/teacher/submissions"
+          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#D97736] p-4 flex items-center justify-between gap-3 transition group"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#5A626A]">Grading Queue</p>
+            <p className="text-sm font-bold text-[#1F242B] mt-0.5">Review Submissions</p>
+            <p className="text-xs text-[#5A626A] mt-0.5">Canvas, audio &amp; AI checks</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#5A626A] group-hover:translate-x-0.5 transition-transform shrink-0" />
+        </Link>
+      </div>
+
       {isLoading ? (
         <LoadingRows rows={4} />
       ) : data ? (

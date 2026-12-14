@@ -50,8 +50,11 @@ export default function TeacherCompletionHubPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [mockModalOpen, setMockModalOpen] = useState(false);
 
-  // Quick Challenge / Test Creator state
+  // Quick Challenge / Mock Creator state
   const [taskCategory, setTaskCategory] = useState<"writing" | "reading" | "listening" | "speaking">("writing");
+  const [isMockMode, setIsMockMode] = useState<boolean>(true);
+  const [mockTimed, setMockTimed] = useState<boolean>(true);
+  const [mockDurationMinutes, setMockDurationMinutes] = useState<number>(40);
   const [newTitle, setNewTitle] = useState("");
   const [newInstructions, setNewInstructions] = useState("");
   const [newDeadline, setNewDeadline] = useState(() => {
@@ -138,17 +141,24 @@ export default function TeacherCompletionHubPage() {
       const formData = new FormData();
       formData.append("group_id", selectedGroupId);
       formData.append("title", newTitle.trim());
-      formData.append(
-        "description",
-        JSON.stringify([
-          {
-            id: "main_prompt",
-            type: taskCategory,
-            subType: "text",
-            content: newInstructions.trim() || newTitle.trim(),
-          },
-        ])
-      );
+      const blocks: any[] = [
+        {
+          id: "main_prompt",
+          type: taskCategory,
+          subType: "text",
+          content: newInstructions.trim() || newTitle.trim(),
+        },
+      ];
+      if (isMockMode) {
+        blocks.push({
+          type: "ielts_writing_mock",
+          is_writing_mock: taskCategory === "writing",
+          mock_timed: mockTimed,
+          mock_duration_minutes: mockTimed ? Math.max(5, Math.min(180, Number(mockDurationMinutes) || 40)) : null,
+          instructions: newInstructions.trim() || newTitle.trim(),
+        });
+      }
+      formData.append("description", JSON.stringify(blocks));
       formData.append("deadline", new Date(newDeadline).toISOString());
       formData.append("status", "published");
       if (attachedFile) {
@@ -329,12 +339,12 @@ export default function TeacherCompletionHubPage() {
                       {row.isFullyCompleted ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Completed
+                          Qilgan (Completed)
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9]">
                           <XCircle className="w-3.5 h-3.5" />
-                          Not Completed ({row.missingTitles.length})
+                          Qilmagan ({row.missingTitles.length} ta qoldi)
                         </span>
                       )}
                     </div>
@@ -416,6 +426,76 @@ export default function TeacherCompletionHubPage() {
                   className="input"
                 />
               </div>
+            </div>
+
+            {/* Mock Mode & Timer Control (Timed vs Untimed) */}
+            <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1F242B] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isMockMode}
+                    onChange={(e) => setIsMockMode(e.target.checked)}
+                    className="rounded border-[#E5DEC9] text-[#D97736] focus:ring-[#D97736]"
+                  />
+                  <span>Publish as IELTS Mock / Exam (Locked Exam Atmosphere)</span>
+                </label>
+
+                {isMockMode && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMockTimed(true)}
+                      className={`min-h-[36px] px-3 rounded-lg text-xs font-bold border transition ${
+                        mockTimed
+                          ? "bg-[#D97736] text-white border-[#D97736]"
+                          : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                      }`}
+                    >
+                      Timed
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMockTimed(false)}
+                      className={`min-h-[36px] px-3 rounded-lg text-xs font-bold border transition ${
+                        !mockTimed
+                          ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
+                          : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                      }`}
+                    >
+                      Untimed
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {isMockMode && mockTimed && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-xs font-semibold text-[#5A626A]">Exam Duration (minutes):</span>
+                  {[20, 30, 40, 60].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setMockDurationMinutes(mins)}
+                      className={`min-h-[34px] px-2.5 rounded-lg text-xs font-bold border ${
+                        mockDurationMinutes === mins
+                          ? "bg-[#1F242B] text-white border-[#1F242B]"
+                          : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={5}
+                    max={180}
+                    value={mockDurationMinutes}
+                    onChange={(e) => setMockDurationMinutes(Number(e.target.value) || 40)}
+                    className="w-20 min-h-[34px] px-2.5 rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] text-xs font-bold text-[#1F242B]"
+                  />
+                </div>
+              )}
             </div>
 
             <div>

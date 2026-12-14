@@ -13,6 +13,7 @@ import {
   Calendar,
   Menu,
   X,
+  MessageSquareHeart,
 } from "lucide-react";
 import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
@@ -25,7 +26,8 @@ const sidebarNavItems = [
   { to: "/teacher/students", label: "Students", icon: Users },
   { to: "/teacher/groups", label: "Groups", icon: Grid3X3 },
   { to: "/teacher/assignments", label: "Assignments", icon: FileText },
-  { to: "/teacher/completion-hub", label: "Skill Tracker & Tests", icon: CheckSquare },
+  { to: "/teacher/completion-hub", label: "Mocks & Challenges", icon: CheckSquare },
+  { to: "/teacher/feedbacks", label: "Feedbacks", icon: MessageSquareHeart },
   { to: "/teacher/curriculum", label: "Curriculum", icon: Calendar },
   { to: "/teacher/wordlists", label: "Wordlists", icon: BookOpen },
   { to: "/teacher/submissions", label: "Submissions", icon: CheckSquare },

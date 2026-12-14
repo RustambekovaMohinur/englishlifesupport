@@ -96,7 +96,7 @@ export function FourStageVocabTrainer({
   items,
   onCompleteAll,
 }: FourStageVocabTrainerProps) {
-  const words: NormalizedWord[] = useMemo(() => {
+  const allWords: NormalizedWord[] = useMemo(() => {
     return (items || [])
       .filter((it) => it && it.word && it.word.trim())
       .map((it, idx) => {
@@ -114,10 +114,32 @@ export function FourStageVocabTrainer({
       });
   }, [items]);
 
+  // Automatically chunk large wordlists (e.g. 50–60+ words) into manageable 16-word blocks
+  // so 100% of teacher's words participate without overwhelming the student.
+  const BLOCK_SIZE = 16;
+  const wordBlocks: NormalizedWord[][] = useMemo(() => {
+    if (allWords.length === 0) return [];
+    const chunks: NormalizedWord[][] = [];
+    for (let i = 0; i < allWords.length; i += BLOCK_SIZE) {
+      chunks.push(allWords.slice(i, i + BLOCK_SIZE));
+    }
+    return chunks;
+  }, [allWords]);
+
+  const [activeBlockIdx, setActiveBlockIdx] = useState(0);
+  const [completedBlocks, setCompletedBlocks] = useState<number[]>([]);
+
+  useEffect(() => {
+    setActiveBlockIdx(0);
+    setCompletedBlocks([]);
+  }, [items]);
+
+  const words = wordBlocks[activeBlockIdx] || allWords;
+
   const [stage, setStage] = useState<StageNum>(1);
   const [completedStages, setCompletedStages] = useState<StageNum[]>([]);
 
-  // --- Stage 1: Smart Flashcards ---
+  // --- Stage 1: Smart Flashcards (100% of words in active block) ---
   const [cardQueue, setCardQueue] = useState<NormalizedWord[]>([]);
   const [masteredKeys, setMasteredKeys] = useState<string[]>([]);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -126,6 +148,8 @@ export function FourStageVocabTrainer({
     setCardQueue(words);
     setMasteredKeys([]);
     setIsFlipped(false);
+    setStage(1);
+    setCompletedStages([]);
   }, [words]);
 
   const currentCard = cardQueue[0] || null;
@@ -153,12 +177,22 @@ export function FourStageVocabTrainer({
     }
   };
 
-  // --- Stage 2: Definition Matching ---
-  const stage2Words = useMemo(() => words.slice(0, 6), [words]);
+  // --- Stage 2: Definition Matching (ALL words in active block, in sub-rounds of 6) ---
+  const MATCH_ROUND_SIZE = 6;
+  const [s2RoundIdx, setS2RoundIdx] = useState(0);
+  const s2TotalRounds = Math.max(1, Math.ceil(words.length / MATCH_ROUND_SIZE));
+  const stage2Words = useMemo(
+    () => words.slice(s2RoundIdx * MATCH_ROUND_SIZE, (s2RoundIdx + 1) * MATCH_ROUND_SIZE),
+    [words, s2RoundIdx]
+  );
   const [stage2Defs, setStage2Defs] = useState<NormalizedWord[]>([]);
   const [s2SelectedWord, setS2SelectedWord] = useState<string | null>(null);
   const [s2Matched, setS2Matched] = useState<string[]>([]);
   const [s2WrongKey, setS2WrongKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setS2RoundIdx(0);
+  }, [words]);
 
   useEffect(() => {
     setStage2Defs(shuffleList(stage2Words));
@@ -174,8 +208,13 @@ export function FourStageVocabTrainer({
       setS2Matched(nextMatched);
       setS2SelectedWord(null);
       if (nextMatched.length === stage2Words.length) {
-        markStageDone(2);
-        toast.success("2-bosqich yakunlandi! Paraphrasing a'lo.");
+        if (s2RoundIdx + 1 < s2TotalRounds) {
+          toast.success(`Round ${s2RoundIdx + 1}/${s2TotalRounds} yakunlandi! Keyingi so'zlar yuklanmoqda...`);
+          window.setTimeout(() => setS2RoundIdx((r) => r + 1), 450);
+        } else {
+          markStageDone(2);
+          toast.success("2-bosqich 100% yakunlandi! Paraphrasing a'lo.");
+        }
       }
     } else {
       setS2WrongKey(defKey);
@@ -183,12 +222,21 @@ export function FourStageVocabTrainer({
     }
   };
 
-  // --- Stage 3: Uzbek Translation & Synonym Matching ---
-  const stage3Words = useMemo(() => words.slice(0, 6), [words]);
+  // --- Stage 3: Uzbek Translation & Synonym Matching (ALL words in active block, in sub-rounds of 6) ---
+  const [s3RoundIdx, setS3RoundIdx] = useState(0);
+  const s3TotalRounds = Math.max(1, Math.ceil(words.length / MATCH_ROUND_SIZE));
+  const stage3Words = useMemo(
+    () => words.slice(s3RoundIdx * MATCH_ROUND_SIZE, (s3RoundIdx + 1) * MATCH_ROUND_SIZE),
+    [words, s3RoundIdx]
+  );
   const [stage3Targets, setStage3Targets] = useState<NormalizedWord[]>([]);
   const [s3SelectedWord, setS3SelectedWord] = useState<string | null>(null);
   const [s3Matched, setS3Matched] = useState<string[]>([]);
   const [s3WrongKey, setS3WrongKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setS3RoundIdx(0);
+  }, [words]);
 
   useEffect(() => {
     setStage3Targets(shuffleList(stage3Words));
@@ -206,8 +254,13 @@ export function FourStageVocabTrainer({
       setS3Matched(nextMatched);
       setS3SelectedWord(null);
       if (nextMatched.length === stage3Words.length) {
-        markStageDone(3);
-        toast.success("3-bosqich yakunlandi! Endi AI Story bosqichiga o'ting.");
+        if (s3RoundIdx + 1 < s3TotalRounds) {
+          toast.success(`Round ${s3RoundIdx + 1}/${s3TotalRounds} yakunlandi! Keyingi so'zlar yuklanmoqda...`);
+          window.setTimeout(() => setS3RoundIdx((r) => r + 1), 450);
+        } else {
+          markStageDone(3);
+          toast.success("3-bosqich 100% yakunlandi! Endi AI Story bosqichiga o'ting.");
+        }
       }
     } else {
       setS3WrongKey(targetKey);
@@ -283,6 +336,15 @@ export function FourStageVocabTrainer({
   };
 
   useEffect(() => {
+    setStory(null);
+    setStoryChecked(false);
+    setStoryGraded(false);
+    setStoryScore(null);
+    setBlankAnswers({});
+    storyRequestedRef.current = false;
+  }, [activeBlockIdx]);
+
+  useEffect(() => {
     if (stage === 4 && !story && !storyRequestedRef.current && words.length > 0) {
       storyRequestedRef.current = true;
       loadGapFillStory();
@@ -314,10 +376,11 @@ export function FourStageVocabTrainer({
 
     setStoryGraded(true);
     markStageDone(4);
+    setCompletedBlocks((prev) => (prev.includes(activeBlockIdx) ? prev : [...prev, activeBlockIdx]));
     playSuccessChime();
     triggerSubmissionCelebration({
       stars: 15,
-      title: "100% Vocabulary Mastery!",
+      title: `Block ${activeBlockIdx + 1} — 100% Mastered!`,
       subtitle: `${title} — barcha ${story.blanks.length}/${story.blanks.length} so'z to'g'ri joylashtirildi`,
     });
     if (onCompleteAll) onCompleteAll();
@@ -345,6 +408,47 @@ export function FourStageVocabTrainer({
 
   return (
     <div className="space-y-5 overflow-x-hidden">
+      {/* Automatic 16-Word Block Selector (Ensures 100% of teacher's words participate cleanly) */}
+      {wordBlocks.length > 1 && (
+        <div className="rounded-2xl border border-[#E5DEC9] bg-[#F7F4EE] p-3.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-[#1F242B]">
+              Jami {allWords.length} ta so&apos;z · {wordBlocks.length} ta qulay blokga bo&apos;lingan (100% so&apos;z qamrovi)
+            </span>
+            <span className="font-semibold text-[#3F7A5E]">
+              {completedBlocks.length}/{wordBlocks.length} blok yakunlandi
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {wordBlocks.map((blk, bIdx) => {
+              const startNum = bIdx * BLOCK_SIZE + 1;
+              const endNum = startNum + blk.length - 1;
+              const isActive = activeBlockIdx === bIdx;
+              const isDone = completedBlocks.includes(bIdx);
+              return (
+                <button
+                  key={bIdx}
+                  type="button"
+                  onClick={() => setActiveBlockIdx(bIdx)}
+                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition ${
+                    isActive
+                      ? "bg-[#D97736] text-white border-[#D97736]"
+                      : isDone
+                        ? "bg-[#EEF5F0] text-[#3F7A5E] border-[#C5DBCC]"
+                        : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9] hover:bg-[#EFEAE0]"
+                  }`}
+                >
+                  {isDone && !isActive && <CheckCircle2 className="w-3.5 h-3.5" />}
+                  <span>
+                    Block {bIdx + 1} ({startNum}–{endNum})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 4-Stage Progress Stepper */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {stageMeta.map((s) => {
