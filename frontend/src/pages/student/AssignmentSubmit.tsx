@@ -91,7 +91,7 @@ function getSkillBadge(title: string) {
     return {
       label: "Listening Comprehension",
       icon: "🎧",
-      glow: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.15)]",
+      glow: "border-sky-500/30 bg-[#EFEAE0]0/10 text-[#D97736] dark:text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.15)]",
       defaultTab: "files" as SubmissionTab,
     };
   }
@@ -106,7 +106,7 @@ function getSkillBadge(title: string) {
   return {
     label: "Core Task",
     icon: "⚡",
-    glow: "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.15)]",
+    glow: "border-indigo-500/30 bg-[#D97736]/10 text-[#D97736] dark:text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.15)]",
     defaultTab: "files" as SubmissionTab,
   };
 }
@@ -131,7 +131,7 @@ function detectLinkType(url: string): { label: string; icon: string; color: stri
     return { label: "Google Drive Folder / File", icon: "📁", color: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800" };
   }
   if (u.includes("docs.google.com/document")) {
-    return { label: "Google Docs Document", icon: "📄", color: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800" };
+    return { label: "Google Docs Document", icon: "📄", color: "text-blue-600 dark:text-blue-400 bg-[#EFEAE0] dark:bg-blue-950/40 border-[#E5DEC9] dark:border-blue-800" };
   }
   if (u.includes("docs.google.com/spreadsheets")) {
     return { label: "Google Sheets", icon: "📊", color: "text-[#3F7A5E] dark:text-emerald-400 bg-[#EEF5F0] dark:bg-emerald-950/40 border-[#C5DBCC] dark:border-emerald-800" };
@@ -149,7 +149,7 @@ function detectLinkType(url: string): { label: string; icon: string; color: stri
     return { label: "Canva Design", icon: "🎨", color: "text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/40 border-cyan-200 dark:border-cyan-800" };
   }
   if (u.startsWith("http://") || u.startsWith("https://")) {
-    return { label: "External Resource Link", icon: "🔗", color: "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800" };
+    return { label: "External Resource Link", icon: "🔗", color: "text-[#D97736] dark:text-indigo-400 bg-[#FDF1E8] dark:bg-indigo-950/40 border-[#E5DEC9] dark:border-indigo-800" };
   }
   return { label: "Web Link", icon: "🔗", color: "text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700" };
 }
@@ -914,7 +914,7 @@ export default function StudentAssignmentSubmitPage() {
               <span className="text-sm font-bold text-zinc-900 dark:text-white min-w-0 truncate">
                 {assignment.title}
               </span>
-              <span className="hidden md:inline-flex text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60 shrink-0">
+              <span className="hidden md:inline-flex text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/50 text-[#D97736] dark:text-indigo-400 border border-[#E5DEC9]/60 dark:border-indigo-800/60 shrink-0">
                 Cycle {assignment.cycle_number ?? 1}
               </span>
               <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${skillBadge.glow}`}>
@@ -969,7 +969,7 @@ export default function StudentAssignmentSubmitPage() {
                   type="button"
                   disabled={applyingPass}
                   onClick={handleApplyFreePass}
-                  className="btn-sm bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 py-1.5 rounded-xl font-bold shadow-xs shrink-0"
+                  className="btn-sm bg-[#D97736] hover:bg-[#BF6326] text-white text-xs px-3 py-1.5 rounded-xl font-bold shadow-xs shrink-0"
                 >
                   {applyingPass ? "Applying..." : "🛡 Use Free Pass"}
                 </button>
@@ -1098,7 +1098,7 @@ export default function StudentAssignmentSubmitPage() {
                               href={block.bookLink}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline bg-blue-50 dark:bg-blue-950/40 px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800/60"
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline bg-[#EFEAE0] dark:bg-blue-950/40 px-3 py-1.5 rounded-lg border border-[#E5DEC9] dark:border-blue-800/60"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>Open Resource / Book Link</span>
@@ -1288,7 +1288,7 @@ export default function StudentAssignmentSubmitPage() {
           {assignment.vocab_words && assignment.vocab_words.length > 0 && (
             <div className="space-y-3 border-t border-zinc-100 dark:border-zinc-800 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#BF6326] dark:text-purple-300 flex items-center gap-1.5">
                   <span>📖</span> Assignment Vocabulary ({assignment.vocab_words.length} words)
                 </h3>
                 <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800 font-mono">
@@ -1318,15 +1318,15 @@ export default function StudentAssignmentSubmitPage() {
         </section>
 
         {/* Discussion & Questions Prompt Card */}
-        <div className="rounded-2xl border border-indigo-200/60 dark:border-indigo-900/40 bg-gradient-to-r from-indigo-50/70 via-white to-purple-50/70 dark:from-indigo-950/20 dark:via-zinc-900 dark:to-purple-950/20 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+        <div className="rounded-2xl border border-[#E5DEC9]/60 dark:border-indigo-900/40 bg-gradient-to-r from-indigo-50/70 via-white to-purple-50/70 dark:from-indigo-950/20 dark:via-zinc-900 dark:to-purple-950/20 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 border border-[#E5DEC9] dark:border-indigo-800 text-[#D97736] dark:text-indigo-400 flex items-center justify-center text-xl shrink-0">
               💬
             </div>
             <div className="min-w-0">
               <p className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                 <span>Have a question about this assignment?</span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-[#1F242B] dark:text-blue-300 font-mono">
                   {assignment.comment_count ?? 0} comments
                 </span>
               </p>
@@ -1338,7 +1338,7 @@ export default function StudentAssignmentSubmitPage() {
           <button
             type="button"
             onClick={() => setDiscussionOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-xs transition shrink-0 self-end sm:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[#D97736] hover:bg-[#BF6326] active:scale-95 text-white shadow-xs transition shrink-0 self-end sm:self-auto"
           >
             <MessageSquare className="w-3.5 h-3.5" />
             <span>Questions & Discussion</span>
@@ -1389,7 +1389,7 @@ export default function StudentAssignmentSubmitPage() {
                   onClick={() => {
                     document.getElementById("topic-spin-wheel")?.scrollIntoView({ behavior: "smooth", block: "center" });
                   }}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-3 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 transition active:scale-95 cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#BF6326] dark:text-indigo-300 bg-[#FDF1E8] dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-3 py-1 rounded-lg border border-[#E5DEC9] dark:border-indigo-800 transition active:scale-95 cursor-pointer shadow-2xs"
                   title="Open Speaking & Writing topic spin wheel"
                 >
                   <span>🎡</span>
@@ -1418,7 +1418,7 @@ export default function StudentAssignmentSubmitPage() {
                     onClick={() => setActiveTab(tab.id as any)}
                     className={`w-full sm:flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold transition-all duration-200 select-none ${
                       isActive
-                        ? "bg-white dark:bg-[#1C2128] text-indigo-600 dark:text-indigo-400 shadow-sm border border-zinc-200/50 dark:border-zinc-700/60"
+                        ? "bg-white dark:bg-[#1C2128] text-[#D97736] dark:text-indigo-400 shadow-sm border border-zinc-200/50 dark:border-zinc-700/60"
                         : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/40"
                     }`}
                   >
@@ -1431,7 +1431,7 @@ export default function StudentAssignmentSubmitPage() {
                     )}
                     {tab.count > 0 && (
                       <span className={`h-4 min-w-[16px] px-1 rounded-full text-white text-[9px] font-mono flex items-center justify-center font-bold shrink-0 ${
-                        tab.isWord ? "bg-violet-600" : "bg-indigo-600"
+                        tab.isWord ? "bg-violet-600" : "bg-[#D97736]"
                       }`}>
                         {tab.count}{tab.isWord ? "w" : ""}
                       </span>
@@ -1449,7 +1449,7 @@ export default function StudentAssignmentSubmitPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
-                        <UploadCloud className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                        <UploadCloud className="w-4 h-4 text-[#D97736] dark:text-indigo-400" />
                         Upload Photos (Image Only)
                       </h3>
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -1505,7 +1505,7 @@ export default function StudentAssignmentSubmitPage() {
                     }}
                     className={`border-2 border-dashed rounded-2xl p-5 sm:p-7 text-center transition-all duration-200 ${
                       isDragging
-                        ? "border-indigo-500 bg-indigo-500/[0.08] scale-[1.005] ring-4 ring-indigo-500/10"
+                        ? "border-indigo-500 bg-[#D97736]/[0.08] scale-[1.005] ring-4 ring-indigo-500/10"
                         : "border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-900/40"
                     }`}
                   >
@@ -1532,7 +1532,7 @@ export default function StudentAssignmentSubmitPage() {
 
                   {/* Attached Document Chip */}
                   {docFile && (
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200">
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#EFEAE0] dark:bg-blue-950/40 border border-[#E5DEC9] dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200">
                       <div className="flex items-center gap-2.5 truncate">
                         <FileText className="h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" />
                         <span className="font-semibold truncate text-sm">{docFile.name}</span>
@@ -1543,7 +1543,7 @@ export default function StudentAssignmentSubmitPage() {
                       <button
                         type="button"
                         onClick={() => setDocFile(null)}
-                        className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-200 p-1 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/40"
+                        className="text-blue-500 hover:text-[#1F242B] dark:text-blue-400 dark:hover:text-blue-200 p-1 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/40"
                         title="Remove attached document"
                       >
                         <X className="h-4 w-4" />
@@ -1644,7 +1644,7 @@ export default function StudentAssignmentSubmitPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="p-3 bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-white dark:from-indigo-950/40 dark:via-purple-950/20 dark:to-zinc-900 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
+                    <div className="p-3 bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-white dark:from-indigo-950/40 dark:via-purple-950/20 dark:to-zinc-900 rounded-xl border border-[#E5DEC9]/80 dark:border-indigo-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="text-xl shrink-0">🎙️</span>
                         <div className="min-w-0">
@@ -1774,7 +1774,7 @@ export default function StudentAssignmentSubmitPage() {
                             href={externalLink}
                             target="_blank"
                             rel="noreferrer"
-                            className="p-1 text-xs text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/40 rounded flex items-center gap-0.5"
+                            className="p-1 text-xs text-blue-600 dark:text-blue-400 hover:bg-[#EFEAE0] dark:hover:bg-blue-900/40 rounded flex items-center gap-0.5"
                             title="Test Link in new tab"
                           >
                             <span>Test</span>
@@ -1841,7 +1841,7 @@ export default function StudentAssignmentSubmitPage() {
                           </p>
                         </div>
                         <div className="flex items-center gap-2 text-xs font-mono">
-                          <span className="font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded">
+                          <span className="font-bold text-[#D97736] dark:text-indigo-400 bg-[#FDF1E8] dark:bg-indigo-950/40 px-2 py-0.5 rounded">
                             {wordCount} words
                           </span>
                           <span className="text-zinc-400 dark:text-zinc-500">
@@ -1865,7 +1865,7 @@ export default function StudentAssignmentSubmitPage() {
 
                       {/* Pinned Writing Topic or Quick-Spin Prompt Invitation */}
                       {selectedSpunPrompt ? (
-                        <div className="p-3 bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 dark:from-purple-950/30 dark:via-zinc-900 dark:to-purple-950/30 rounded-xl border border-purple-200 dark:border-purple-800 text-xs space-y-1">
+                        <div className="p-3 bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 dark:from-purple-950/30 dark:via-zinc-900 dark:to-purple-950/30 rounded-xl border border-[#E5DEC9] dark:border-purple-800 text-xs space-y-1">
                           <div className="flex items-center justify-between">
                             <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px] text-purple-800 dark:text-purple-300 font-mono">
                               <span>✍️</span> Selected Writing Topic:
@@ -1883,7 +1883,7 @@ export default function StudentAssignmentSubmitPage() {
                           </p>
                         </div>
                       ) : (
-                        <div className="p-3 bg-gradient-to-r from-purple-50/80 via-indigo-50/60 to-white dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-zinc-900 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
+                        <div className="p-3 bg-gradient-to-r from-purple-50/80 via-indigo-50/60 to-white dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-zinc-900 rounded-xl border border-[#E5DEC9]/80 dark:border-purple-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="text-xl shrink-0">✍️</span>
                             <div className="min-w-0">
@@ -1936,12 +1936,12 @@ export default function StudentAssignmentSubmitPage() {
               ) : (
                 <>
                   {submissionImages.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800">
                       <ImageIcon className="w-3.5 h-3.5" /> {submissionImages.length} Photos
                     </span>
                   )}
                   {docFile && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-[#EFEAE0] dark:bg-blue-950/40 text-[#1F242B] dark:text-blue-300 border border-[#E5DEC9] dark:border-blue-800">
                       <FileText className="w-3.5 h-3.5" /> 1 Document
                     </span>
                   )}
@@ -2018,7 +2018,7 @@ export default function StudentAssignmentSubmitPage() {
               </div>
             ) : (
               (existingSubmission.text_answer || existingSubmission.file_url) && (
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/40">
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#FDF1E8]/50 dark:bg-indigo-950/20 border border-[#E5DEC9]/60 dark:border-indigo-800/40">
                   <div className="flex items-center gap-2">
                     <span className="text-base">✨</span>
                     <div>
@@ -2065,7 +2065,7 @@ export default function StudentAssignmentSubmitPage() {
                 className={`w-full sm:w-80 py-3.5 px-6 rounded-xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none transition-all min-h-[48px] active:scale-95 ${
                   isPastDeadline
                     ? "bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/30 ring-2 ring-amber-500/50"
-                    : "bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/30"
+                    : "bg-[#D97736] hover:bg-[#BF6326] text-white shadow-indigo-600/30"
                 }`}
               >
                 {isSubmitting ? (
@@ -2306,9 +2306,9 @@ function VocabPracticeWidget({
     return (
       <div className="space-y-2">
         {activeAttempt ? (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/60 dark:bg-purple-950/30">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E5DEC9] dark:border-purple-800/70 bg-[#FDF1E8]/60 dark:bg-purple-950/30">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-900/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 flex items-center justify-center text-lg shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-900/60 border border-[#E5DEC9] dark:border-purple-800 text-[#BF6326] dark:text-purple-300 flex items-center justify-center text-lg shrink-0">
                 📖
               </div>
               <div>
@@ -2316,11 +2316,11 @@ function VocabPracticeWidget({
                   <span className="font-bold text-xs sm:text-sm text-purple-900 dark:text-purple-200">
                     New Words Mastery: {activeAttempt.percentage}%
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full font-mono bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-bold border border-purple-200 dark:border-purple-700">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full font-mono bg-purple-100 dark:bg-purple-900/60 text-[#BF6326] dark:text-purple-300 font-bold border border-[#E5DEC9] dark:border-purple-700">
                     Attempt {activeAttempt.attempt_count}
                   </span>
                 </div>
-                <p className="text-[11px] text-purple-600 dark:text-purple-400">
+                <p className="text-[11px] text-[#D97736] dark:text-purple-400">
                   {activeAttempt.correct_answers} / {activeAttempt.total_questions} words correct
                   {activeAttempt.best_percentage !== undefined && ` · Best: ${activeAttempt.best_percentage}%`}
                 </p>
@@ -2330,7 +2330,7 @@ function VocabPracticeWidget({
             <button
               type="button"
               onClick={() => startQuiz(true)}
-              className="btn-sm bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs shrink-0 self-stretch sm:self-auto justify-center"
+              className="btn-sm bg-[#D97736] hover:bg-[#BF6326] text-white font-semibold py-2 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs shrink-0 self-stretch sm:self-auto justify-center"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Replay Quiz</span>
@@ -2340,7 +2340,7 @@ function VocabPracticeWidget({
           <button
             type="button"
             onClick={() => startQuiz(false)}
-            className="w-full btn-sm bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/60 border border-purple-200 dark:border-purple-800 font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 transition"
+            className="w-full btn-sm bg-[#FDF1E8] dark:bg-purple-950/40 text-[#BF6326] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/60 border border-[#E5DEC9] dark:border-purple-800 font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 transition"
           >
             <span>🎯 Practice "New Words" Quiz (+15 XP / +10 ⭐)</span>
           </button>
@@ -2354,9 +2354,9 @@ function VocabPracticeWidget({
     const isHigh = finalPct >= 80;
 
     return (
-      <div className="p-5 bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-2xl text-center space-y-4 shadow-xs">
+      <div className="p-5 bg-[#FDF1E8]/80 dark:bg-purple-950/40 border border-[#E5DEC9] dark:border-purple-800 rounded-2xl text-center space-y-4 shadow-xs">
         <div className="space-y-1">
-          <div className="inline-flex p-3 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 mb-1">
+          <div className="inline-flex p-3 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-[#BF6326] dark:text-purple-300 mb-1">
             <Sparkles className="w-6 h-6" />
           </div>
           <p className="font-bold text-base text-purple-900 dark:text-purple-100">
@@ -2365,13 +2365,13 @@ function VocabPracticeWidget({
           <p className="text-2xl font-black font-mono text-purple-800 dark:text-purple-200">
             {finalPct}%
           </p>
-          <p className="text-xs text-purple-600 dark:text-purple-400">
+          <p className="text-xs text-[#D97736] dark:text-purple-400">
             {correctCount} of {questions.length} words correct · Attempt #{attemptCount}
           </p>
         </div>
 
         {/* Gamification badge */}
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-purple-900/40 border border-purple-200 dark:border-purple-700 text-xs font-semibold text-purple-800 dark:text-purple-200 font-mono">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-purple-900/40 border border-[#E5DEC9] dark:border-purple-700 text-xs font-semibold text-purple-800 dark:text-purple-200 font-mono">
           <span>🎯 +15 XP</span>
           {isHigh && <span className="text-amber-600 dark:text-amber-400">· ⭐️ +10 Stars</span>}
         </div>
@@ -2404,20 +2404,20 @@ function VocabPracticeWidget({
   const optionLetters = ["A", "B", "C", "D"];
 
   return (
-    <div className="p-4 sm:p-5 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/70 rounded-2xl space-y-4 shadow-xs">
+    <div className="p-4 sm:p-5 bg-[#FDF1E8]/70 dark:bg-purple-950/30 border border-[#E5DEC9]/80 dark:border-purple-800/70 rounded-2xl space-y-4 shadow-xs">
       {/* Top Header */}
-      <div className="flex items-center justify-between border-b border-purple-200/60 dark:border-purple-800/60 pb-3">
+      <div className="flex items-center justify-between border-b border-[#E5DEC9]/60 dark:border-purple-800/60 pb-3">
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-700">
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200 border border-[#E5DEC9] dark:border-purple-700">
             Word {currentIdx + 1} / {questions.length}
           </span>
-          <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">
+          <span className="text-xs font-semibold text-[#BF6326] dark:text-purple-300">
             Score: {correctCount}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400 bg-white dark:bg-purple-900/40 px-2 py-0.5 rounded-md border border-purple-200 dark:border-purple-700 font-semibold">
+          <span className="text-[11px] font-mono text-[#D97736] dark:text-purple-400 bg-white dark:bg-purple-900/40 px-2 py-0.5 rounded-md border border-[#E5DEC9] dark:border-purple-700 font-semibold">
             Attempt #{attemptCount}
           </span>
           <button
@@ -2432,7 +2432,7 @@ function VocabPracticeWidget({
 
       {/* Target Word Prompt */}
       <div className="space-y-1 text-center py-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#D97736] dark:text-purple-400">
           Translate to Uzbek:
         </p>
         <div className="inline-flex items-center justify-center gap-2.5">
@@ -2442,7 +2442,7 @@ function VocabPracticeWidget({
           <button
             type="button"
             onClick={() => playWordAudio(currentQ.promptText)}
-            className="p-1.5 rounded-lg bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/60 dark:hover:bg-purple-800/60 text-purple-700 dark:text-purple-300 transition"
+            className="p-1.5 rounded-lg bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/60 dark:hover:bg-purple-800/60 text-[#BF6326] dark:text-purple-300 transition"
             title="Hear pronunciation"
           >
             <Volume2 className="w-4 h-4" />
@@ -2468,7 +2468,7 @@ function VocabPracticeWidget({
               btnClass = "border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 text-zinc-400 opacity-60";
             }
           } else if (isSelected) {
-            btnClass = "border-purple-500 bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-200 shadow-xs";
+            btnClass = "border-purple-500 bg-[#FDF1E8] dark:bg-purple-950/40 text-purple-800 dark:text-purple-200 shadow-xs";
           }
 
           return (

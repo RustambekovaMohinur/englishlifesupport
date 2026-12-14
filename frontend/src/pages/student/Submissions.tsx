@@ -41,7 +41,7 @@ export default function StudentSubmissionsPage() {
           <p className="text-sm text-zinc-500 dark:text-zinc-400">Everything you've turned in and teacher feedback</p>
         </div>
         {submissions.length > 0 && (
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 w-fit">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/50 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800/60 w-fit">
             {submissions.length} Total Submissions
           </span>
         )}
@@ -175,7 +175,7 @@ export default function StudentSubmissionsPage() {
                     📎 {s.file_original_name ?? "Download submission file"}
                   </FileDownloadButton>
                   {s.file_original_name && /\.(mp3|wav|ogg|webm|m4a)$/i.test(s.file_original_name) && (
-                    <div className="mt-1 p-2 bg-purple-50 dark:bg-purple-950/40 rounded-lg border border-purple-200 dark:border-purple-800">
+                    <div className="mt-1 p-2 bg-[#FDF1E8] dark:bg-purple-950/40 rounded-lg border border-[#E5DEC9] dark:border-purple-800">
                       <p className="text-xs font-semibold text-purple-900 dark:text-purple-300 mb-1">🎙️ Speaking Voice Recording</p>
                       <AuthenticatedAudio url={s.file_url} className="w-full" />
                     </div>
@@ -252,7 +252,7 @@ export default function StudentSubmissionsPage() {
                       }}
                       className={`h-7 w-7 rounded-lg text-xs font-semibold transition ${
                         p === currentPage
-                          ? "bg-indigo-600 text-white shadow-xs"
+                          ? "bg-[#D97736] text-white shadow-xs"
                           : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                       }`}
                     >

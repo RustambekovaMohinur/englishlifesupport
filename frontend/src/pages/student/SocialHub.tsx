@@ -246,7 +246,7 @@ export default function SocialHubPage() {
             onClick={() => setActiveTab("groups")}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition ${
               activeTab === "groups"
-                ? "bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs"
+                ? "bg-white dark:bg-zinc-900 text-[#D97736] dark:text-purple-400 shadow-xs"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
@@ -268,7 +268,7 @@ export default function SocialHubPage() {
                   onClick={() => setSelectedCategory(cat.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
                     selectedCategory === cat.id
-                      ? "bg-blue-600 text-white shadow-xs"
+                      ? "bg-[#D97736] text-white shadow-xs"
                       : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                   }`}
                 >
@@ -328,7 +328,7 @@ export default function SocialHubPage() {
                           </div>
                         </div>
 
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#EFEAE0] dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-[#E5DEC9] dark:border-blue-900/40">
                           {note.category}
                         </span>
                       </div>
@@ -429,7 +429,7 @@ export default function SocialHubPage() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/40">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#FDF1E8] dark:bg-purple-950/40 text-[#D97736] dark:text-purple-400 border border-[#E5DEC9] dark:border-purple-900/40">
                           {group.topic}
                         </span>
                         <h3 className="text-base font-bold text-zinc-900 dark:text-white mt-1.5">

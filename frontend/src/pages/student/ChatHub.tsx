@@ -130,7 +130,7 @@ export default function ChatHubPage() {
               <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Classmates & Peers</span>
             </span>
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-[#1F242B] dark:text-blue-300">
               {contacts.length} Connected
             </span>
           </div>
@@ -157,7 +157,7 @@ export default function ChatHubPage() {
                     }}
                     className={`w-full p-3 flex items-center gap-2.5 text-left transition cursor-pointer ${
                       isSelected
-                        ? "bg-blue-50 dark:bg-blue-950/30 border-l-4 border-blue-600"
+                        ? "bg-[#EFEAE0] dark:bg-blue-950/30 border-l-4 border-blue-600"
                         : "hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
                     }`}
                   >
@@ -243,7 +243,7 @@ export default function ChatHubPage() {
                       <div
                         className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                           m.is_me
-                            ? "bg-blue-600 text-white rounded-tr-none"
+                            ? "bg-[#D97736] text-white rounded-tr-none"
                             : "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 rounded-tl-none border border-black/[0.05] dark:border-white/[0.05]"
                         }`}
                       >

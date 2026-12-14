@@ -301,7 +301,7 @@ export default function StudentWordlistsPage() {
                               ⭐ Mastered
                             </span>
                           )}
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#FDF1E8] text-[#BF6326] dark:bg-indigo-950/40 dark:text-indigo-300 border border-[#E5DEC9]/60 dark:border-indigo-800/60">
                             {s.word_count} words
                           </span>
                         </div>

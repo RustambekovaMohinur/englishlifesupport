@@ -906,7 +906,7 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
                           </div>
                         </div>
 
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60 shrink-0">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#FDF1E8] text-[#BF6326] dark:bg-indigo-950/40 dark:text-indigo-300 border border-[#E5DEC9]/60 dark:border-indigo-800/60 shrink-0">
                           {s.word_count} words
                         </span>
                       </div>
@@ -1227,7 +1227,7 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
                                 </span>
                               )}
                               {(item.source === "gemini_ai" || item.ai_generated) && (
-                                <span className="inline-flex items-center gap-0.5 text-[9px] px-1 py-0.5 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 font-semibold">
+                                <span className="inline-flex items-center gap-0.5 text-[9px] px-1 py-0.5 rounded bg-[#FDF1E8] text-[#BF6326] dark:bg-purple-950/40 dark:text-purple-300 font-semibold">
                                   ✨ AI
                                 </span>
                               )}

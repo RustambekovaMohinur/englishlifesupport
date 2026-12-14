@@ -43,10 +43,10 @@ function getSkillPill(title: string) {
     return { label: "Speaking", icon: "🎙️", bg: "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30" };
   }
   if (lower.includes("listen") || lower.includes("listening")) {
-    return { label: "Listening", icon: "🎧", bg: "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30" };
+    return { label: "Listening", icon: "🎧", bg: "bg-[#EFEAE0] dark:bg-[#EFEAE0]0/15 text-[#1F242B] dark:text-sky-300 border-[#E5DEC9] dark:border-sky-500/30" };
   }
   if (lower.includes("vocab") || lower.includes("word") || lower.includes("glossary")) {
-    return { label: "Vocabulary", icon: "📖", bg: "bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/30" };
+    return { label: "Vocabulary", icon: "📖", bg: "bg-[#FDF1E8] dark:bg-[#FDF1E8]0/15 text-[#BF6326] dark:text-purple-300 border-[#E5DEC9] dark:border-purple-500/30" };
   }
   if (lower.includes("read") || lower.includes("book") || lower.includes("text") || lower.includes("unit")) {
     return { label: "Reading", icon: "📚", bg: "bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30" };
@@ -54,7 +54,7 @@ function getSkillPill(title: string) {
   if (lower.includes("write") || lower.includes("essay") || lower.includes("grammar")) {
     return { label: "Writing", icon: "✍️", bg: "bg-[#EEF5F0] dark:bg-[#EEF5F0]0/15 text-[#3F7A5E] dark:text-emerald-300 border-[#C5DBCC] dark:border-emerald-500/30" };
   }
-  return { label: "Core Task", icon: "⚡", bg: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30" };
+  return { label: "Core Task", icon: "⚡", bg: "bg-[#FDF1E8] dark:bg-[#D97736]/15 text-[#BF6326] dark:text-indigo-300 border-[#E5DEC9] dark:border-indigo-500/30" };
 }
 
 function getCountdown(deadlineStr: string) {
@@ -212,7 +212,7 @@ export default function StudentDashboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FDF1E8] dark:bg-[#D97736]/20 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-500/30">
                   🎯 Today&apos;s Mission
                 </span>
                 {urgentSkill && (
@@ -231,7 +231,7 @@ export default function StudentDashboardPage() {
                 {urgentMission.title}
               </h3>
               <p className="text-xs text-zinc-600 dark:text-slate-300">
-                Earn <strong className="text-amber-700 dark:text-amber-300 font-semibold">+10 ⭐ Stars</strong> and <strong className="text-indigo-700 dark:text-indigo-300 font-semibold">+25 XP</strong> upon verified teacher grading.
+                Earn <strong className="text-amber-700 dark:text-amber-300 font-semibold">+10 ⭐ Stars</strong> and <strong className="text-[#BF6326] dark:text-indigo-300 font-semibold">+25 XP</strong> upon verified teacher grading.
               </p>
             </div>
             {urgentMission.is_locked ? (
@@ -250,7 +250,7 @@ export default function StudentDashboardPage() {
             ) : (
               <Link
                 to="/student/assignments"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md hover:shadow-indigo-500/25 transition shrink-0 active:scale-95"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white font-semibold text-sm shadow-md hover:shadow-indigo-500/25 transition shrink-0 active:scale-95"
               >
                 <span>Start Homework</span>
                 <ArrowRight className="h-4 w-4" />
@@ -501,7 +501,7 @@ export default function StudentDashboardPage() {
                       className="py-3 px-2 rounded-xl hover:bg-neutral-50/70 dark:hover:bg-zinc-800/40 transition-all flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 active:scale-[0.99]"
                     >
                       <div className="flex items-start sm:items-center gap-3 min-w-0">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-base border border-indigo-100 dark:border-indigo-900/50">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDF1E8] dark:bg-indigo-950/60 text-base border border-indigo-100 dark:border-indigo-900/50">
                           {skill.icon}
                         </span>
                         <div className="min-w-0">
@@ -541,7 +541,7 @@ export default function StudentDashboardPage() {
                         ) : (
                           <Link
                             to="/student/assignments"
-                            className="btn-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs py-1.5 px-3 rounded-lg transition shadow-xs active:scale-95"
+                            className="btn-sm bg-[#D97736] hover:bg-[#BF6326] text-white font-semibold text-xs py-1.5 px-3 rounded-lg transition shadow-xs active:scale-95"
                           >
                             Start Task →
                           </Link>
@@ -597,7 +597,7 @@ export default function StudentDashboardPage() {
                 </p>
               </div>
               {leaderboard?.current_student_rank && (
-                <span className="text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 px-2 py-1 rounded tabular-nums font-mono">
+                <span className="text-xs font-bold bg-[#D97736]/10 text-[#D97736] dark:text-indigo-400 border border-indigo-500/20 px-2 py-1 rounded tabular-nums font-mono">
                   Rank #{leaderboard.current_student_rank}
                 </span>
               )}

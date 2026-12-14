@@ -71,14 +71,14 @@ function getSkillBadge(title: string) {
     return {
       label: "Listening",
       icon: Headphones,
-      className: "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60",
+      className: "bg-[#EFEAE0] dark:bg-sky-950/40 text-[#1F242B] dark:text-sky-300 border-[#E5DEC9] dark:border-sky-800/60",
     };
   }
   if (lower.includes("vocab") || lower.includes("word") || lower.includes("glossary")) {
     return {
       label: "Vocabulary",
       icon: BookOpen,
-      className: "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800/60",
+      className: "bg-[#FDF1E8] dark:bg-purple-950/40 text-[#BF6326] dark:text-purple-300 border-[#E5DEC9] dark:border-purple-800/60",
     };
   }
   if (lower.includes("read") || lower.includes("unit") || lower.includes("book") || lower.includes("passage")) {
@@ -99,7 +99,7 @@ function getSkillBadge(title: string) {
     return {
       label: "Grammar",
       icon: Sparkles,
-      className: "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60",
+      className: "bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border-[#E5DEC9] dark:border-indigo-800/60",
     };
   }
   return {
@@ -439,7 +439,7 @@ export default function StudentsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2.5">
             <span>Student Management & Matrix</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/50 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800">
               Teacher Desk
             </span>
           </h1>
@@ -458,7 +458,7 @@ export default function StudentsPage() {
             }}
             className={`whitespace-nowrap shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === "all"
-                ? "bg-white dark:bg-[#111827] text-indigo-600 dark:text-indigo-400 shadow-xs"
+                ? "bg-white dark:bg-[#111827] text-[#D97736] dark:text-indigo-400 shadow-xs"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
@@ -470,7 +470,7 @@ export default function StudentsPage() {
             onClick={() => setActiveTab("matrix")}
             className={`whitespace-nowrap shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === "matrix"
-                ? "bg-white dark:bg-[#111827] text-indigo-600 dark:text-indigo-400 shadow-xs"
+                ? "bg-white dark:bg-[#111827] text-[#D97736] dark:text-indigo-400 shadow-xs"
                 : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
             }`}
           >
@@ -552,7 +552,7 @@ export default function StudentsPage() {
               <div className="flex items-center gap-3 flex-wrap">
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-700/60 text-xs font-mono font-medium text-zinc-700 dark:text-zinc-300 shadow-2xs">
                   <span>
-                    <strong className="text-indigo-600 dark:text-indigo-400 font-bold">{cohortStats.studentsCount}</strong> Students
+                    <strong className="text-[#D97736] dark:text-indigo-400 font-bold">{cohortStats.studentsCount}</strong> Students
                   </span>
                   <span className="text-zinc-400">•</span>
                   <span>
@@ -588,8 +588,8 @@ export default function StudentsPage() {
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 font-semibold font-mono text-[10px]">
                 <AlertTriangle className="w-3 h-3 text-amber-600" /> LATE
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800/60 font-semibold font-mono text-[10px]">
-                <Clock className="w-3 h-3 text-sky-600" /> PENDING
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EFEAE0] dark:bg-sky-950/40 text-[#1F242B] dark:text-sky-400 border border-[#E5DEC9] dark:border-sky-800/60 font-semibold font-mono text-[10px]">
+                <Clock className="w-3 h-3 text-[#D97736]" /> PENDING
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800/50 text-zinc-400 dark:text-zinc-500 border border-zinc-200 dark:border-zinc-700/50 font-semibold font-mono text-[10px]">
                 <XCircle className="w-3 h-3 text-zinc-400" /> NOT YET
@@ -658,7 +658,7 @@ export default function StudentsPage() {
                             key={col.id}
                             className={`sticky top-0 z-30 transition-colors duration-150 border-r border-zinc-200/80 dark:border-zinc-800 px-3 py-2.5 min-w-[150px] max-w-[180px] ${
                               isColHovered
-                                ? "bg-indigo-50/70 dark:bg-indigo-950/40"
+                                ? "bg-[#FDF1E8]/70 dark:bg-indigo-950/40"
                                 : "bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md"
                             }`}
                           >
@@ -710,7 +710,7 @@ export default function StudentsPage() {
                           key={st.student_id}
                           className={`transition-colors duration-150 ${
                             isRowHovered
-                              ? "bg-indigo-50/40 dark:bg-indigo-950/20"
+                              ? "bg-[#FDF1E8]/40 dark:bg-indigo-950/20"
                               : "hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30"
                           }`}
                         >
@@ -718,7 +718,7 @@ export default function StudentsPage() {
                           <td
                             className={`sticky left-0 z-20 transition-colors duration-150 px-4 py-3 border-r border-zinc-200/80 dark:border-zinc-800 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_5px_-2px_rgba(0,0,0,0.4)] ${
                               isRowHovered
-                                ? "bg-indigo-50/90 dark:bg-indigo-950/70"
+                                ? "bg-[#FDF1E8]/90 dark:bg-indigo-950/70"
                                 : "bg-white dark:bg-[#111827]"
                             }`}
                           >
@@ -728,11 +728,11 @@ export default function StudentsPage() {
                                 className="flex items-center gap-2.5 min-w-0 cursor-pointer group"
                                 title="Click to view full student profile"
                               >
-                                <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+                                <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 border border-[#E5DEC9] dark:border-indigo-800 text-[#BF6326] dark:text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
                                   {(st?.full_name || "S").charAt(0).toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="font-bold text-zinc-900 dark:text-white truncate text-xs group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                  <p className="font-bold text-zinc-900 dark:text-white truncate text-xs group-hover:text-[#D97736] dark:group-hover:text-indigo-400 transition-colors">
                                     {st?.full_name || "Unknown"}
                                   </p>
                                   <p className="text-[10px] text-zinc-400 font-mono truncate">
@@ -808,7 +808,7 @@ export default function StudentsPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleCellClick(st, col, overview)}
-                                    className="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-400 dark:border-sky-800/60 font-semibold font-mono text-[11px] shadow-2xs hover:scale-[1.02] active:scale-95 transition-all"
+                                    className="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9] dark:bg-sky-950/40 dark:text-sky-400 dark:border-sky-800/60 font-semibold font-mono text-[11px] shadow-2xs hover:scale-[1.02] active:scale-95 transition-all"
                                   >
                                     <Clock className="w-3 h-3 text-sky-500 animate-pulse shrink-0" />
                                     <span>REVIEW</span>
@@ -851,7 +851,7 @@ export default function StudentsPage() {
                                   isCellHovered
                                     ? "bg-indigo-100/60 dark:bg-indigo-900/40 ring-1 ring-indigo-500/50"
                                     : isColHovered
-                                    ? "bg-indigo-50/30 dark:bg-indigo-950/20"
+                                    ? "bg-[#FDF1E8]/30 dark:bg-indigo-950/20"
                                     : ""
                                 }`}
                               >
@@ -982,7 +982,7 @@ export default function StudentsPage() {
                             {/* 2. Cohort & Level */}
                             <td className="py-3 px-3">
                               {!isUnassigned && groupName !== "Unassigned" ? (
-                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800/60">
                                   <span className="font-semibold">{groupName}</span>
                                   {level && (
                                     <span className="text-[10px] opacity-80 uppercase tracking-wider font-mono">
@@ -1025,7 +1025,7 @@ export default function StudentsPage() {
                                       pct >= 80
                                         ? "bg-emerald-500"
                                         : pct >= 40
-                                        ? "bg-indigo-500"
+                                        ? "bg-[#D97736]"
                                         : "bg-amber-500"
                                     }`}
                                     style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
@@ -1040,7 +1040,7 @@ export default function StudentsPage() {
                                 <button
                                   type="button"
                                   onClick={() => setPlacementStudent(s)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/60 transition"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg text-[#BF6326] dark:text-indigo-300 bg-[#FDF1E8] dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-[#E5DEC9] dark:border-indigo-800/60 transition"
                                   title="Change Cohort Placement"
                                 >
                                   <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -1128,7 +1128,7 @@ export default function StudentsPage() {
                       <td className="py-3 px-3 text-xs">
                         <TelegramLink username={s.telegram_username} />
                       </td>
-                      <td className="py-3 px-3 font-medium text-indigo-600 dark:text-indigo-400 text-xs">
+                      <td className="py-3 px-3 font-medium text-[#D97736] dark:text-indigo-400 text-xs">
                         {s.group_name ?? "—"}
                       </td>
                       <td className="py-3 px-3 text-zinc-500 dark:text-zinc-400 capitalize text-xs">
@@ -1449,7 +1449,7 @@ function EditStudentModal({
           </select>
         </div>
         <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#D97736] dark:text-indigo-400">
             👨‍👩‍👧 Ota-ona bildirishnomalari (Parent Alerts)
           </p>
           <div>
@@ -1535,11 +1535,11 @@ function EditPlacementModal({
   return (
     <Modal open={!!student} onClose={onClose} title={`Cohort Placement: ${student.full_name}`}>
       <form onSubmit={handleSave} className="space-y-4 text-sm">
-        <div className="p-3 bg-indigo-50/60 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/40 space-y-1">
+        <div className="p-3 bg-[#FDF1E8]/60 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/40 space-y-1">
           <p className="text-xs text-indigo-900 dark:text-indigo-200 font-medium">
             Moving <span className="font-bold">{student.full_name}</span> (@{student.username || student.email})
           </p>
-          <p className="text-[11px] text-indigo-700 dark:text-indigo-400">
+          <p className="text-[11px] text-[#BF6326] dark:text-indigo-400">
             Current earned stars (<span className="font-bold">⭐️ {student.total_stars ?? 0}</span>) and past submissions remain strictly preserved.
           </p>
         </div>

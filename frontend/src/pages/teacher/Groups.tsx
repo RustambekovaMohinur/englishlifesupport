@@ -161,13 +161,13 @@ export default function GroupsPage() {
                 {g.start_date && (
                   <>
                     <span>•</span>
-                    <span className="font-mono text-indigo-600 dark:text-indigo-400 font-semibold">
+                    <span className="font-mono text-[#D97736] dark:text-indigo-400 font-semibold">
                       🗓 Start: {new Date(g.start_date).toLocaleDateString()}
                     </span>
                   </>
                 )}
                 {g.curriculum_template_title && (
-                  <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60 text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/50 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9]/60 dark:border-indigo-800/60 text-[10px] font-bold">
                     📚 {g.curriculum_template_title}
                   </span>
                 )}
@@ -352,7 +352,7 @@ function GroupModal({
                     type="checkbox"
                     checked={swapIfExists}
                     onChange={(e) => setSwapIfExists(e.target.checked)}
-                    className="rounded border-amber-400 text-indigo-600 focus:ring-indigo-500"
+                    className="rounded border-amber-400 text-[#D97736] focus:ring-indigo-500"
                   />
                   <span>
                     Swap names safely ({group.name} ↔ {conflictingGroup.name}) — keeps all students, assignments & spin prompts intact
@@ -526,7 +526,7 @@ function PromoteLevelsModal({
   return (
     <Modal open={open} onClose={onClose} title="⬆️ Promote / Rename Cohorts Safely" maxWidth="sm:max-w-2xl">
       <form onSubmit={handleApply} className="space-y-4">
-        <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 text-xs text-indigo-800 dark:text-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="p-3 rounded-xl bg-[#FDF1E8] dark:bg-indigo-950/30 border border-[#E5DEC9] dark:border-indigo-800/60 text-xs text-indigo-800 dark:text-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <p className="leading-relaxed">
             Rename or promote multiple cohorts atomically (e.g. <strong>Elementary → Pre-intermediate → Intermediate</strong>) without name collisions. All students, homework, vocabulary, and spin prompts remain linked to each group.
           </p>

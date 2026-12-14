@@ -213,7 +213,7 @@ export default function TeacherProfilePage() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold text-zinc-900 dark:text-white">{profile.full_name}</h2>
-                <span className="badge border border-purple-200 dark:border-purple-850 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 capitalize">{profile.role}</span>
+                <span className="badge border border-[#E5DEC9] dark:border-purple-850 bg-[#FDF1E8] dark:bg-purple-950/40 text-[#BF6326] dark:text-purple-300 capitalize">{profile.role}</span>
               </div>
               <p className="text-sm font-medium text-brand-600 dark:text-brand-400">@{profile.username}</p>
               <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">{profile.email}</p>
@@ -273,7 +273,7 @@ export default function TeacherProfilePage() {
               href={`https://t.me/EnglishLife_edu_bot?start=link_teacher_${profile?.id}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-500"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#D97736] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#EFEAE0]0"
             >
               Link Telegram Account
             </a>

@@ -700,7 +700,7 @@ export default function AssignmentsPage() {
               <div className="flex items-center justify-between mb-1.5">
                 <label className="label mb-0">Deadline *</label>
                 {groups.find((g) => g.id === groupId) && (
-                  <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 font-semibold">
+                  <span className="text-[11px] font-mono text-[#D97736] dark:text-indigo-400 font-semibold">
                     Cohort Time: {extractCohortTime(groups.find((g) => g.id === groupId))}
                   </span>
                 )}
@@ -1416,7 +1416,7 @@ export default function AssignmentsPage() {
                       PAST DEADLINE (C{a.cycle_number ?? 1})
                     </span>
                   )}
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800">
                     {a.status.toUpperCase()}
                   </span>
                   {(a.is_writing_mock || /\.(html?)$/i.test(a.file_original_name || "")) && (
@@ -1440,7 +1440,7 @@ export default function AssignmentsPage() {
                   )}
                   {Boolean(a.parent_notification_sent || (a.parent_notifications_sent_count ?? 0) > 0) && (
                     <span
-                      className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 flex items-center gap-1 shadow-2xs"
+                      className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/50 text-[#1F242B] dark:text-blue-300 border border-blue-300 dark:border-blue-800 flex items-center gap-1 shadow-2xs"
                       title={`Parent notifications sent (${a.parent_notifications_sent_count ?? 1})`}
                     >
                       📩 Parent Alerted ({a.parent_notifications_sent_count ?? 1})
@@ -1469,7 +1469,7 @@ export default function AssignmentsPage() {
                     </FileDownloadButton>
                   )}
                   {a.vocab_words && a.vocab_words.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2 py-0.5 rounded font-medium">
+                    <span className="inline-flex items-center gap-1 text-[#BF6326] dark:text-purple-300 bg-[#FDF1E8] dark:bg-purple-950/40 px-2 py-0.5 rounded font-medium">
                       📖 {a.vocab_words.length} Vocabulary Words
                     </span>
                   )}
@@ -1517,7 +1517,7 @@ export default function AssignmentsPage() {
                   type="button"
                   disabled={alertingAssignmentId === a.id}
                   onClick={() => handleAlertParents(a)}
-                  className="btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 border-blue-200 dark:border-blue-800 font-semibold"
+                  className="btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1 text-[#1F242B] dark:text-blue-300 hover:bg-[#EFEAE0] dark:hover:bg-blue-950/40 border-[#E5DEC9] dark:border-blue-800 font-semibold"
                   title="Notify parents via Telegram and SMS about missing or incomplete homework"
                 >
                   {alertingAssignmentId === a.id ? (
@@ -1534,7 +1534,7 @@ export default function AssignmentsPage() {
                 <button
                   type="button"
                   onClick={() => setDiscussionAssignment(a)}
-                  className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 border-purple-200 dark:border-purple-800 font-semibold"
+                  className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1 text-[#BF6326] dark:text-purple-300 hover:bg-[#FDF1E8] dark:hover:bg-purple-950/40 border-[#E5DEC9] dark:border-purple-800 font-semibold"
                   title="View and participate in student Q&A discussion"
                 >
                   💬 Q&A {a.comment_count ? `(${a.comment_count})` : ""}

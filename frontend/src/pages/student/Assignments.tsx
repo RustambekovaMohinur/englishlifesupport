@@ -26,7 +26,7 @@ export function TaskStatusBadge({ assignment }: { assignment: AssignmentForStude
   }
   if (assignment.is_exempted) {
     return (
-      <span className="bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
+      <span className="bg-[#EFEAE0]0/10 text-[#1F242B] dark:text-sky-300 border border-sky-500/20 font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
         🛡️ EXEMPTED
       </span>
     );
@@ -85,8 +85,8 @@ function getSkillBadge(title: string) {
     return {
       label: "Listening Comprehension",
       icon: "🎧",
-      glow: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.15)]",
-      badge: "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800",
+      glow: "border-sky-500/30 bg-[#EFEAE0]0/10 text-[#D97736] dark:text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.15)]",
+      badge: "bg-[#EFEAE0] dark:bg-sky-950/40 text-[#1F242B] dark:text-sky-300 border-[#E5DEC9] dark:border-sky-800",
     };
   }
   if (t.includes("writ") || t.includes("essay") || t.includes("grammar") || t.includes("vocab")) {
@@ -100,8 +100,8 @@ function getSkillBadge(title: string) {
   return {
     label: "Core Task",
     icon: "⚡",
-    glow: "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.15)]",
-    badge: "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+    glow: "border-indigo-500/30 bg-[#D97736]/10 text-[#D97736] dark:text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.15)]",
+    badge: "bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border-[#E5DEC9] dark:border-indigo-800",
   };
 }
 
@@ -223,7 +223,7 @@ export default function StudentAssignmentsPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-mono">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800 font-mono">
                     C{a.cycle_number ?? 1}
                   </span>
                   {!isArchive && !isPastDue && (
@@ -299,7 +299,7 @@ export default function StudentAssignmentsPage() {
               </span>
             )}
             {a.vocab_words && a.vocab_words.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2 py-0.5 rounded-md font-medium border border-purple-200 dark:border-purple-800/50">
+              <span className="inline-flex items-center gap-1 text-[#BF6326] dark:text-purple-300 bg-[#FDF1E8] dark:bg-purple-950/40 px-2 py-0.5 rounded-md font-medium border border-[#E5DEC9] dark:border-purple-800/50">
                 📖 {a.vocab_words.length} Vocab
               </span>
             )}
@@ -311,7 +311,7 @@ export default function StudentAssignmentsPage() {
               const hasSpin = t.includes("speak") || t.includes("voice") || t.includes("oral") || t.includes("writ") || t.includes("essay") || t.includes("topic");
               if (hasSpin) {
                 return (
-                  <span className="inline-flex items-center gap-1 text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md font-semibold border border-indigo-200 dark:border-indigo-800/50">
+                  <span className="inline-flex items-center gap-1 text-[#BF6326] dark:text-indigo-300 bg-[#FDF1E8] dark:bg-indigo-950/40 px-2 py-0.5 rounded-md font-semibold border border-[#E5DEC9] dark:border-indigo-800/50">
                     🎡 Spin Wheel
                   </span>
                 );
@@ -382,7 +382,7 @@ export default function StudentAssignmentsPage() {
             {((a.is_past_deadline && !a.submission_status) || isTaskLocked) && (
               <button
                 type="button"
-                className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 text-[10px] font-semibold"
+                className="px-2 py-1 rounded-lg bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-[#E5DEC9] dark:border-indigo-800 text-[10px] font-semibold"
                 disabled={applyingPassId === a.id}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -532,7 +532,7 @@ export default function StudentAssignmentsPage() {
                   <span className="h-2 w-2 rounded-full bg-[#EEF5F0]0 animate-pulse" />
                   ACTIVE ASSIGNMENTS
                 </span>
-                <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold">
+                <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-[#EFEAE0]0/10 text-blue-600 dark:text-blue-400 font-semibold">
                   {activeAssignments.length}
                 </span>
               </div>

@@ -219,7 +219,7 @@ export default function Curriculum() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-            <Calendar className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+            <Calendar className="w-6 h-6 text-[#D97736] dark:text-indigo-400" />
             <span>Curriculum Release Schedule</span>
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
@@ -238,12 +238,12 @@ export default function Curriculum() {
       {/* Templates List */}
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center gap-3">
-          <Spinner className="w-8 h-8 text-indigo-600" />
+          <Spinner className="w-8 h-8 text-[#D97736]" />
           <p className="text-sm text-zinc-500">Loading curriculum templates...</p>
         </div>
       ) : templates.length === 0 ? (
         <div className="p-12 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-indigo-900/40 bg-white dark:bg-[#161B22] dark:shadow-[0_0_0_1px_rgba(99,102,241,0.06),0_8px_32px_rgba(0,0,0,0.5)] space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto text-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#D97736] dark:text-indigo-400 flex items-center justify-center mx-auto text-2xl">
             <Layers className="w-7 h-7" />
           </div>
           <div>
@@ -261,19 +261,19 @@ export default function Curriculum() {
           {templates.map((tpl) => (
             <div
               key={tpl.id}
-              className="card flex flex-col justify-between space-y-4 hover:border-indigo-300/60 dark:hover:border-indigo-700/60 hover:shadow-[0_0_0_1px_rgba(99,102,241,0.12),0_8px_32px_rgba(99,102,241,0.08)] transition-all duration-200"
+              className="card flex flex-col justify-between space-y-4 hover:border-[#E5DEC9]/60 dark:hover:border-indigo-700/60 hover:shadow-[0_0_0_1px_rgba(99,102,241,0.12),0_8px_32px_rgba(99,102,241,0.08)] transition-all duration-200"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#D97736] dark:text-indigo-400">
                       {tpl.english_level || "Master"}
                     </span>
                     <h3 className="text-base font-bold text-zinc-900 dark:text-white truncate mt-0.5">
                       {tpl.title}
                     </h3>
                   </div>
-                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60 shrink-0">
+                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/50 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9]/60 dark:border-indigo-800/60 shrink-0">
                     {tpl.items.length} lessons
                   </span>
                 </div>
@@ -319,7 +319,7 @@ export default function Curriculum() {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => handleOpenEdit(tpl)}
-                    className="p-1.5 text-zinc-500 hover:text-indigo-600 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                    className="p-1.5 text-zinc-500 hover:text-[#D97736] rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                     title="Edit Template"
                   >
                     <Edit2 className="w-4 h-4" />
@@ -344,7 +344,7 @@ export default function Curriculum() {
           <div className="bg-white dark:bg-[#111827] border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <h2 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-indigo-600" />
+                <BookOpen className="w-5 h-5 text-[#D97736]" />
                 <span>{editingTemplateId ? "Edit Curriculum Template" : "New Curriculum Template"}</span>
               </h2>
               <button onClick={() => setIsEditorOpen(false)} className="text-zinc-400 hover:text-zinc-600">
@@ -402,7 +402,7 @@ export default function Curriculum() {
                   <button
                     type="button"
                     onClick={handleAddLesson}
-                    className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1 hover:underline"
+                    className="text-xs text-[#D97736] dark:text-indigo-400 font-semibold flex items-center gap-1 hover:underline"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Lesson</span>
@@ -478,7 +478,7 @@ export default function Curriculum() {
           <div className="bg-white dark:bg-[#111827] border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
               <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-indigo-600" />
+                <Sparkles className="w-5 h-5 text-[#D97736]" />
                 <span>Apply "{applyModalTemplate.title}" to Group</span>
               </h2>
               <button onClick={() => setApplyModalTemplate(null)} className="text-zinc-400 hover:text-zinc-600">
@@ -518,7 +518,7 @@ export default function Curriculum() {
               </div>
 
               {/* Offset calculation preview */}
-              <div className="rounded-xl border border-indigo-200/60 dark:border-indigo-900/40 bg-indigo-50/40 dark:bg-indigo-950/20 p-3 space-y-1.5 text-xs">
+              <div className="rounded-xl border border-[#E5DEC9]/60 dark:border-indigo-900/40 bg-[#FDF1E8]/40 dark:bg-indigo-950/20 p-3 space-y-1.5 text-xs">
                 <span className="font-bold text-indigo-900 dark:text-indigo-300 block">
                   Calculated Release Preview:
                 </span>
@@ -534,7 +534,7 @@ export default function Curriculum() {
                         <span className="truncate pr-2">
                           Day {item.day_offset}: {item.title}
                         </span>
-                        <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 shrink-0 font-bold">
+                        <span className="font-mono text-[11px] text-[#D97736] dark:text-indigo-400 shrink-0 font-bold">
                           {isValidDate ? format(unlock, "MMM d, yyyy") : "—"}
                         </span>
                       </div>

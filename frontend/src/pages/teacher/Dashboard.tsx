@@ -329,8 +329,8 @@ export default function TeacherDashboardPage() {
                 <StatCard
                   label="Total Students"
                   value={totalStudents}
-                  icon={<Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />}
-                  iconBg="bg-indigo-50 dark:bg-indigo-950/40"
+                  icon={<Users className="w-4 h-4 text-[#D97736] dark:text-indigo-400" />}
+                  iconBg="bg-[#FDF1E8] dark:bg-indigo-950/40"
                 />
                 <StatCard
                   label="Active Students"
@@ -342,7 +342,7 @@ export default function TeacherDashboardPage() {
                   label="Active Groups"
                   value={totalGroups}
                   icon={<GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
-                  iconBg="bg-blue-50 dark:bg-blue-950/40"
+                  iconBg="bg-[#EFEAE0] dark:bg-blue-950/40"
                 />
                 <StatCard
                   label="Assignments"
@@ -355,8 +355,8 @@ export default function TeacherDashboardPage() {
                     label="Wordlist Sets"
                     value={totalWordlists}
                     hint="AI Importer →"
-                    icon={<BookOpen className="w-4 h-4 text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform" />}
-                    iconBg="bg-purple-50 dark:bg-purple-950/40"
+                    icon={<BookOpen className="w-4 h-4 text-[#D97736] dark:text-purple-400 group-hover:scale-110 transition-transform" />}
+                    iconBg="bg-[#FDF1E8] dark:bg-purple-950/40"
                   />
                 </Link>
                 <StatCard
@@ -474,7 +474,7 @@ export default function TeacherDashboardPage() {
                 )}
 
                 {/* Student of the Week Section */}
-                <div className="p-4 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/50 rounded-xl">
+                <div className="p-4 bg-[#FDF1E8] dark:bg-purple-950/30 border border-[#E5DEC9] dark:border-purple-800/50 rounded-xl">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-sm font-bold text-purple-950 dark:text-purple-200 flex items-center gap-2">
                       <Trophy className="w-5 h-5 text-amber-500" />
@@ -486,7 +486,7 @@ export default function TeacherDashboardPage() {
                   </div>
 
                   {groupReport.student_of_the_week ? (
-                    <div className="bg-white dark:bg-slate-800/90 p-3.5 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex items-center justify-between shadow-xs">
+                    <div className="bg-white dark:bg-slate-800/90 p-3.5 rounded-xl border border-[#E5DEC9]/80 dark:border-purple-800/60 flex items-center justify-between shadow-xs">
                       <div>
                         <p className="font-bold text-sm text-slate-900 dark:text-white">
                           {groupReport.student_of_the_week.student_name}
@@ -502,7 +502,7 @@ export default function TeacherDashboardPage() {
                       </span>
                     </div>
                   ) : (
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-slate-800/90 p-3.5 rounded-xl border border-purple-200/80 dark:border-purple-800/60 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-slate-800/90 p-3.5 rounded-xl border border-[#E5DEC9]/80 dark:border-purple-800/60 shadow-xs">
                       <div>
                         <p className="font-semibold text-sm text-slate-900 dark:text-white">Award this week's top performer</p>
                         <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -618,7 +618,7 @@ export default function TeacherDashboardPage() {
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2">
-                          <p className="font-semibold text-xs sm:text-sm text-zinc-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                          <p className="font-semibold text-xs sm:text-sm text-zinc-900 dark:text-white truncate group-hover:text-[#D97736] dark:group-hover:text-indigo-400">
                             {grp.name}
                           </p>
                           {grp.english_level && (
@@ -631,7 +631,7 @@ export default function TeacherDashboardPage() {
                           {grp.student_count ?? 0} students enrolled
                         </p>
                       </div>
-                      <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
+                      <span className="text-xs text-[#D97736] dark:text-indigo-400 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
                         Manage →
                       </span>
                     </div>
@@ -825,7 +825,7 @@ export default function TeacherDashboardPage() {
                   </div>
                   <Link
                     to="/teacher/submissions"
-                    className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 group transition-colors"
+                    className="text-xs font-semibold text-[#D97736] dark:text-indigo-400 hover:text-[#BF6326] dark:hover:text-indigo-300 flex items-center gap-1 group transition-colors"
                   >
                     <span>View All Submissions</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />

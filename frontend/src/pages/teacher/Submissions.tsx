@@ -161,7 +161,7 @@ export default function SubmissionsPage() {
                               </span>
                             )}
                             {(s.audio_transcript || (s.file_original_name && /\.(mp3|wav|ogg|webm|m4a)$/i.test(s.file_original_name)) || s.assignment_type?.toLowerCase().includes("speak")) && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FDF1E8] dark:bg-purple-950/40 text-[#BF6326] dark:text-purple-300 border border-[#E5DEC9] dark:border-purple-800">
                                 🎙️ Audio
                               </span>
                             )}
@@ -171,7 +171,7 @@ export default function SubmissionsPage() {
                               </span>
                             )}
                             {s.vocab_attempt && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 font-mono">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF1E8] dark:bg-purple-950/40 text-[#BF6326] dark:text-purple-300 border border-[#E5DEC9] dark:border-purple-800/60 font-mono">
                                 📖 Vocab: {s.vocab_attempt.percentage}%
                               </span>
                             )}
@@ -211,7 +211,7 @@ export default function SubmissionsPage() {
                         )}
                         {s.audio_transcript && (
                           <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-500/30 font-mono shadow-2xs"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D97736]/15 text-[#BF6326] dark:text-indigo-400 border border-indigo-500/30 font-mono shadow-2xs"
                             title="AI Speaking Examiner audio transcript available"
                           >
                             🎙️ Transcribed
@@ -789,7 +789,7 @@ function GradeModal({
                                 {voc.suggestions.map((sug, sIdx) => (
                                   <span
                                     key={sIdx}
-                                    className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-medium"
+                                    className="px-2 py-0.5 rounded-lg bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800 text-[11px] font-medium"
                                   >
                                     {sug}
                                   </span>
@@ -1115,7 +1115,7 @@ function GradeModal({
 
         {/* 3. Speaking / Audio Submission Player */}
         {isAudioFile && currentSub.file_url && (
-          <div className="space-y-3 rounded-xl border border-purple-200 dark:border-purple-800/80 p-4 bg-gradient-to-br from-purple-50/70 via-indigo-50/40 to-purple-50/30 dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-purple-950/30 shadow-xs">
+          <div className="space-y-3 rounded-xl border border-[#E5DEC9] dark:border-purple-800/80 p-4 bg-gradient-to-br from-purple-50/70 via-indigo-50/40 to-purple-50/30 dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-purple-950/30 shadow-xs">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
@@ -1128,7 +1128,7 @@ function GradeModal({
               <FileDownloadButton
                 url={currentSub.file_url}
                 filename={currentSub.file_original_name || "voice_recording.webm"}
-                className="inline-flex items-center gap-1 text-xs font-medium text-purple-700 dark:text-purple-300 hover:text-purple-900 bg-white/80 dark:bg-purple-900/40 px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-700/60 shadow-2xs hover:shadow-xs transition"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#BF6326] dark:text-purple-300 hover:text-purple-900 bg-white/80 dark:bg-purple-900/40 px-2.5 py-1 rounded-lg border border-[#E5DEC9] dark:border-purple-700/60 shadow-2xs hover:shadow-xs transition"
               >
                 📥 Download Audio ({currentSub.file_original_name || "recording"})
               </FileDownloadButton>
@@ -1151,7 +1151,7 @@ function GradeModal({
                     onClick={() => {
                       navigator.clipboard?.writeText(currentSub.audio_transcript || "").then(() => toast.success("Transcript copied!")).catch(() => {});
                     }}
-                    className="text-[10px] text-purple-600 dark:text-purple-400 hover:underline"
+                    className="text-[10px] text-[#D97736] dark:text-purple-400 hover:underline"
                   >
                     Copy Text
                   </button>

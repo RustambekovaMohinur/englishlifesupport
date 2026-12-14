@@ -302,7 +302,7 @@ export default function StudentProfilePage() {
               ) : null}
               <div
                 style={{ display: profile.avatar_url ? "none" : "flex" }}
-                className="w-full h-full rounded-full items-center justify-center font-bold text-xl select-none bg-gradient-to-br from-indigo-500/15 to-brand-500/20 dark:from-indigo-900/40 dark:to-brand-900/40 text-indigo-700 dark:text-indigo-300"
+                className="w-full h-full rounded-full items-center justify-center font-bold text-xl select-none bg-gradient-to-br from-indigo-500/15 to-brand-500/20 dark:from-indigo-900/40 dark:to-brand-900/40 text-[#BF6326] dark:text-indigo-300"
               >
                 {initials}
               </div>
@@ -548,7 +548,7 @@ export default function StudentProfilePage() {
 
               {/* Collapsible QR Code */}
               {showQR && parentLink?.telegram_link && (
-                <div className="pt-3 border-t border-indigo-200/50 dark:border-indigo-800/40 flex flex-col sm:flex-row items-center gap-4">
+                <div className="pt-3 border-t border-[#E5DEC9]/50 dark:border-indigo-800/40 flex flex-col sm:flex-row items-center gap-4">
                   <div className="p-2 bg-white rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-xs shrink-0">
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(parentLink.telegram_link)}`}

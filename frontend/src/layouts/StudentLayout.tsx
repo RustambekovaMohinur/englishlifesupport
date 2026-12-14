@@ -16,6 +16,7 @@ import {
   BookMarked,
   MessageSquareHeart,
   PenTool,
+  ShieldCheck,
 } from "lucide-react";
 import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
@@ -30,6 +31,7 @@ import { PageLoadingFallback } from "@/components/common/PageLoadingFallback";
 const sidebarNavItems = [
   { to: "/student", label: "Dashboard", icon: LayoutDashboard, end: true, hasBadge: false },
   { to: "/student/assignments", label: "My Assignments", icon: BookOpen, hasBadge: false },
+  { to: "/student/mocks", label: "IELTS Mocks", icon: ShieldCheck, hasBadge: false },
   { to: "/student/writing-challenge", label: "Writing Challenge", icon: PenTool, hasBadge: false },
   { to: "/student/vocabulary", label: "Vocabulary Decks", icon: Layers, hasBadge: false },
   { to: "/student/mistakes", label: "Mistake Bank", icon: BookMarked, hasBadge: false },

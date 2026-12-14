@@ -42,8 +42,8 @@ function getSkillBadge(title: string) {
     return {
       label: "Listening Comprehension",
       icon: "🎧",
-      glow: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.15)]",
-      badge: "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800",
+      glow: "border-sky-500/30 bg-[#EFEAE0]0/10 text-[#D97736] dark:text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.15)]",
+      badge: "bg-[#EFEAE0] dark:bg-sky-950/40 text-[#1F242B] dark:text-sky-300 border-[#E5DEC9] dark:border-sky-800",
     };
   }
   if (t.includes("writ") || t.includes("essay") || t.includes("grammar") || t.includes("vocab")) {
@@ -57,8 +57,8 @@ function getSkillBadge(title: string) {
   return {
     label: "Core Task",
     icon: "⚡",
-    glow: "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.15)]",
-    badge: "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+    glow: "border-indigo-500/30 bg-[#D97736]/10 text-[#D97736] dark:text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.15)]",
+    badge: "bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border-[#E5DEC9] dark:border-indigo-800",
   };
 }
 
@@ -275,7 +275,7 @@ export default function PastDeadlinesPage() {
 
                   {/* Title & Status Indicator */}
                   <div className="mb-2">
-                    <h3 className="text-base font-bold text-zinc-900 dark:text-white group-hover:text-indigo-600 transition">
+                    <h3 className="text-base font-bold text-zinc-900 dark:text-white group-hover:text-[#D97736] transition">
                       {a.title}
                     </h3>
                   </div>
@@ -323,7 +323,7 @@ export default function PastDeadlinesPage() {
                   {/* Vocabulary & Materials Row */}
                   <div className="flex items-center gap-2 flex-wrap mb-4">
                     {a.vocab_words && a.vocab_words.length > 0 && (
-                      <span className="text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2.5 py-0.5 rounded-lg border border-purple-200 dark:border-purple-800">
+                      <span className="text-[11px] font-semibold text-[#BF6326] dark:text-purple-300 bg-[#FDF1E8] dark:bg-purple-950/40 px-2.5 py-0.5 rounded-lg border border-[#E5DEC9] dark:border-purple-800">
                         📖 {a.vocab_words.length} Vocabulary Words
                       </span>
                     )}
@@ -331,7 +331,7 @@ export default function PastDeadlinesPage() {
                       <FileDownloadButton
                         url={a.file_url}
                         filename={a.file_original_name}
-                        className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-0.5 rounded-lg border border-blue-200 dark:border-blue-800 inline-flex items-center gap-1 hover:underline"
+                        className="text-[11px] font-semibold text-[#1F242B] dark:text-blue-300 bg-[#EFEAE0] dark:bg-blue-950/40 px-2.5 py-0.5 rounded-lg border border-[#E5DEC9] dark:border-blue-800 inline-flex items-center gap-1 hover:underline"
                       >
                         <FileText className="w-3 h-3" />
                         <span>Teacher Attached File</span>
@@ -342,7 +342,7 @@ export default function PastDeadlinesPage() {
                       const hasSpin = t.includes("speak") || t.includes("voice") || t.includes("oral") || t.includes("writ") || t.includes("essay") || t.includes("topic");
                       if (hasSpin) {
                         return (
-                          <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-0.5 rounded-lg border border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1">
+                          <span className="text-[11px] font-semibold text-[#BF6326] dark:text-indigo-300 bg-[#FDF1E8] dark:bg-indigo-950/40 px-2.5 py-0.5 rounded-lg border border-[#E5DEC9] dark:border-indigo-800 inline-flex items-center gap-1">
                             <span>🎡</span>
                             <span>Spin Prompts</span>
                           </span>
@@ -419,7 +419,7 @@ export default function PastDeadlinesPage() {
                       className={`btn-sm text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-xs flex items-center gap-1.5 ${
                         isMissing
                           ? "bg-rose-600 hover:bg-rose-700 active:scale-95 text-white"
-                          : "bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white"
+                          : "bg-[#D97736] hover:bg-[#BF6326] active:scale-95 text-white"
                       }`}
                     >
                       <span>{isMissing ? "Submit Overdue Homework" : "View / Resubmit"}</span>

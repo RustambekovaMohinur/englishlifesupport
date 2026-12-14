@@ -132,7 +132,7 @@ export default function AdminTeachersPage() {
       {/* Stats Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="card p-4 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-lg">
+          <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-[#D97736] dark:text-purple-400 flex items-center justify-center text-lg">
             👨‍🏫
           </div>
           <div>
@@ -207,7 +207,7 @@ export default function AdminTeachersPage() {
                       {t.full_name}
                     </h3>
                     <p className="text-xs text-zinc-400 font-mono truncate">@{t.username}</p>
-                    <span className="inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.2 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+                    <span className="inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.2 rounded-full bg-purple-100 dark:bg-purple-950/60 text-[#BF6326] dark:text-purple-300">
                       Examiner
                     </span>
                   </div>
@@ -247,7 +247,7 @@ export default function AdminTeachersPage() {
           <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-zinc-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-800/50">
               <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                <GraduationCap size={18} className="text-purple-600" />
+                <GraduationCap size={18} className="text-[#D97736]" />
                 Register New Teacher
               </h2>
               <button

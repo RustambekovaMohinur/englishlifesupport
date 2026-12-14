@@ -24,6 +24,7 @@ const SubmissionsPage = lazy(() => import("@/pages/teacher/Submissions"));
 const TeacherProfilePage = lazy(() => import("@/pages/teacher/Profile"));
 const TeacherWordlistsPage = lazy(() => import("@/pages/teacher/Wordlists"));
 const TeacherCurriculumPage = lazy(() => import("@/pages/teacher/Curriculum"));
+const TeacherCompletionHubPage = lazy(() => import("@/pages/teacher/CompletionHub"));
 const AdminLoginPage = lazy(() => import("@/pages/admin/Login"));
 const AdminDashboardPage = lazy(() => import("@/pages/admin/Dashboard"));
 const AdminTeachersPortalPage = lazy(() => import("@/pages/admin/Teachers"));
@@ -44,6 +45,7 @@ const StudentPastDeadlinesPage = lazy(() => import("@/pages/student/PastDeadline
 const StudentMistakeBankPage = lazy(() => import("@/pages/student/MistakeBank"));
 const StudentFeedbackPage = lazy(() => import("@/pages/student/Feedback"));
 const StudentWritingChallengePage = lazy(() => import("@/pages/student/WritingChallenge"));
+const StudentMocksPage = lazy(() => import("@/pages/student/Mocks"));
 const ParentPortalPage = lazy(() => import("@/pages/student/ParentPortal"));
 
 function RootRedirect() {
@@ -82,6 +84,7 @@ export default function App() {
               <Route path="groups" element={<GroupsPage />} />
               <Route path="groups/:groupId" element={<GroupDetailPage />} />
               <Route path="assignments" element={<AssignmentsPage />} />
+              <Route path="completion-hub" element={<TeacherCompletionHubPage />} />
               <Route path="curriculum" element={<TeacherCurriculumPage />} />
               <Route path="wordlists" element={<TeacherWordlistsPage />} />
               <Route path="submissions" element={<SubmissionsPage />} />
@@ -93,6 +96,7 @@ export default function App() {
             <Route path="/student" element={<StudentLayout />}>
               <Route index element={<StudentDashboardPage />} />
               <Route path="assignments" element={<StudentAssignmentsPage />} />
+              <Route path="mocks" element={<StudentMocksPage />} />
               <Route path="past-deadlines" element={<StudentPastDeadlinesPage />} />
               <Route path="assignments/:assignmentId/submit" element={<StudentAssignmentSubmitPage />} />
               <Route path="vocabulary" element={<StudentWordlistsPage />} />

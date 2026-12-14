@@ -351,11 +351,11 @@ export default function GroupDetailPage() {
               <span>Default homework due time: <strong className="text-zinc-700 dark:text-zinc-300">{groupDetail.default_homework_time || "20:00"}</strong></span>
             </p>
             {groupDetail.start_date && (
-              <p className="mt-1 text-xs text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 font-semibold">
+              <p className="mt-1 text-xs text-[#D97736] dark:text-indigo-400 flex items-center gap-1.5 font-semibold">
                 <span>🗓️</span>
                 <span>Cohort Start Date: <strong className="font-mono">{new Date(groupDetail.start_date).toLocaleDateString()}</strong></span>
                 {groupDetail.curriculum_template_title && (
-                  <span className="ml-2 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[11px]">
+                  <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/60 border border-[#E5DEC9] dark:border-indigo-800 text-[11px]">
                     📚 {groupDetail.curriculum_template_title}
                   </span>
                 )}
@@ -564,7 +564,7 @@ export default function GroupDetailPage() {
                           <span className="text-zinc-700 dark:text-zinc-300 font-medium">
                             {completedCount}/{totalCount} Tasks
                           </span>
-                          <span className={`font-semibold ${pct >= 80 ? "text-emerald-600 dark:text-emerald-400" : pct >= 40 ? "text-indigo-600 dark:text-indigo-400" : "text-amber-600 dark:text-amber-400"}`}>
+                          <span className={`font-semibold ${pct >= 80 ? "text-emerald-600 dark:text-emerald-400" : pct >= 40 ? "text-[#D97736] dark:text-indigo-400" : "text-amber-600 dark:text-amber-400"}`}>
                             {pct}%
                           </span>
                         </div>
@@ -574,7 +574,7 @@ export default function GroupDetailPage() {
                               pct >= 80
                                 ? "bg-emerald-500"
                                 : pct >= 40
-                                ? "bg-indigo-500"
+                                ? "bg-[#D97736]"
                                 : "bg-amber-500"
                             }`}
                             style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
@@ -659,7 +659,7 @@ export default function GroupDetailPage() {
                         <button
                           type="button"
                           onClick={() => setPlacementStudent(student)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/60 transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg text-[#BF6326] dark:text-indigo-300 bg-[#FDF1E8] dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-[#E5DEC9] dark:border-indigo-800/60 transition"
                           title="Migrate Student to Another Cohort"
                         >
                           <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -791,15 +791,15 @@ export default function GroupDetailPage() {
                 <div className="mt-4 space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="text-zinc-600 dark:text-zinc-400">
-                      Cycle {groupDetail.current_cycle || 1}: <strong className="text-indigo-700 dark:text-indigo-400">{completedCount}/{totalCount}</strong>
+                      Cycle {groupDetail.current_cycle || 1}: <strong className="text-[#BF6326] dark:text-indigo-400">{completedCount}/{totalCount}</strong>
                     </span>
-                    <span className="text-indigo-700 dark:text-indigo-400 font-bold">
+                    <span className="text-[#BF6326] dark:text-indigo-400 font-bold">
                       {pct}%
                     </span>
                   </div>
-                  <div className="h-2 w-full bg-indigo-50 dark:bg-indigo-950/40 rounded-full overflow-hidden border border-indigo-200/50 dark:border-indigo-800/40">
+                  <div className="h-2 w-full bg-[#FDF1E8] dark:bg-indigo-950/40 rounded-full overflow-hidden border border-[#E5DEC9]/50 dark:border-indigo-800/40">
                     <div
-                      className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
+                      className="h-full rounded-full bg-[#D97736] dark:bg-[#D97736] transition-all duration-300"
                       style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                     />
                   </div>
@@ -830,7 +830,7 @@ export default function GroupDetailPage() {
                     <button
                       type="button"
                       onClick={() => setPlacementStudent(student)}
-                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition"
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#D97736] hover:bg-[#FDF1E8] dark:hover:bg-indigo-950/40 transition"
                       title="Migrate Cohort"
                       aria-label="Migrate Cohort"
                     >
@@ -1113,7 +1113,7 @@ function GradingSlideOver({
           <div className="flex items-start justify-between border-b border-zinc-100 dark:border-zinc-800 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded font-mono">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#BF6326] dark:text-indigo-400 bg-[#FDF1E8] dark:bg-indigo-950/40 px-2 py-0.5 rounded font-mono">
                   Cycle {cell.assignment.cycle_number ?? 1}
                 </span>
                 <span className="text-xs text-zinc-400 dark:text-zinc-500 font-mono">
@@ -1182,7 +1182,7 @@ function GradingSlideOver({
 
               {/* Document attachment (non-image, non-audio) */}
               {submission.file_url && !isPrimaryImage && !isPrimaryAudio && (
-                <div className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-xl text-xs text-blue-900 dark:text-blue-300">
+                <div className="flex items-center justify-between p-3 bg-[#EFEAE0] dark:bg-blue-950/40 border border-[#E5DEC9] dark:border-blue-900/60 rounded-xl text-xs text-blue-900 dark:text-blue-300">
                   <div className="flex items-center gap-2 truncate">
                     <FileText className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
                     <span className="font-semibold truncate">{submission.file_original_name || "Homework Document"}</span>
@@ -1499,11 +1499,11 @@ function EditStudentPlacementModal({
   return (
     <Modal open={!!student} onClose={onClose} title={`Cohort Placement: ${student.full_name}`}>
       <form onSubmit={handleSave} className="space-y-4 text-sm">
-        <div className="p-3 bg-indigo-50/60 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/40 space-y-1">
+        <div className="p-3 bg-[#FDF1E8]/60 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/40 space-y-1">
           <p className="text-xs text-indigo-900 dark:text-indigo-200 font-medium">
             Student: <span className="font-bold">{student.full_name}</span> (@{student.username})
           </p>
-          <p className="text-[11px] text-indigo-700 dark:text-indigo-400">
+          <p className="text-[11px] text-[#BF6326] dark:text-indigo-400">
             All accumulated stars (<span className="font-bold">⭐️ {student.total_stars ?? 0}</span>) and past homework submissions remain strictly intact.
           </p>
         </div>
@@ -1697,15 +1697,15 @@ function PublishBatchModal({ open, onClose, group, onSuccess }: PublishBatchModa
     <Modal open={open} onClose={onClose} title="🚀 Publish Homework Batch (Start Cycle)">
       <div className="p-6 space-y-5">
         {/* Cycle progression banner */}
-        <div className="flex items-center justify-between p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60">
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FDF1E8] dark:bg-indigo-950/40 border border-[#E5DEC9]/80 dark:border-indigo-800/60">
           <div>
-            <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium block">Current Cycle</span>
+            <span className="text-xs text-[#D97736] dark:text-indigo-400 font-medium block">Current Cycle</span>
             <span className="text-base font-black text-indigo-950 dark:text-white">Cycle {group.current_cycle || 1}</span>
           </div>
           <span className="text-lg font-bold text-indigo-400">→</span>
           <div className="text-right">
-            <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium block">New Active Cycle</span>
-            <span className="text-base font-black text-indigo-600 dark:text-indigo-400">Cycle {(group.current_cycle || 1) + 1}</span>
+            <span className="text-xs text-[#D97736] dark:text-indigo-400 font-medium block">New Active Cycle</span>
+            <span className="text-base font-black text-[#D97736] dark:text-indigo-400">Cycle {(group.current_cycle || 1) + 1}</span>
           </div>
         </div>
 
@@ -1741,7 +1741,7 @@ function PublishBatchModal({ open, onClose, group, onSuccess }: PublishBatchModa
               <button
                 type="button"
                 onClick={handleSelectAll}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                className="text-xs font-semibold text-[#D97736] hover:text-[#BF6326] dark:text-indigo-400"
               >
                 {selectedIds.length === allAssignments.length ? "Deselect All" : "Select All"}
               </button>
@@ -1763,7 +1763,7 @@ function PublishBatchModal({ open, onClose, group, onSuccess }: PublishBatchModa
                     key={a.id}
                     className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition ${
                       isChecked
-                        ? "bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-800"
+                        ? "bg-[#FDF1E8]/60 dark:bg-indigo-950/30 border-[#E5DEC9] dark:border-indigo-800"
                         : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/80"
                     }`}
                   >
@@ -1772,7 +1772,7 @@ function PublishBatchModal({ open, onClose, group, onSuccess }: PublishBatchModa
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => toggleSelect(a.id)}
-                        className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                        className="rounded border-zinc-300 text-[#D97736] focus:ring-indigo-500"
                       />
                       <span className="font-semibold text-zinc-900 dark:text-white truncate">{a.title}</span>
                     </div>
