@@ -278,7 +278,17 @@ export function ListeningExamPlayer({
           ref={audioRef}
           src={blobUrl}
           preload="auto"
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onLoadedMetadata={(e) => {
+            const dur = e.currentTarget.duration || 0;
+            setDuration(dur);
+            if (examState.maxTimeReached > 0 && dur > 0) {
+              setCurrentTime(Math.min(examState.maxTimeReached, dur));
+            }
+          }}
+          onError={() => {
+            isPlayingActiveRef.current = false;
+            setLoadError("Audio ijro etishda xatolik yuz berdi. Qayta yuklash tugmasini bosing.");
+          }}
           onTimeUpdate={handleTimeUpdate}
           onSeeking={handleSeeking}
           onPause={handlePause}

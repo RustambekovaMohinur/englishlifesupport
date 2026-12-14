@@ -756,12 +756,16 @@ export default function StudentAssignmentSubmitPage() {
       const status = err?.response?.status;
       const resData = err?.response?.data;
       const detail = resData?.detail;
-      const serverMessage = resData?.message || resData?.error;
+      const serverMessage =
+        resData?.message ||
+        (typeof resData?.error === "string" ? resData.error : resData?.error?.message);
 
       let errorMsg = "";
 
       if (typeof detail === "string" && detail.trim()) {
         errorMsg = detail;
+      } else if (detail && typeof detail === "object" && typeof detail.message === "string") {
+        errorMsg = detail.message;
       } else if (Array.isArray(detail)) {
         errorMsg = detail
           .map((d: any) => (typeof d === "string" ? d : d?.msg || JSON.stringify(d)))

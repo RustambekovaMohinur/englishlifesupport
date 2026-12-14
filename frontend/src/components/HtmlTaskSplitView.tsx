@@ -512,6 +512,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
       const path = normalizeApiPath(fileUrl);
       const res = await api.get<string>(path, {
         responseType: "text",
+        timeout: 15000,
         transformResponse: [(data: string) => data],
       });
       const content = typeof res.data === "string" ? res.data : String(res.data ?? "");
@@ -533,7 +534,14 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
         setRawHtml(embeddedFallbackHtml);
         setError(null);
       } else {
-        setError(err?.response?.data?.detail || "Could not load the HTML task file. Please try again.");
+        const rawDetail = err?.response?.data?.detail;
+        const cleanDetail =
+          typeof rawDetail === "string"
+            ? rawDetail
+            : typeof rawDetail?.message === "string"
+              ? rawDetail.message
+              : "Could not load the HTML task file. Please try again.";
+        setError(cleanDetail);
       }
     } finally {
       setLoading(false);

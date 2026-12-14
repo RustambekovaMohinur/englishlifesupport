@@ -111,13 +111,7 @@ export const AudioRecorderWidget: React.FC<AudioRecorderProps> = ({ onAudioRecor
       });
       streamRef.current = stream;
 
-      const mimeType = MediaRecorder.isTypeSupported('audio/mp4')
-        ? 'audio/mp4'
-        : MediaRecorder.isTypeSupported('audio/aac')
-        ? 'audio/aac'
-        : MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : 'audio/wav';
+      const mimeType = getSupportedMimeType();
 
       let mediaRecorder: MediaRecorder;
       try {
