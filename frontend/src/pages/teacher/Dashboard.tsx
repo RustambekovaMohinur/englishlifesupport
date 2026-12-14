@@ -32,8 +32,6 @@ import {
   listPendingStudents,
   approveStudent,
   rejectStudent,
-  getTeacherPlatformFeedback,
-  getTeacherPlatformFeedbackStats,
 } from "@/services/lmsService";
 import {
   TeacherDashboard,
@@ -41,8 +39,6 @@ import {
   TeacherGroupReport,
   StudentListItem,
   PendingStudentItem,
-  PlatformFeedback,
-  PlatformFeedbackStats,
 } from "@/types";
 
 export default function TeacherDashboardPage() {
@@ -83,24 +79,6 @@ export default function TeacherDashboardPage() {
       .finally(() => setIsLoadingPending(false));
   }
 
-  // Feedback reviews state
-  const [feedbacks, setFeedbacks] = useState<PlatformFeedback[]>([]);
-  const [feedbackStats, setFeedbackStats] = useState<PlatformFeedbackStats | null>(null);
-  const [feedbackRatingFilter, setFeedbackRatingFilter] = useState<number | null>(null);
-  const [isLoadingFeedback, setIsLoadingFeedback] = useState(false);
-
-  function loadFeedbackData(rating = feedbackRatingFilter) {
-    setIsLoadingFeedback(true);
-    getTeacherPlatformFeedback({ rating: rating ?? undefined })
-      .then(setFeedbacks)
-      .catch(() => {})
-      .finally(() => setIsLoadingFeedback(false));
-
-    getTeacherPlatformFeedbackStats()
-      .then(setFeedbackStats)
-      .catch(() => {});
-  }
-
   const [isLoadingGroups, setIsLoadingGroups] = useState(true);
 
   useEffect(() => {
@@ -108,7 +86,6 @@ export default function TeacherDashboardPage() {
     setIsLoading(true);
     getTeacherDashboard(selectedGroupId || undefined)
       .then((data: any) => {
-        console.log('Dashboard API response:', data);
         const unpacked = data?.data?.stats ?? data?.data ?? data?.stats ?? data;
         setData(unpacked);
       })
@@ -124,18 +101,12 @@ export default function TeacherDashboardPage() {
     listGroups()
       .then((res) => {
         setGroups(res);
-        // Retain "All groups" by default ("") instead of hardcoding to res[0].id
       })
       .catch(() => {})
       .finally(() => setIsLoadingGroups(false));
 
     loadPendingList(1);
-    loadFeedbackData(null);
   }, []);
-
-  useEffect(() => {
-    loadFeedbackData(feedbackRatingFilter);
-  }, [feedbackRatingFilter]);
 
   async function handleQuickApprove(st: PendingStudentItem) {
     setActionInProgress((prev) => ({ ...prev, [st.id]: true }));
@@ -181,15 +152,13 @@ export default function TeacherDashboardPage() {
         .catch(() => setGroupReport(null))
         .finally(() => setReportLoading(false));
 
-      listStudents({ group_id: selectedGroupId, page_size: 500, approval_status: "all" })
+      listStudents({ group_id: selectedGroupId, page_size: 200, approval_status: "all" })
         .then((res) => setGroupStudents(res.items || []))
         .catch(() => setGroupStudents([]));
     } else {
       setReportLoading(false);
       setGroupReport(null);
-      listStudents({ page_size: 500, approval_status: "all" })
-        .then((res) => setGroupStudents(res.items || []))
-        .catch(() => setGroupStudents([]));
+      setGroupStudents([]);
     }
   }, [selectedGroupId]);
 
@@ -232,32 +201,28 @@ export default function TeacherDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Teacher Hero Banner with Vibrant Blue-Indigo Gradient (High-contrast in light & dark modes) */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 text-white border border-blue-500/30 shadow-xl p-7">
-        <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-white/10 blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 -bottom-16 h-72 w-72 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Calm Warm Light Teacher Header Card */}
+      <div className="rounded-2xl bg-[#FFFFFF] border border-[#E5DEC9] shadow-xs p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider bg-white/20 backdrop-blur-md px-2.5 py-0.5 rounded-full text-white border border-white/20">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider bg-[#FDF1E8] px-2.5 py-0.5 rounded-full text-[#BF6326] border border-[#E5DEC9]">
                 Examiner Desk
               </span>
-              <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-400/25 text-emerald-100 border border-emerald-300/30">
+              <span className="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
                 Active Cohort
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-white flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#1F242B] flex items-center gap-2">
               <span>Welcome, {user?.full_name || user?.username || "Teacher"}!</span>
-              <Sparkles className="w-5 h-5 text-amber-300 inline shrink-0" />
             </h1>
-            <p className="text-xs sm:text-sm text-blue-100">
+            <p className="text-xs sm:text-sm text-[#5A626A]">
               Here&apos;s what&apos;s happening with your classes and student submissions today.
             </p>
           </div>
 
-          <div className="self-start sm:self-auto flex items-center gap-2 bg-white/15 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/20 text-xs font-mono font-semibold text-white shadow-inner tabular-nums">
-            <Calendar className="w-3.5 h-3.5 text-blue-200" />
+          <div className="self-start sm:self-auto flex items-center gap-2 bg-[#F7F4EE] px-3.5 py-2 rounded-xl border border-[#E5DEC9] text-xs font-mono font-semibold text-[#1F242B] tabular-nums">
+            <Calendar className="w-3.5 h-3.5 text-[#D97736]" />
             <span>{format(new Date(), "EEE, d MMM yyyy")}</span>
           </div>
         </div>
@@ -311,25 +276,25 @@ export default function TeacherDashboardPage() {
       {/* High-Value Live Teaching Command Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Link
-          to="/teacher/completion-hub"
+          to="/teacher/completion-hub?tab=mocks"
           className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#D97736] p-4 flex items-center justify-between gap-3 transition group"
         >
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#D97736]">Mocks &amp; Status</p>
-            <p className="text-sm font-bold text-[#1F242B] mt-0.5">Qilgan / Qilmagan Tracker</p>
+            <p className="text-sm font-bold text-[#1F242B] mt-0.5">IELTS Mocks Tracker</p>
             <p className="text-xs text-[#5A626A] mt-0.5">Timed &amp; untimed mocks</p>
           </div>
           <ArrowRight className="w-4 h-4 text-[#D97736] group-hover:translate-x-0.5 transition-transform shrink-0" />
         </Link>
 
         <Link
-          to="/teacher/completion-hub"
+          to="/teacher/completion-hub?tab=challenges"
           className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#3F7A5E] p-4 flex items-center justify-between gap-3 transition group"
         >
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#3F7A5E]">30-Day Writing</p>
             <p className="text-sm font-bold text-[#1F242B] mt-0.5">Challenge Hub &amp; Results</p>
-            <p className="text-xs text-[#5A626A] mt-0.5">Add prompts &amp; track days</p>
+            <p className="text-xs text-[#5A626A] mt-0.5">Isolated challenges &amp; days</p>
           </div>
           <ArrowRight className="w-4 h-4 text-[#3F7A5E] group-hover:translate-x-0.5 transition-transform shrink-0" />
         </Link>
@@ -392,22 +357,22 @@ export default function TeacherDashboardPage() {
                 <StatCard
                   label="Active Groups"
                   value={totalGroups}
-                  icon={<GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
-                  iconBg="bg-[#EFEAE0] dark:bg-blue-950/40"
+                  icon={<GraduationCap className="w-4 h-4 text-[#D97736]" />}
+                  iconBg="bg-[#EFEAE0]"
                 />
                 <StatCard
                   label="Assignments"
                   value={totalAssignments}
-                  icon={<BookOpen className="w-4 h-4 text-violet-600 dark:text-violet-400" />}
-                  iconBg="bg-violet-50 dark:bg-violet-950/40"
+                  icon={<BookOpen className="w-4 h-4 text-[#3F7A5E]" />}
+                  iconBg="bg-[#EEF5F0]"
                 />
                 <Link to="/teacher/wordlists" className="block focus:outline-none group">
                   <StatCard
                     label="Wordlist Sets"
                     value={totalWordlists}
                     hint="AI Importer →"
-                    icon={<BookOpen className="w-4 h-4 text-[#D97736] dark:text-purple-400 group-hover:scale-110 transition-transform" />}
-                    iconBg="bg-[#FDF1E8] dark:bg-purple-950/40"
+                    icon={<BookOpen className="w-4 h-4 text-[#D97736] group-hover:scale-110 transition-transform" />}
+                    iconBg="bg-[#FDF1E8]"
                   />
                 </Link>
                 <StatCard
@@ -939,163 +904,6 @@ export default function TeacherDashboardPage() {
               </div>
             );
           })()}
-
-          {/* Platform Reviews & Student Feedback Inbox */}
-          <div className="card space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">🌟</span>
-                  <h2 className="text-base font-bold text-zinc-900 dark:text-white">
-                    Student Platform Feedback & Reviews
-                  </h2>
-                  {feedbackStats && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-mono">
-                      ⭐ {feedbackStats.average_rating} / 5.0 ({feedbackStats.total_reviews} reviews)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Real-time student thoughts, what is working well, and ideas for platform improvement
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => loadFeedbackData(feedbackRatingFilter)}
-                  disabled={isLoadingFeedback}
-                  className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
-                  title="Refresh reviews"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFeedback ? "animate-spin" : ""}`} />
-                  <span>Refresh</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Rating Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setFeedbackRatingFilter(null)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                  feedbackRatingFilter === null
-                    ? "bg-brand-600 text-white shadow-xs"
-                    : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-                }`}
-              >
-                All ({feedbackStats?.total_reviews ?? feedbacks.length})
-              </button>
-              {[5, 4, 3, 2, 1].map((star) => {
-                const count = feedbackStats?.rating_distribution?.[String(star)] ?? 0;
-                return (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setFeedbackRatingFilter(feedbackRatingFilter === star ? null : star)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1 ${
-                      feedbackRatingFilter === star
-                        ? "bg-amber-500 text-white shadow-xs"
-                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-                    }`}
-                  >
-                    <span>{star} ★</span>
-                    <span className="opacity-70 text-[10px]">({count})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Reviews Feed */}
-            {isLoadingFeedback ? (
-              <LoadingRows rows={3} />
-            ) : feedbacks.length === 0 ? (
-              <div className="text-center py-10 px-4 space-y-2 bg-zinc-50/50 dark:bg-zinc-900/30 rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800">
-                <div className="text-2xl">📝</div>
-                <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                  {feedbackRatingFilter !== null
-                    ? `No ${feedbackRatingFilter}-star reviews found`
-                    : "No student feedback submitted yet"}
-                </p>
-                <p className="text-[11px] text-zinc-400 max-w-sm mx-auto">
-                  When students evaluate the platform from their dashboard or assignment submit pages, their feedback and ratings will appear here.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                {feedbacks.map((f) => (
-                  <div
-                    key={f.id}
-                    className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-zinc-200/80 dark:border-zinc-800 shadow-xs space-y-3 flex flex-col justify-between hover:border-zinc-300 dark:hover:border-zinc-700 transition"
-                  >
-                    {/* Header: Student Info + Rating */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <UserAvatar
-                          name={f.user_full_name}
-                          src={`/api/profile/${f.user_id}/avatar`}
-                          size="sm"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
-                            {f.user_full_name}
-                          </p>
-                          <p className="text-[10px] text-zinc-400 font-mono">
-                            {format(new Date(f.created_at), "MMM d, yyyy · HH:mm")}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Star Rating Badge */}
-                      <div className="flex items-center gap-0.5 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40 text-amber-500 shrink-0">
-                        {"★".repeat(f.rating)}
-                        <span className="text-zinc-300 dark:text-zinc-700">
-                          {"★".repeat(Math.max(0, 5 - f.rating))}
-                        </span>
-                        <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 ml-1 font-mono">
-                          {f.rating}/5
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Feedback Content Boxes */}
-                    <div className="space-y-2 flex-1 text-xs">
-                      {f.what_works_well && (
-                        <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
-                          <p className="font-bold text-emerald-800 dark:text-emerald-300 text-[11px] mb-0.5 flex items-center gap-1">
-                            <span>💚</span> <span>Highlights / What Works:</span>
-                          </p>
-                          <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                            {f.what_works_well}
-                          </p>
-                        </div>
-                      )}
-
-                      {f.what_to_improve && (
-                        <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50">
-                          <p className="font-bold text-amber-800 dark:text-amber-300 text-[11px] mb-0.5 flex items-center gap-1">
-                            <span>🔧</span> <span>Suggestions for Improvement:</span>
-                          </p>
-                          <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                            {f.what_to_improve}
-                          </p>
-                        </div>
-                      )}
-
-                      {!f.what_works_well && !f.what_to_improve && f.message && (
-                        <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800">
-                          <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                            {f.message}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </>
       ) : null}
     </div>

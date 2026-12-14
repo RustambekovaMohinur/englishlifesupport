@@ -325,11 +325,16 @@ def _embed_html_in_description(description: str, html_text: str, filename: str) 
 
 def _extract_mock_meta(assignment: Assignment) -> dict:
     """
-    Extracts structured IELTS Writing Mock metadata stored inside assignment.description JSON
-    (zero-migration safe) and/or from attached .html/.htm CDI files.
+    Extracts structured IELTS Mock and Writing Challenge metadata stored inside
+    assignment.description JSON (zero-migration safe) and/or from attached .html/.htm CDI files.
+    Strictly separates Challenge items, IELTS Mocks, and regular Assignments.
     """
+    is_challenge = False
     is_mock = False
+    is_writing_mock = False
     task_type: str | None = None
+    mock_timed: bool | None = None
+    mock_duration_minutes: int | None = None
     target_ids: list[str] = []
 
     raw_desc = (getattr(assignment, "description", None) or "").strip()
@@ -340,29 +345,62 @@ def _extract_mock_meta(assignment: Assignment) -> dict:
             for blk in blocks:
                 if not isinstance(blk, dict):
                     continue
-                if blk.get("type") == "ielts_writing_mock" or blk.get("is_writing_mock") is True:
+                btype = str(blk.get("type") or "").lower().strip()
+                if btype == "writing_challenge" or blk.get("is_challenge") is True:
+                    is_challenge = True
+                if btype in ("ielts_writing_mock", "ielts_mock") or blk.get("is_writing_mock") is True or blk.get("is_mock") is True:
                     is_mock = True
+                    if btype == "ielts_writing_mock" or blk.get("is_writing_mock") is True:
+                        is_writing_mock = True
+                    if "mock_timed" in blk:
+                        mock_timed = bool(blk.get("mock_timed"))
+                    if blk.get("mock_duration_minutes") is not None:
+                        try:
+                            mock_duration_minutes = int(blk.get("mock_duration_minutes"))
+                        except Exception:
+                            pass
                     tt = str(blk.get("task_type") or "").lower().strip()
                     if tt in ("task1", "task2"):
                         task_type = tt
                     raw_targets = blk.get("target_student_ids") or []
                     if isinstance(raw_targets, list):
                         target_ids = [str(x).strip() for x in raw_targets if str(x).strip()]
-                    break
         except Exception:
             pass
 
+    title_lower = (getattr(assignment, "title", None) or "").lower()
     orig_name = (getattr(assignment, "file_original_name", None) or "").lower()
-    if not is_mock and (orig_name.endswith(".html") or orig_name.endswith(".htm")):
-        is_mock = True
 
-    if is_mock and not task_type:
-        combined = f"{getattr(assignment, 'title', '')} {orig_name}".lower()
+    if not is_challenge and "challenge" in title_lower:
+        is_challenge = True
+
+    if is_challenge:
+        # Strict separation: a Challenge item is never mixed into IELTS Mocks
+        is_mock = False
+        is_writing_mock = False
+    else:
+        if not is_mock and (orig_name.endswith(".html") or orig_name.endswith(".htm")):
+            is_mock = True
+            is_writing_mock = True
+        elif not is_mock and "mock" in title_lower:
+            is_mock = True
+            if any(k in title_lower for k in ("writing", "essay", "task 1", "task 2")):
+                is_writing_mock = True
+
+    if is_mock and mock_timed is None:
+        mock_timed = True
+
+    if is_writing_mock and not task_type:
+        combined = f"{title_lower} {orig_name}"
         task_type = "task2" if ("task 2" in combined or "task_2" in combined or "task2" in combined or "essay" in combined) else "task1"
 
     return {
-        "is_writing_mock": is_mock,
+        "is_challenge": is_challenge,
+        "is_mock": is_mock,
+        "is_writing_mock": is_writing_mock,
         "mock_task_type": task_type,
+        "mock_timed": mock_timed,
+        "mock_duration_minutes": mock_duration_minutes,
         "target_student_ids": target_ids,
     }
 
@@ -448,8 +486,12 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
         unlock_at=assign_unlock,
         day_offset=getattr(assignment, "day_offset", None),
         is_locked=is_locked_calc,
+        is_challenge=mock_meta["is_challenge"],
+        is_mock=mock_meta["is_mock"],
         is_writing_mock=mock_meta["is_writing_mock"],
         mock_task_type=mock_meta["mock_task_type"],
+        mock_timed=mock_meta["mock_timed"],
+        mock_duration_minutes=mock_meta["mock_duration_minutes"],
         target_student_ids=mock_meta["target_student_ids"],
         parent_notification_sent=bool(parent_notifs_count > 0),
         parent_notifications_sent_count=parent_notifs_count,
@@ -1122,8 +1164,12 @@ async def _build_student_assignments(
                 unlock_at=getattr(assignment, "unlock_at", None),
                 day_offset=getattr(assignment, "day_offset", None),
                 is_locked=is_locked,
+                is_challenge=mock_meta["is_challenge"],
+                is_mock=mock_meta["is_mock"],
                 is_writing_mock=mock_meta["is_writing_mock"],
                 mock_task_type=mock_meta["mock_task_type"],
+                mock_timed=mock_meta["mock_timed"],
+                mock_duration_minutes=mock_meta["mock_duration_minutes"],
                 target_student_ids=mock_meta["target_student_ids"],
                 has_explanation_video=bool(exp_video),
                 explanation_video_name=exp_video["name"] if exp_video else None,

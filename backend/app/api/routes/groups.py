@@ -741,20 +741,28 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
         else 0
     )
 
-    headers = [
-        GroupAssignmentHeader(
-            id=a.id,
-            title=a.title,
-            deadline=a.deadline,
-            status=a.status.value if hasattr(a.status, "value") else str(a.status),
-            cycle_number=getattr(a, "cycle_number", 1) or 1,
-            prerequisite_id=a.prerequisite_id,
-            unlock_at=a.unlock_at,
-            day_offset=a.day_offset,
-            is_locked=bool(a.unlock_at and now_dt < as_utc(a.unlock_at)),
+    from app.api.routes.assignments import _extract_mock_meta
+
+    headers = []
+    for a in active_assignments:
+        cat_meta = _extract_mock_meta(a)
+        headers.append(
+            GroupAssignmentHeader(
+                id=a.id,
+                title=a.title,
+                deadline=a.deadline,
+                status=a.status.value if hasattr(a.status, "value") else str(a.status),
+                cycle_number=getattr(a, "cycle_number", 1) or 1,
+                prerequisite_id=a.prerequisite_id,
+                unlock_at=a.unlock_at,
+                day_offset=a.day_offset,
+                is_locked=bool(a.unlock_at and now_dt < as_utc(a.unlock_at)),
+                is_challenge=cat_meta["is_challenge"],
+                is_mock=cat_meta["is_mock"],
+                mock_timed=cat_meta["mock_timed"],
+                mock_duration_minutes=cat_meta["mock_duration_minutes"],
+            )
         )
-        for a in active_assignments
-    ]
 
     tpl_title = None
     if getattr(group, "curriculum_template", None):

@@ -26,14 +26,14 @@ export function TaskStatusBadge({ assignment }: { assignment: AssignmentForStude
   }
   if (assignment.is_exempted) {
     return (
-      <span className="bg-[#EFEAE0]0/10 text-[#1F242B] dark:text-sky-300 border border-sky-500/20 font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
+      <span className="bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9] font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
         🛡️ EXEMPTED
       </span>
     );
   }
   if (assignment.submission_status === "graded") {
     return (
-      <span className="bg-[#EEF5F0]0/10 text-[#3F7A5E] dark:text-emerald-400 border border-emerald-500/20 font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
+      <span className="bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC] font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
         ✓ DONE {assignment.score !== null ? `${assignment.score}/10` : ""}
       </span>
     );
@@ -69,39 +69,39 @@ function getSkillBadge(title: string) {
     return {
       label: "Speaking & Audio",
       icon: "🎙️",
-      glow: "border-emerald-500/30 bg-[#EEF5F0]0/10 text-[#3F7A5E] dark:text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.15)]",
-      badge: "bg-[#EEF5F0] dark:bg-emerald-950/40 text-[#3F7A5E] dark:text-emerald-300 border-[#C5DBCC] dark:border-emerald-800",
+      glow: "border-[#C5DBCC] bg-[#EEF5F0] text-[#3F7A5E]",
+      badge: "bg-[#EEF5F0] text-[#3F7A5E] border-[#C5DBCC]",
     };
   }
   if (t.includes("read") || t.includes("book") || t.includes("article") || t.includes("text")) {
     return {
       label: "Reading & Comprehension",
       icon: "📖",
-      glow: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.15)]",
-      badge: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+      glow: "border-[#E5DEC9] bg-[#FDF1E8] text-[#D97736]",
+      badge: "bg-[#FDF1E8] text-[#BF6326] border-[#E5DEC9]",
     };
   }
   if (t.includes("listen") || t.includes("audio") || t.includes("podcast")) {
     return {
       label: "Listening Comprehension",
       icon: "🎧",
-      glow: "border-sky-500/30 bg-[#EFEAE0]0/10 text-[#D97736] dark:text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.15)]",
-      badge: "bg-[#EFEAE0] dark:bg-sky-950/40 text-[#1F242B] dark:text-sky-300 border-[#E5DEC9] dark:border-sky-800",
+      glow: "border-[#E5DEC9] bg-[#EFEAE0] text-[#1F242B]",
+      badge: "bg-[#EFEAE0] text-[#1F242B] border-[#E5DEC9]",
     };
   }
   if (t.includes("writ") || t.includes("essay") || t.includes("grammar") || t.includes("vocab")) {
     return {
       label: "Grammar & Writing",
       icon: "✍️",
-      glow: "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]",
-      badge: "bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800",
+      glow: "border-[#E5DEC9] bg-[#FDF1E8] text-[#D97736]",
+      badge: "bg-[#FDF1E8] text-[#BF6326] border-[#E5DEC9]",
     };
   }
   return {
     label: "Core Task",
     icon: "⚡",
-    glow: "border-indigo-500/30 bg-[#D97736]/10 text-[#D97736] dark:text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.15)]",
-    badge: "bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border-[#E5DEC9] dark:border-indigo-800",
+    glow: "border-[#E5DEC9] bg-[#FDF1E8] text-[#D97736]",
+    badge: "bg-[#FDF1E8] text-[#BF6326] border-[#E5DEC9]",
   };
 }
 
@@ -131,10 +131,19 @@ export default function StudentAssignmentsPage() {
 
   const displayedAssignments = useMemo(() => {
     const nowTime = Date.now();
-    // Strictly isolate active assignments: deadline must be in the future
+    // Strictly isolate active REGULAR assignments: exclude Challenges and standalone IELTS Mocks
     const activeOnly = assignments.filter((a) => {
       const dl = new Date(a.deadline).getTime();
-      return !isNaN(dl) && dl >= nowTime;
+      if (isNaN(dl) || dl < nowTime) return false;
+      const lowerTitle = (a.title || "").toLowerCase();
+      const isChallenge = a.is_challenge === true || lowerTitle.includes("challenge");
+      const isMock =
+        a.is_mock === true ||
+        a.is_writing_mock === true ||
+        /\.(html?)$/i.test(a.file_original_name || "") ||
+        lowerTitle.includes("mock");
+      if (isChallenge || isMock) return false;
+      return true;
     });
 
     return isVocabRoute
@@ -208,10 +217,10 @@ export default function StudentAssignmentsPage() {
         onClick={handleCardClick}
         className={`group relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer ${
           isArchive
-            ? "bg-zinc-50/70 dark:bg-zinc-900/40 border-zinc-200/50 dark:border-zinc-800/60 opacity-80 hover:opacity-100"
+            ? "bg-[#F7F4EE] border-[#E5DEC9] opacity-80 hover:opacity-100"
             : isTaskLocked
-            ? "bg-slate-50/80 dark:bg-slate-900/60 backdrop-blur-xs border-dashed border-amber-300/70 dark:border-amber-500/40 opacity-90 hover:border-amber-400 dark:hover:border-amber-400/70 shadow-xs"
-            : "bg-white dark:bg-[#161B22] border-indigo-500/30 dark:border-indigo-800/50 dark:shadow-[0_0_0_1px_rgba(99,102,241,0.08),0_8px_24px_rgba(0,0,0,0.4)] ring-1 ring-indigo-500/10 shadow-xs hover:border-indigo-500/50 dark:hover:border-indigo-600/60 hover:shadow-md dark:hover:shadow-[0_0_0_1px_rgba(99,102,241,0.15),0_8px_32px_rgba(99,102,241,0.08)] hover:-translate-y-0.5"
+            ? "bg-[#EFEAE0]/60 border-dashed border-[#D97736]/50 opacity-90 hover:border-[#D97736] shadow-xs"
+            : "bg-[#FFFFFF] border-[#E5DEC9] shadow-xs hover:border-[#D97736] hover:shadow-md hover:-translate-y-0.5"
         }`}
       >
         <div className="space-y-3">
@@ -223,12 +232,12 @@ export default function StudentAssignmentsPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FDF1E8] dark:bg-indigo-950/40 text-[#BF6326] dark:text-indigo-300 border border-[#E5DEC9] dark:border-indigo-800 font-mono">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9] font-mono">
                     C{a.cycle_number ?? 1}
                   </span>
                   {!isArchive && !isPastDue && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF5F0]0/10 text-[#3F7A5E] dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#EEF5F0]0 animate-pulse" />
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC] flex items-center gap-1 font-mono">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#3F7A5E] animate-pulse" />
                       ACTIVE
                     </span>
                   )}

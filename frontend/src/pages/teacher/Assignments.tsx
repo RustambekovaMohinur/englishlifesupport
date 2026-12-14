@@ -234,9 +234,13 @@ export default function AssignmentsPage() {
           p &&
           typeof p === "object" &&
           (p.type === "ielts_writing_mock" ||
+            p.type === "ielts_mock" ||
+            p.type === "writing_challenge" ||
             p.type === "explanation_video" ||
             p.type === "html_task_content" ||
             p.is_writing_mock === true ||
+            p.is_mock === true ||
+            p.is_challenge === true ||
             Boolean(p.explanation_video_path) ||
             Boolean(p.html_content));
 
@@ -400,6 +404,10 @@ export default function AssignmentsPage() {
 
   const filteredAssignments = useMemo(() => {
     return assignments.filter((a) => {
+      // Strictly isolate Writing Challenge items in the dedicated Challenge Hub
+      if (a.is_challenge === true || (a.title || "").toLowerCase().includes("challenge")) {
+        return false;
+      }
       if (groupFilter && a.group_id !== groupFilter) return false;
       if (statusFilter === "active") return a.status !== "archived";
       if (statusFilter === "archived") return a.status === "archived";

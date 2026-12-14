@@ -144,8 +144,8 @@ export default function TeacherLayout() {
               onClick={() => setSpinPromptsOpen(true)}
               className={`w-full group relative flex items-center rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer ${
                 isCollapsed
-                  ? "justify-center px-0 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
-                  : "justify-start px-3 gap-3 text-indigo-700 dark:text-indigo-300 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs"
+                  ? "justify-center px-0 text-[#D97736] hover:bg-[#FDF1E8]"
+                  : "justify-start px-3 gap-3 text-[#BF6326] bg-[#FDF1E8] hover:bg-[#F8E5D4] border border-[#E5DEC9] shadow-2xs"
               }`}
               title="Speaking & Writing Spin Prompts Manager"
             >

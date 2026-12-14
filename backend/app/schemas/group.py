@@ -239,6 +239,10 @@ class GroupAssignmentHeader(BaseModel):
     unlock_at: datetime | None = None
     day_offset: int | None = None
     is_locked: bool = False
+    is_challenge: bool = False
+    is_mock: bool = False
+    mock_timed: bool | None = None
+    mock_duration_minutes: int | None = None
 
 
 class GroupDetailOut(BaseModel):

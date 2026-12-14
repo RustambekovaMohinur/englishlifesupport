@@ -129,11 +129,16 @@ class AssignmentOut(BaseModel):
     unlock_at: datetime | None = None
     day_offset: int | None = None
     is_locked: bool = False
+    is_challenge: bool = False
+    is_mock: bool = False
     is_writing_mock: bool = False
     mock_task_type: str | None = None
+    mock_timed: bool | None = None
+    mock_duration_minutes: int | None = None
     target_student_ids: list[str] = []
     has_explanation_video: bool = False
     explanation_video_name: str | None = None
+    explanation_video_url: str | None = None
     sequence_track: str | None = None
     sequence_number: int | None = None
 
@@ -165,11 +170,16 @@ class AssignmentForStudent(BaseModel):
     unlock_at: datetime | None = None
     day_offset: int | None = None
     is_locked: bool = False
+    is_challenge: bool = False
+    is_mock: bool = False
     is_writing_mock: bool = False
     mock_task_type: str | None = None
+    mock_timed: bool | None = None
+    mock_duration_minutes: int | None = None
     target_student_ids: list[str] = []
     has_explanation_video: bool = False
     explanation_video_name: str | None = None
+    explanation_video_url: str | None = None
     explanation_video_unlocked: bool = False
     sequence_track: str | None = None
     sequence_number: int | None = None

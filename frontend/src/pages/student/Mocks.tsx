@@ -19,14 +19,15 @@ import { AssignmentForStudent } from "@/types";
 type MockSkill = "all" | "writing" | "reading" | "listening";
 
 function isMockAssignment(a: AssignmentForStudent): boolean {
+  if (a.is_challenge === true || (a.title || "").toLowerCase().includes("challenge")) {
+    return false;
+  }
   const t = `${a.title} ${a.file_original_name || ""}`.toLowerCase();
   return Boolean(
-    a.is_writing_mock ||
+    a.is_mock ||
+      a.is_writing_mock ||
       /\.(html?)$/i.test(a.file_original_name || "") ||
-      t.includes("mock") ||
-      t.includes("ielts") ||
-      a.sequence_track === "reading" ||
-      a.sequence_track === "listening"
+      t.includes("mock")
   );
 }
 
@@ -147,10 +148,17 @@ export default function StudentMocksPage() {
 
                   <h3 className="text-base font-bold text-[#1F242B] leading-snug">{mock.title}</h3>
 
-                  <p className="text-xs text-[#5A626A] flex items-center gap-1.5 font-mono">
-                    <Clock className="w-3.5 h-3.5" />
-                    Deadline: {format(new Date(mock.deadline), "MMM d, HH:mm")}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#5A626A] font-mono">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5" />
+                      Deadline: {format(new Date(mock.deadline), "MMM d, HH:mm")}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans font-bold bg-[#F7F4EE] border border-[#E5DEC9] text-[#1F242B]">
+                      {mock.mock_timed === false
+                        ? "Untimed"
+                        : `Timed · ${mock.mock_duration_minutes || 40}m (Locked)`}
+                    </span>
+                  </div>
                 </div>
 
                 {locked ? (

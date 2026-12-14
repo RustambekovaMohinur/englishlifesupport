@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   XCircle,
@@ -11,15 +12,30 @@ import {
   Headphones,
   Mic,
   PenTool,
+  ShieldCheck,
+  Clock,
+  Trophy,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { listGroups, getGroupDetail, createAssignment } from "@/services/lmsService";
-import { Group, GroupDetailOut } from "@/types";
+import { Group, GroupAssignmentHeader, GroupDetailOut } from "@/types";
 import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
 
 type SkillKey = "all" | "writing" | "reading" | "listening" | "speaking";
 type StatusFilter = "all" | "completed" | "not_completed";
-type HubTab = "tracker" | "create";
+type HubTab = "challenges" | "mocks" | "skills" | "create";
+type CreateMode = "challenge" | "mock";
+
+const COMPLETED_STATUSES = new Set(["submitted", "graded", "late", "approved", "completed"]);
+
+function isChallengeHeader(a: GroupAssignmentHeader): boolean {
+  return Boolean(a.is_challenge === true || (a.title || "").toLowerCase().includes("challenge"));
+}
+
+function isMockHeader(a: GroupAssignmentHeader): boolean {
+  if (isChallengeHeader(a)) return false;
+  return Boolean(a.is_mock === true || (a.title || "").toLowerCase().includes("mock"));
+}
 
 function detectSkill(title: string): Exclude<SkillKey, "all"> | "other" {
   const t = (title || "").toLowerCase();
@@ -39,7 +55,14 @@ function detectSkill(title: string): Exclude<SkillKey, "all"> | "other" {
 }
 
 export default function TeacherCompletionHubPage() {
-  const [activeTab, setActiveTab] = useState<HubTab>("tracker");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = ((): HubTab => {
+    const t = searchParams.get("tab");
+    if (t === "challenges" || t === "mocks" || t === "skills" || t === "create") return t;
+    return "challenges";
+  })();
+
+  const [activeTab, setActiveTab] = useState<HubTab>(initialTab);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<string>("");
   const [groupDetail, setGroupDetail] = useState<GroupDetailOut | null>(null);
@@ -50,9 +73,9 @@ export default function TeacherCompletionHubPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [mockModalOpen, setMockModalOpen] = useState(false);
 
-  // Quick Challenge / Mock Creator state
+  // Creator state (strictly separated: Writing Challenge vs IELTS Mock Exam)
+  const [createMode, setCreateMode] = useState<CreateMode>("challenge");
   const [taskCategory, setTaskCategory] = useState<"writing" | "reading" | "listening" | "speaking">("writing");
-  const [isMockMode, setIsMockMode] = useState<boolean>(true);
   const [mockTimed, setMockTimed] = useState<boolean>(true);
   const [mockDurationMinutes, setMockDurationMinutes] = useState<number>(40);
   const [newTitle, setNewTitle] = useState("");
@@ -63,6 +86,12 @@ export default function TeacherCompletionHubPage() {
   });
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
+
+  const switchTab = (tab: HubTab) => {
+    setActiveTab(tab);
+    setStatusFilter("all");
+    setSearchParams({ tab }, { replace: true });
+  };
 
   useEffect(() => {
     setLoadingGroups(true);
@@ -93,30 +122,57 @@ export default function TeacherCompletionHubPage() {
     }
   }, [selectedGroupId]);
 
-  const matchingAssignments = useMemo(() => {
-    if (!groupDetail?.assignments) return [];
-    if (skillFilter === "all") return groupDetail.assignments;
-    return groupDetail.assignments.filter((a) => detectSkill(a.title) === skillFilter);
+  const challengeAssignments = useMemo(
+    () => (groupDetail?.assignments || []).filter(isChallengeHeader),
+    [groupDetail]
+  );
+
+  const mockAssignments = useMemo(
+    () => (groupDetail?.assignments || []).filter(isMockHeader),
+    [groupDetail]
+  );
+
+  const regularSkillAssignments = useMemo(() => {
+    const regular = (groupDetail?.assignments || []).filter(
+      (a) => !isChallengeHeader(a) && !isMockHeader(a)
+    );
+    if (skillFilter === "all") return regular;
+    return regular.filter((a) => detectSkill(a.title) === skillFilter);
   }, [groupDetail, skillFilter]);
+
+  const activeScopeAssignments = useMemo(() => {
+    if (activeTab === "challenges") return challengeAssignments;
+    if (activeTab === "mocks") return mockAssignments;
+    return regularSkillAssignments;
+  }, [activeTab, challengeAssignments, mockAssignments, regularSkillAssignments]);
 
   const studentRows = useMemo(() => {
     if (!groupDetail?.students) return [];
-    const targetIds = new Set(matchingAssignments.map((a) => a.id));
+    const targetIds = new Set(activeScopeAssignments.map((a) => a.id));
     return groupDetail.students
       .map((st) => {
         const relevant = (st.assignments || []).filter((a) => targetIds.has(a.assignment_id));
         const completed = relevant.filter(
-          (a) => a.status && ["submitted", "graded", "late", "approved", "completed"].includes(a.status.toLowerCase())
+          (a) => a.status && COMPLETED_STATUSES.has(a.status.toLowerCase())
         );
         const missing = relevant.filter(
-          (a) => !a.status || !["submitted", "graded", "late", "approved", "completed"].includes(a.status.toLowerCase())
+          (a) => !a.status || !COMPLETED_STATUSES.has(a.status.toLowerCase())
         );
         const isFullyCompleted = relevant.length > 0 && missing.length === 0;
+        const gradedScores = completed
+          .map((c) => c.score)
+          .filter((sc): sc is number => typeof sc === "number");
+        const avgScore =
+          gradedScores.length > 0
+            ? (gradedScores.reduce((acc, v) => acc + v, 0) / gradedScores.length).toFixed(1)
+            : null;
         return {
           student: st,
           total: relevant.length,
           completedCount: completed.length,
           missingTitles: missing.map((m) => m.title),
+          completedTitles: completed.map((c) => c.title),
+          avgScore,
           isFullyCompleted,
         };
       })
@@ -125,7 +181,7 @@ export default function TeacherCompletionHubPage() {
         if (statusFilter === "not_completed") return !row.isFullyCompleted;
         return true;
       });
-  }, [groupDetail, matchingAssignments, statusFilter]);
+  }, [groupDetail, activeScopeAssignments, statusFilter]);
 
   const completedStudentsCount = studentRows.filter((r) => r.isFullyCompleted).length;
   const missingStudentsCount = studentRows.length - completedStudentsCount;
@@ -140,37 +196,59 @@ export default function TeacherCompletionHubPage() {
     try {
       const formData = new FormData();
       formData.append("group_id", selectedGroupId);
-      formData.append("title", newTitle.trim());
+      const rawTitle = newTitle.trim();
+      const finalTitle =
+        createMode === "challenge" && !rawTitle.toLowerCase().includes("challenge")
+          ? `Writing Challenge — ${rawTitle}`
+          : rawTitle;
+      formData.append("title", finalTitle);
+
       const blocks: any[] = [
         {
           id: "main_prompt",
-          type: taskCategory,
+          type: createMode === "challenge" ? "writing" : taskCategory,
           subType: "text",
-          content: newInstructions.trim() || newTitle.trim(),
+          content: newInstructions.trim() || finalTitle,
         },
       ];
-      if (isMockMode) {
+
+      if (createMode === "challenge") {
         blocks.push({
-          type: "ielts_writing_mock",
+          type: "writing_challenge",
+          is_challenge: true,
+          instructions: newInstructions.trim() || finalTitle,
+        });
+      } else {
+        blocks.push({
+          type: taskCategory === "writing" ? "ielts_writing_mock" : "ielts_mock",
+          is_mock: true,
           is_writing_mock: taskCategory === "writing",
           mock_timed: mockTimed,
-          mock_duration_minutes: mockTimed ? Math.max(5, Math.min(180, Number(mockDurationMinutes) || 40)) : null,
-          instructions: newInstructions.trim() || newTitle.trim(),
+          mock_duration_minutes: mockTimed
+            ? Math.max(5, Math.min(180, Number(mockDurationMinutes) || 40))
+            : null,
+          instructions: newInstructions.trim() || finalTitle,
         });
       }
+
       formData.append("description", JSON.stringify(blocks));
       formData.append("deadline", new Date(newDeadline).toISOString());
       formData.append("status", "published");
       if (attachedFile) {
         formData.append("file", attachedFile);
       }
+
       await createAssignment(formData);
-      toast.success("Topshiriq / Test muvaffaqiyatli yaratildi!");
+      toast.success(
+        createMode === "challenge"
+          ? "Writing Challenge muvaffaqiyatli yaratildi!"
+          : "IELTS Mock muvaffaqiyatli yaratildi!"
+      );
       setNewTitle("");
       setNewInstructions("");
       setAttachedFile(null);
       loadDetail(selectedGroupId);
-      setActiveTab("tracker");
+      switchTab(createMode === "challenge" ? "challenges" : "mocks");
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "Yaratib bo'lmadi.");
     } finally {
@@ -180,40 +258,64 @@ export default function TeacherCompletionHubPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Header & Mode Switcher */}
-      <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Header & Strict Section Switcher */}
+      <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-[#1F242B]">
-            Skill Completion Tracker &amp; Challenge Hub
+            Challenges, IELTS Mocks &amp; Skill Tracker
           </h1>
           <p className="text-xs sm:text-sm text-[#5A626A] mt-0.5">
-            Writing, Reading, Listening va Speaking bo&apos;yicha kim bajargan va kim bajarmaganini bir sahifada kuzating hamda yangi test/challenge joylang.
+            Challenge, Mock imtihonlar va oddiy uy vazifalari alohida ajratilgan — har biri bo&apos;yicha Qilgan / Qilmagan holatini aniq kuzating.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setActiveTab("tracker")}
-            className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold transition ${
-              activeTab === "tracker"
+            onClick={() => switchTab("challenges")}
+            className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition ${
+              activeTab === "challenges"
                 ? "bg-[#D97736] text-white"
                 : "bg-[#EFEAE0] text-[#1F242B] hover:bg-[#E5DEC9]"
             }`}
           >
-            Completion Tracker
+            <Trophy className="w-4 h-4" />
+            <span>Challenges ({challengeAssignments.length})</span>
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("create")}
-            className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition ${
-              activeTab === "create"
+            onClick={() => switchTab("mocks")}
+            className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition ${
+              activeTab === "mocks"
                 ? "bg-[#D97736] text-white"
                 : "bg-[#EFEAE0] text-[#1F242B] hover:bg-[#E5DEC9]"
             }`}
           >
+            <ShieldCheck className="w-4 h-4" />
+            <span>IELTS Mocks ({mockAssignments.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => switchTab("skills")}
+            className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+              activeTab === "skills"
+                ? "bg-[#D97736] text-white"
+                : "bg-[#EFEAE0] text-[#1F242B] hover:bg-[#E5DEC9]"
+            }`}
+          >
+            Skill Tracker
+          </button>
+          <button
+            type="button"
+            onClick={() => switchTab("create")}
+            className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition ${
+              activeTab === "create"
+                ? "bg-[#3F7A5E] text-white"
+                : "bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC] hover:bg-[#E2EFE6]"
+            }`}
+          >
             <Plus className="w-4 h-4" />
-            Add Challenge / Test
+            <span>Add Challenge / Mock</span>
           </button>
         </div>
       </div>
@@ -235,7 +337,7 @@ export default function TeacherCompletionHubPage() {
             ))}
           </select>
 
-          {activeTab === "tracker" && (
+          {activeTab === "skills" && (
             <div className="flex flex-wrap items-center gap-1.5">
               {(["all", "writing", "reading", "listening", "speaking"] as SkillKey[]).map((sk) => (
                 <button
@@ -265,9 +367,38 @@ export default function TeacherCompletionHubPage() {
         </button>
       </div>
 
-      {/* TAB 1: WHO COMPLETED VS WHO DIDN'T */}
-      {activeTab === "tracker" && (
+      {/* TRACKER TABS: CHALLENGES | IELTS MOCKS | SKILL TRACKER */}
+      {activeTab !== "create" && (
         <div className="space-y-4">
+          {/* Active items list strip for Challenges / Mocks */}
+          {activeScopeAssignments.length > 0 && (activeTab === "challenges" || activeTab === "mocks") && (
+            <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 space-y-2.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
+                {activeTab === "challenges"
+                  ? "Faol Writing Challenge topshiriqlari"
+                  : "Faol IELTS Mock imtihonlari"}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {activeScopeAssignments.map((a) => (
+                  <div
+                    key={a.id}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs font-semibold text-[#1F242B]"
+                  >
+                    <span>{a.title}</span>
+                    {activeTab === "mocks" && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#E5DEC9] text-[10px] font-bold text-[#D97736]">
+                        <Clock className="w-3 h-3" />
+                        {a.mock_timed === false
+                          ? "Untimed"
+                          : `${a.mock_duration_minutes || 40}m`}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Summary Strip + Status Toggle */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
@@ -277,8 +408,14 @@ export default function TeacherCompletionHubPage() {
                 statusFilter === "all" ? "border-[#D97736] ring-2 ring-[#D97736]/20" : "border-[#E5DEC9]"
               }`}
             >
-              <p className="text-xs font-semibold text-[#5A626A] uppercase">Tasks in Filter</p>
-              <p className="text-2xl font-bold text-[#1F242B] mt-1">{matchingAssignments.length}</p>
+              <p className="text-xs font-semibold text-[#5A626A] uppercase">
+                {activeTab === "challenges"
+                  ? "Challenge Tasks"
+                  : activeTab === "mocks"
+                    ? "IELTS Mocks"
+                    : "Regular Tasks"}
+              </p>
+              <p className="text-2xl font-bold text-[#1F242B] mt-1">{activeScopeAssignments.length}</p>
             </button>
             <button
               type="button"
@@ -287,7 +424,7 @@ export default function TeacherCompletionHubPage() {
                 statusFilter === "completed" ? "border-[#3F7A5E] ring-2 ring-[#3F7A5E]/25" : "border-[#C5DBCC]"
               }`}
             >
-              <p className="text-xs font-semibold text-[#3F7A5E] uppercase">Completed (All Done)</p>
+              <p className="text-xs font-semibold text-[#3F7A5E] uppercase">Qilgan (Completed)</p>
               <p className="text-2xl font-bold text-[#3F7A5E] mt-1">{completedStudentsCount}</p>
             </button>
             <button
@@ -297,7 +434,7 @@ export default function TeacherCompletionHubPage() {
                 statusFilter === "not_completed" ? "border-[#D97736] ring-2 ring-[#D97736]/25" : "border-[#E5DEC9]"
               }`}
             >
-              <p className="text-xs font-semibold text-[#BF6326] uppercase">Not Completed Yet</p>
+              <p className="text-xs font-semibold text-[#BF6326] uppercase">Qilmagan (Not Completed)</p>
               <p className="text-2xl font-bold text-[#BF6326] mt-1">{missingStudentsCount}</p>
             </button>
           </div>
@@ -307,9 +444,35 @@ export default function TeacherCompletionHubPage() {
               <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
               <span>Yuklanmoqda...</span>
             </div>
-          ) : matchingAssignments.length === 0 ? (
-            <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center text-sm text-[#5A626A]">
-              Bu guruhda tanlangan bo&apos;lim ({skillFilter}) bo&apos;yicha hali topshiriq yo&apos;q.
+          ) : activeScopeAssignments.length === 0 ? (
+            <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-3">
+              <p className="text-sm font-bold text-[#1F242B]">
+                {activeTab === "challenges"
+                  ? "Bu guruhda hali Writing Challenge boshlanmagan."
+                  : activeTab === "mocks"
+                    ? "Bu guruhda hali IELTS Mock imtihoni joylanmagan."
+                    : `Bu guruhda tanlangan bo'lim (${skillFilter}) bo'yicha oddiy topshiriq yo'q.`}
+              </p>
+              <p className="text-xs text-[#5A626A] max-w-md mx-auto">
+                {activeTab === "challenges"
+                  ? "Oddiy uy vazifalari bu yerga aralashtirilmaydi. Challenge boshlash uchun yangi Writing Challenge topshirig'ini qo'shing."
+                  : activeTab === "mocks"
+                    ? "IELTS Mock imtihonini taymerli yoki taymersiz qilib joylash uchun tugmani bosing."
+                    : "Boshqa ko'nikmani tanlang yoki Assignments sahifasidan uy vazifasi qo'shing."}
+              </p>
+              {(activeTab === "challenges" || activeTab === "mocks") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateMode(activeTab === "challenges" ? "challenge" : "mock");
+                    switchTab("create");
+                  }}
+                  className="min-h-[44px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{activeTab === "challenges" ? "Birinchi Challenge ni yaratish" : "Birinchi IELTS Mock ni yaratish"}</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] overflow-hidden">
@@ -327,10 +490,15 @@ export default function TeacherCompletionHubPage() {
                         <span className="text-xs font-mono text-[#5A626A]">
                           {row.completedCount} / {row.total}
                         </span>
+                        {row.avgScore && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC] font-mono">
+                            Avg: {row.avgScore}/10
+                          </span>
+                        )}
                       </div>
                       {row.missingTitles.length > 0 && (
                         <p className="text-xs text-[#5A626A] truncate max-w-xl">
-                          Missing: {row.missingTitles.join(" · ")}
+                          Qilmagan: {row.missingTitles.join(" · ")}
                         </p>
                       )}
                     </div>
@@ -356,16 +524,20 @@ export default function TeacherCompletionHubPage() {
         </div>
       )}
 
-      {/* TAB 2: CHALLENGE, FILES & TESTS CREATOR */}
+      {/* TAB 4: DEDICATED CHALLENGE OR IELTS MOCK CREATOR */}
       {activeTab === "create" && (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5DEC9]">
             <div>
               <h2 className="text-base font-bold text-[#1F242B]">
-                Add Writing Challenge, Reading/Listening Test, or File
+                {createMode === "challenge"
+                  ? "Create Writing Challenge Task (Isolated from Regular Assignments)"
+                  : "Publish Standalone IELTS Mock Exam"}
               </h2>
               <p className="text-xs text-[#5A626A]">
-                Tanlangan guruhga yangi topshiriq, audio/PDF/rasm yoki HTML Writing Mock joylang.
+                {createMode === "challenge"
+                  ? "Bu topshiriq faqat Challenge bo'limida ko'rinadi va oddiy Assignments ro'yxatiga aralashmaydi."
+                  : "O'quvchilarga alohida IELTS Mocks bo'limida qulflangan taymerli (yoki taymersiz) real imtihon sifatida ko'rinadi."}
               </p>
             </div>
             <button
@@ -377,42 +549,83 @@ export default function TeacherCompletionHubPage() {
             </button>
           </div>
 
+          {/* Strict Mode Toggle: Writing Challenge vs IELTS Mock */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCreateMode("challenge");
+                setTaskCategory("writing");
+              }}
+              className={`min-h-[48px] px-4 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
+                createMode === "challenge"
+                  ? "bg-[#D97736] text-white border-[#D97736]"
+                  : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+              }`}
+            >
+              <Trophy className="w-4 h-4 shrink-0" />
+              <span>Writing Challenge (30-Day)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateMode("mock")}
+              className={`min-h-[48px] px-4 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
+                createMode === "mock"
+                  ? "bg-[#D97736] text-white border-[#D97736]"
+                  : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Standalone IELTS Mock Exam</span>
+            </button>
+          </div>
+
           <form onSubmit={handleQuickCreate} className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {[
-                { key: "writing" as const, label: "Writing / Challenge", icon: PenTool },
-                { key: "reading" as const, label: "Reading Test", icon: BookOpen },
-                { key: "listening" as const, label: "Listening Test", icon: Headphones },
-                { key: "speaking" as const, label: "Speaking Task", icon: Mic },
-              ].map((cat) => {
-                const Icon = cat.icon;
-                return (
-                  <button
-                    key={cat.key}
-                    type="button"
-                    onClick={() => setTaskCategory(cat.key)}
-                    className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
-                      taskCategory === cat.key
-                        ? "bg-[#D97736] text-white border-[#D97736]"
-                        : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{cat.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {createMode === "mock" && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  { key: "writing" as const, label: "Writing Mock", icon: PenTool },
+                  { key: "reading" as const, label: "Reading Mock", icon: BookOpen },
+                  { key: "listening" as const, label: "Listening Mock", icon: Headphones },
+                  { key: "speaking" as const, label: "Speaking Mock", icon: Mic },
+                ].map((cat) => {
+                  const Icon = cat.icon;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => setTaskCategory(cat.key)}
+                      className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                        taskCategory === cat.key
+                          ? "bg-[#1F242B] text-white border-[#1F242B]"
+                          : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="label">Title (e.g. Writing Challenge Day 1 / Listening Test 2) *</label>
+                <label className="label">
+                  {createMode === "challenge"
+                    ? "Challenge Title (e.g. Writing Challenge Day 1 — Bar Chart) *"
+                    : "Mock Title (e.g. IELTS Listening Mock #1) *"}
+                </label>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Writing Challenge Day 1 — Bar Chart"
+                  placeholder={
+                    createMode === "challenge"
+                      ? "Writing Challenge Day 1 — Bar Chart"
+                      : "IELTS Reading Mock #1"
+                  }
                   className="input"
                 />
               </div>
@@ -428,20 +641,13 @@ export default function TeacherCompletionHubPage() {
               </div>
             </div>
 
-            {/* Mock Mode & Timer Control (Timed vs Untimed) */}
-            <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1F242B] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isMockMode}
-                    onChange={(e) => setIsMockMode(e.target.checked)}
-                    className="rounded border-[#E5DEC9] text-[#D97736] focus:ring-[#D97736]"
-                  />
-                  <span>Publish as IELTS Mock / Exam (Locked Exam Atmosphere)</span>
-                </label>
-
-                {isMockMode && (
+            {/* Mock Timer Control (Timed vs Untimed) */}
+            {createMode === "mock" && (
+              <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#1F242B]">
+                    IELTS Mock Timer Mode (Locked for students when Timed)
+                  </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -452,7 +658,7 @@ export default function TeacherCompletionHubPage() {
                           : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
                       }`}
                     >
-                      Timed
+                      Timed (Locked)
                     </button>
                     <button
                       type="button"
@@ -466,37 +672,37 @@ export default function TeacherCompletionHubPage() {
                       Untimed
                     </button>
                   </div>
+                </div>
+
+                {mockTimed && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="text-xs font-semibold text-[#5A626A]">Exam Duration (minutes):</span>
+                    {[20, 30, 40, 60].map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => setMockDurationMinutes(mins)}
+                        className={`min-h-[34px] px-2.5 rounded-lg text-xs font-bold border ${
+                          mockDurationMinutes === mins
+                            ? "bg-[#1F242B] text-white border-[#1F242B]"
+                            : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                        }`}
+                      >
+                        {mins}m
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={5}
+                      max={180}
+                      value={mockDurationMinutes}
+                      onChange={(e) => setMockDurationMinutes(Number(e.target.value) || 40)}
+                      className="w-20 min-h-[34px] px-2.5 rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] text-xs font-bold text-[#1F242B]"
+                    />
+                  </div>
                 )}
               </div>
-
-              {isMockMode && mockTimed && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-xs font-semibold text-[#5A626A]">Exam Duration (minutes):</span>
-                  {[20, 30, 40, 60].map((mins) => (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => setMockDurationMinutes(mins)}
-                      className={`min-h-[34px] px-2.5 rounded-lg text-xs font-bold border ${
-                        mockDurationMinutes === mins
-                          ? "bg-[#1F242B] text-white border-[#1F242B]"
-                          : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
-                      }`}
-                    >
-                      {mins}m
-                    </button>
-                  ))}
-                  <input
-                    type="number"
-                    min={5}
-                    max={180}
-                    value={mockDurationMinutes}
-                    onChange={(e) => setMockDurationMinutes(Number(e.target.value) || 40)}
-                    className="w-20 min-h-[34px] px-2.5 rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] text-xs font-bold text-[#1F242B]"
-                  />
-                </div>
-              )}
-            </div>
+            )}
 
             <div>
               <label className="label">Prompt / Instructions</label>
@@ -531,7 +737,9 @@ export default function TeacherCompletionHubPage() {
                 className="btn-primary px-6"
               >
                 {creating && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>Publish to Group</span>
+                <span>
+                  {createMode === "challenge" ? "Publish Challenge" : "Publish IELTS Mock"}
+                </span>
               </button>
             </div>
           </form>
