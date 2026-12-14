@@ -90,50 +90,85 @@ export default function StudentResultsPage() {
           description="Once your teacher grades your homework, results appear here."
         />
       ) : (
-        <div className="card overflow-x-auto p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[#E5DEC9] text-left bg-[#EFEAE0]/60">
-                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
-                  Assignment
-                </th>
-                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
-                  Score
-                </th>
-                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
-                  Stars
-                </th>
-                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
-                  Feedback
-                </th>
-                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
-                  Graded
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5DEC9]/70">
-              {submissions.map((s) => (
-                <tr key={s.id} className="hover:bg-[#F7F4EE] transition align-top">
-                  <td className="py-3.5 px-4 font-semibold text-[#1F242B]">
+        <>
+          {/* Mobile Card View (< md) — Zero Horizontal Scroll on 360px–430px Phones */}
+          <div className="space-y-3 md:hidden">
+            {submissions.map((s) => (
+              <div
+                key={s.id}
+                className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-bold text-sm text-[#1F242B] leading-snug">
                     {s.assignment_title}
-                  </td>
-                  <td className="py-3.5 px-4 font-bold font-mono text-[#D97736]">
+                  </p>
+                  <span className="font-bold font-mono text-sm text-[#D97736] shrink-0">
                     {s.grade!.score}/10
-                  </td>
-                  <td className="py-3.5 px-4 text-[#D97736] font-mono">
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-[#5A626A]">
+                  <span className="font-mono font-semibold text-[#D97736]">
                     +{Math.max(0, Number(s.grade!.stars) || 0)} ⭐
-                  </td>
-                  <td className="py-3.5 px-4 max-w-xs text-[#5A626A]">
-                    {s.grade!.feedback ?? "—"}
-                  </td>
-                  <td className="py-3.5 px-4 text-[#5A626A] font-mono text-xs whitespace-nowrap">
+                  </span>
+                  <span className="font-mono">
                     {format(new Date(s.grade!.graded_at), "MMM d, yyyy")}
-                  </td>
+                  </span>
+                </div>
+                {s.grade!.feedback && (
+                  <p className="text-xs text-[#5A626A] pt-2 border-t border-[#E5DEC9] leading-relaxed">
+                    {s.grade!.feedback}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View (md+) */}
+          <div className="hidden md:block card overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[#E5DEC9] text-left bg-[#EFEAE0]/60">
+                  <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
+                    Assignment
+                  </th>
+                  <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
+                    Score
+                  </th>
+                  <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
+                    Stars
+                  </th>
+                  <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
+                    Feedback
+                  </th>
+                  <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
+                    Graded
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[#E5DEC9]/70">
+                {submissions.map((s) => (
+                  <tr key={s.id} className="hover:bg-[#F7F4EE] transition align-top">
+                    <td className="py-3.5 px-4 font-semibold text-[#1F242B]">
+                      {s.assignment_title}
+                    </td>
+                    <td className="py-3.5 px-4 font-bold font-mono text-[#D97736]">
+                      {s.grade!.score}/10
+                    </td>
+                    <td className="py-3.5 px-4 text-[#D97736] font-mono">
+                      +{Math.max(0, Number(s.grade!.stars) || 0)} ⭐
+                    </td>
+                    <td className="py-3.5 px-4 max-w-xs text-[#5A626A]">
+                      {s.grade!.feedback ?? "—"}
+                    </td>
+                    <td className="py-3.5 px-4 text-[#5A626A] font-mono text-xs whitespace-nowrap">
+                      {format(new Date(s.grade!.graded_at), "MMM d, yyyy")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

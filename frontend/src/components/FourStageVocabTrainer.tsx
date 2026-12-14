@@ -785,7 +785,7 @@ export function FourStageVocabTrainer({
                           setBlankAnswers((prev) => ({ ...prev, [activeBlankIdx]: w }));
                         }
                       }}
-                      className="min-h-[36px] px-3 py-1 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-bold text-[#1F242B] hover:border-[#D97736] transition"
+                      className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-bold text-[#1F242B] hover:border-[#D97736] transition"
                     >
                       {w}
                     </button>
@@ -817,7 +817,7 @@ export function FourStageVocabTrainer({
                           setBlankAnswers((prev) => ({ ...prev, [idxNum]: e.target.value }))
                         }
                         placeholder={`#${idxNum}`}
-                        className={`w-32 sm:w-40 min-h-[38px] px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#D97736] ${
+                        className={`w-28 sm:w-40 max-w-full min-h-[40px] px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#D97736] ${
                           storyGraded || storyChecked
                             ? isCorrect
                               ? "bg-[#EEF5F0] border-[#3F7A5E] text-[#3F7A5E]"
