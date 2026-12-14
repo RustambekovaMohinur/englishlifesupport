@@ -170,10 +170,11 @@ def _extract_explanation_video_meta(description: str | Assignment | None) -> dic
         parsed = json.loads(raw_desc)
         blocks = parsed if isinstance(parsed, list) else [parsed]
         for blk in blocks:
-            if isinstance(blk, dict) and blk.get("explanation_video_path"):
+            if isinstance(blk, dict) and (blk.get("explanation_video_path") or blk.get("explanation_video_url")):
                 return {
-                    "path": str(blk.get("explanation_video_path")),
-                    "name": str(blk.get("explanation_video_name") or "explanation.mp4"),
+                    "path": str(blk.get("explanation_video_path")) if blk.get("explanation_video_path") else None,
+                    "url": str(blk.get("explanation_video_url")) if blk.get("explanation_video_url") else None,
+                    "name": str(blk.get("explanation_video_name") or "Explanation Video"),
                     "content_type": str(blk.get("explanation_video_content_type") or "video/mp4"),
                 }
     except Exception:
@@ -454,6 +455,7 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
         parent_notifications_sent_count=parent_notifs_count,
         has_explanation_video=bool(video_meta),
         explanation_video_name=video_meta["name"] if video_meta else None,
+        explanation_video_url=video_meta.get("url") if video_meta else None,
         sequence_track=seq_track,
         sequence_number=seq_num,
     )
@@ -1125,6 +1127,7 @@ async def _build_student_assignments(
                 target_student_ids=mock_meta["target_student_ids"],
                 has_explanation_video=bool(exp_video),
                 explanation_video_name=exp_video["name"] if exp_video else None,
+                explanation_video_url=(exp_video.get("url") if (exp_video and submission is not None) else None),
                 explanation_video_unlocked=bool(exp_video and submission is not None),
                 sequence_track=seq_track,
                 sequence_number=seq_num,
@@ -1442,6 +1445,73 @@ async def upload_assignment_explanation_video(
         orig_name,
         content_type,
     )
+    await db.commit()
+    assignment = await _get_assignment_with_relations(db, assignment_id)
+    sub_count = (
+        await db.execute(select(func.count()).select_from(Submission).where(Submission.assignment_id == assignment.id))
+    ).scalar_one()
+    group_name = assignment.group.name if assignment.group else ""
+    return _assignment_to_out(assignment, group_name, sub_count, [])
+
+
+@router.post("/{assignment_id}/explanation-video-link", response_model=AssignmentOut, dependencies=[Depends(require_teacher)])
+@teacher_assignments_router.post("/{assignment_id}/explanation-video-link", response_model=AssignmentOut, dependencies=[Depends(require_teacher)], include_in_schema=False)
+async def set_assignment_explanation_video_link(
+    assignment_id: uuid.UUID,
+    url: str = Form(...),
+    name: str | None = Form(default=None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    """
+    Teacher-only: attaches an external explanation video link (YouTube, Vimeo, Loom, etc.)
+    which remains hidden from students until AFTER they submit the assignment.
+    """
+    clean_url = (url or "").strip()
+    if not (clean_url.startswith("http://") or clean_url.startswith("https://")):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter a valid http(s) video URL.")
+
+    assignment = await _get_assignment_with_relations(db, assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+
+    raw_desc = (assignment.description or "").strip()
+    blocks: list[dict] = []
+    if raw_desc.startswith("["):
+        try:
+            parsed = json.loads(raw_desc)
+            if isinstance(parsed, list):
+                blocks = [b for b in parsed if isinstance(b, dict)]
+        except Exception:
+            blocks = []
+    elif raw_desc.startswith("{"):
+        try:
+            parsed = json.loads(raw_desc)
+            if isinstance(parsed, dict):
+                blocks = [parsed]
+        except Exception:
+            blocks = []
+    elif raw_desc:
+        blocks = [{"type": "reading", "content": raw_desc}]
+
+    updated = False
+    label = (name or "").strip() or "Explanation Video"
+    for blk in blocks:
+        if blk.get("type") == "explanation_video" or blk.get("explanation_video_path") or blk.get("explanation_video_url"):
+            blk["type"] = "explanation_video"
+            blk["explanation_video_url"] = clean_url
+            blk["explanation_video_name"] = label
+            blk.pop("explanation_video_path", None)
+            updated = True
+            break
+    if not updated:
+        blocks.append({
+            "type": "explanation_video",
+            "explanation_video_url": clean_url,
+            "explanation_video_name": label,
+        })
+
+    assignment.description = json.dumps(blocks)
     await db.commit()
     assignment = await _get_assignment_with_relations(db, assignment_id)
     sub_count = (

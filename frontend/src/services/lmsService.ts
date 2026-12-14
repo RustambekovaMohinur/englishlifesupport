@@ -284,6 +284,16 @@ export const uploadAssignmentExplanationVideo = (assignmentId: string, video: Fi
     });
 };
 
+export const setAssignmentExplanationVideoLink = (assignmentId: string, url: string, name?: string) => {
+  const formData = new FormData();
+  formData.append("url", url.trim());
+  if (name && name.trim()) formData.append("name", name.trim());
+  return api.post<AssignmentOut>(`/assignments/${assignmentId}/explanation-video-link`, formData).then((r) => {
+    apiCache.invalidate("/assignments");
+    return r.data;
+  });
+};
+
 
 // --- Submissions ---
 export interface SubmissionQuery {

@@ -640,26 +640,9 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                 <span className="text-xs font-bold text-white truncate">
                   {taskMode === "task2" ? "Writing Task 2" : "Writing Task 1"}
                 </span>
-                <div className="hidden sm:inline-flex items-center rounded-md bg-slate-800 p-0.5 border border-slate-700 text-[10px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchTaskMode("task1")}
-                    className={`px-1.5 py-0.5 rounded transition ${
-                      taskMode === "task1" ? "bg-indigo-600 text-white" : "text-slate-300 hover:text-white"
-                    }`}
-                  >
-                    T1 (20m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchTaskMode("task2")}
-                    className={`px-1.5 py-0.5 rounded transition ${
-                      taskMode === "task2" ? "bg-indigo-600 text-white" : "text-slate-300 hover:text-white"
-                    }`}
-                  >
-                    T2 (40m)
-                  </button>
-                </div>
+                <span className="hidden sm:inline-flex text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-slate-200">
+                  {taskMode === "task2" ? "40m Locked Exam" : "20m Locked Exam"}
+                </span>
               </div>
               {fileName && (
                 <p className="text-[10px] text-slate-400 truncate max-w-[180px] sm:max-w-[260px] flex items-center gap-1">
@@ -670,38 +653,20 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
             </div>
           </div>
 
-          {/* Center: Non-Blocking Countdown Timer */}
+          {/* Center: Locked IELTS Exam Countdown Timer (Student cannot pause or reset) */}
           <div className="flex items-center gap-1.5">
             <div
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-xs sm:text-sm font-bold transition ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg border font-mono text-xs sm:text-sm font-bold transition ${
                 isUnderFiveMinutes
                   ? "bg-rose-950/90 border-rose-500 text-rose-300 animate-pulse"
                   : "bg-slate-800 border-slate-700 text-emerald-300"
               }`}
-              title="Non-blocking CDI countdown timer"
+              title="Locked IELTS Exam Timer"
             >
               <Clock className="w-3.5 h-3.5 shrink-0" />
               <span>{formatTimer(secondsLeft)}</span>
+              <span className="text-[10px] uppercase tracking-wider opacity-75 ml-1">Locked</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setTimerRunning((prev) => !prev)}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-              title={timerRunning ? "Pause timer" : "Resume timer"}
-            >
-              {timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSecondsLeft(taskMode === "task2" ? 40 * 60 : 20 * 60);
-                setTimerRunning(true);
-              }}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-              title="Reset timer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
           </div>
 
           {/* Right: Contrast Theme + Text Size + Expand + Mobile Switch */}

@@ -1202,11 +1202,12 @@ export default function StudentAssignmentSubmitPage() {
             })()
           )}
 
-          {/* Teacher Explanation Video (Authenticated B2 Stream, Unlocked After Submission) */}
+          {/* Teacher Explanation Video (Authenticated B2 Stream or Link, Unlocked After Submission) */}
           {assignment.has_explanation_video && (
             <ExplanationVideoCard
               assignmentId={assignment.id}
               videoName={assignment.explanation_video_name}
+              videoUrl={assignment.explanation_video_url}
               unlocked={Boolean(existingSubmission || assignment.explanation_video_unlocked)}
             />
           )}

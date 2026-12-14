@@ -220,6 +220,7 @@ export function FourStageVocabTrainer({
   const [loadingStory, setLoadingStory] = useState(false);
   const [blankAnswers, setBlankAnswers] = useState<Record<number, string>>({});
   const [activeBlankIdx, setActiveBlankIdx] = useState<number | null>(null);
+  const [storyChecked, setStoryChecked] = useState(false);
   const [storyGraded, setStoryGraded] = useState(false);
   const [storyScore, setStoryScore] = useState<{ correct: number; total: number } | null>(null);
   const [savingMissed, setSavingMissed] = useState(false);
@@ -257,6 +258,7 @@ export function FourStageVocabTrainer({
   const loadGapFillStory = async () => {
     if (words.length === 0) return;
     setLoadingStory(true);
+    setStoryChecked(false);
     setStoryGraded(false);
     setStoryScore(null);
     setSavedMissedDone(false);
@@ -297,14 +299,26 @@ export function FourStageVocabTrainer({
         correct += 1;
       }
     }
+    setStoryChecked(true);
     setStoryScore({ correct, total: story.blanks.length });
+
+    // Strict 100%-Correct Lock Before Submit: block completion if even 1 blank is wrong/empty
+    if (correct < story.blanks.length) {
+      const remaining = story.blanks.length - correct;
+      toast.error(
+        `Topshirish bloklandi: ${remaining} ta bo'shliq xato yoki to'ldirilmagan. Barcha javoblar 100% to'g'ri bo'lgach topshiring!`,
+        { id: "vocab-strict-gate", duration: 4000 }
+      );
+      return;
+    }
+
     setStoryGraded(true);
     markStageDone(4);
     playSuccessChime();
     triggerSubmissionCelebration({
-      stars: correct === story.blanks.length ? 15 : 10,
-      title: "Vocabulary Trainer Completed!",
-      subtitle: `${title} — ${correct}/${story.blanks.length} to'g'ri topildi`,
+      stars: 15,
+      title: "100% Vocabulary Mastery!",
+      subtitle: `${title} — barcha ${story.blanks.length}/${story.blanks.length} so'z to'g'ri joylashtirildi`,
     });
     if (onCompleteAll) onCompleteAll();
   };
@@ -684,7 +698,7 @@ export function FourStageVocabTrainer({
                   const blankObj = story.blanks.find((b) => b.index === idxNum);
                   const val = blankAnswers[idxNum] || "";
                   const isCorrect =
-                    storyGraded &&
+                    (storyChecked || storyGraded) &&
                     blankObj &&
                     val.trim().toLowerCase() === blankObj.answer.trim().toLowerCase();
 
@@ -700,24 +714,43 @@ export function FourStageVocabTrainer({
                         }
                         placeholder={`#${idxNum}`}
                         className={`w-32 sm:w-40 min-h-[38px] px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#D97736] ${
-                          storyGraded
+                          storyGraded || storyChecked
                             ? isCorrect
-                              ? "bg-[#EEF5F0] border-emerald-400 text-[#3D634B]"
-                              : "bg-amber-50 border-amber-400 text-amber-900"
+                              ? "bg-[#EEF5F0] border-[#3F7A5E] text-[#3F7A5E]"
+                              : "bg-rose-50 border-rose-400 text-rose-800"
                             : activeBlankIdx === idxNum
                               ? "bg-[#FFFFFF] border-[#D97736]"
                               : "bg-[#FFFFFF] border-[#E5DEC9]"
                         }`}
                       />
-                      {storyGraded && !isCorrect && blankObj && (
-                        <span className="text-[11px] font-bold text-[#3F7A5E] text-center">
-                          → {blankObj.answer}
+                      {storyChecked && !storyGraded && !isCorrect && blankObj && (
+                        <span className="text-[10px] font-semibold text-rose-700 text-center max-w-[160px] truncate" title={blankObj.hint}>
+                          Hint: {blankObj.hint}
                         </span>
                       )}
                     </span>
                   );
                 })}
               </div>
+
+              {storyChecked && !storyGraded && storyScore && storyScore.correct < storyScore.total && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-rose-800">
+                    <span>
+                      Topshirish bloklandi ({storyScore.correct} / {storyScore.total} to&apos;g&apos;ri). Qizil bo&apos;shliqlarni tuzatib qayta topshiring!
+                    </span>
+                    <button
+                      type="button"
+                      disabled={savingMissed || savedMissedDone}
+                      onClick={handleSaveMissedToMistakeBank}
+                      className="min-h-[36px] px-3 py-1 rounded-lg bg-[#FFFFFF] border border-rose-200 text-rose-800 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-rose-100"
+                    >
+                      <BookMarked className="w-3.5 h-3.5" />
+                      {savedMissedDone ? "Mistake Bank ga saqlandi ✓" : "Xatolarni Mistake Bank ga saqlash"}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {storyGraded && storyScore && (
                 <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-4 space-y-3">

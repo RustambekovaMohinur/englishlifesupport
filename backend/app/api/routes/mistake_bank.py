@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_student
-from app.db.session import get_db
+from app.db.session import engine, get_db
 from app.models.gamification import StarTransactionReason
 from app.models.mistake_bank import StudentMistake
 from app.models.student import StudentProfile
@@ -27,18 +27,44 @@ _MISTAKE_TABLE_READY = False
 
 
 async def _ensure_mistake_table(db: AsyncSession) -> None:
-    """Self-healing table check so /api/v1/mistake-bank never 500s on UndefinedTableError."""
+    """Guarantees student_mistakes table exists in a committed DDL transaction so /mistake-bank never 500s."""
     global _MISTAKE_TABLE_READY
     if _MISTAKE_TABLE_READY:
         return
     try:
-        conn = await db.connection()
-        await conn.run_sync(
-            lambda sync_conn: StudentMistake.__table__.create(bind=sync_conn, checkfirst=True)
-        )
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                lambda sync_conn: StudentMistake.__table__.create(bind=sync_conn, checkfirst=True)
+            )
         _MISTAKE_TABLE_READY = True
     except Exception as exc:
-        logger.warning("Mistake Bank table ensure note: %s", exc)
+        logger.warning("Mistake Bank DDL create_all note: %s", exc)
+        # Fallback raw DDL if dialect needs explicit IF NOT EXISTS
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(
+                    sa.text(
+                        """
+                        CREATE TABLE IF NOT EXISTS student_mistakes (
+                            id UUID PRIMARY KEY,
+                            student_id UUID NOT NULL REFERENCES student_profiles(id) ON DELETE CASCADE,
+                            assignment_id UUID NULL REFERENCES assignments(id) ON DELETE SET NULL,
+                            skill VARCHAR(32) NOT NULL DEFAULT 'grammar',
+                            topic VARCHAR(120) NULL,
+                            mistake_text TEXT NOT NULL,
+                            correction_text TEXT NULL,
+                            explanation TEXT NULL,
+                            is_mastered BOOLEAN NOT NULL DEFAULT FALSE,
+                            practice_count INTEGER NOT NULL DEFAULT 0,
+                            created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        )
+                        """
+                    )
+                )
+            _MISTAKE_TABLE_READY = True
+        except Exception as exc2:
+            logger.error("Mistake Bank fallback DDL failed: %s", exc2)
 
 
 class MistakeCreate(BaseModel):

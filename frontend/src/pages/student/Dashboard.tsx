@@ -582,28 +582,6 @@ export default function StudentDashboardPage() {
             );
           })()}
 
-          {/* Badges / Achievements Showcase */}
-          {gamify && gamify.achievements.length > 0 && (
-            <div className="card border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.02)]">
-              <h2 className="mb-3 text-base font-semibold text-neutral-900 dark:text-white flex items-center gap-2 tracking-tight">
-                <span>🏆 My Achievements</span>
-                <span className="text-xs bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold tabular-nums font-mono">
-                  {gamify.achievements.length}
-                </span>
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {gamify.achievements.map((ach) => (
-                  <div key={ach.id} className="p-3 bg-neutral-50/70 dark:bg-zinc-800/40 border border-black/[0.04] dark:border-white/[0.06] rounded-xl flex items-center gap-3">
-                    <div className="text-2xl p-2 bg-white dark:bg-zinc-700/80 rounded-lg shadow-xs">{ach.icon}</div>
-                    <div>
-                      <p className="font-semibold text-sm text-neutral-900 dark:text-white tracking-tight">{ach.title}</p>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400">{ach.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Right Col: Real Weekly Leaderboard */}

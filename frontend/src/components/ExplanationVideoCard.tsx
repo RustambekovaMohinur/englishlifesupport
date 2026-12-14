@@ -1,16 +1,39 @@
 import { useEffect, useState } from "react";
-import { Lock, PlayCircle, Video, Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { Lock, PlayCircle, Video, Loader2, AlertCircle, RefreshCw, ExternalLink } from "lucide-react";
 import { api } from "@/services/api";
 
 interface ExplanationVideoCardProps {
   assignmentId: string;
   videoName?: string | null;
+  videoUrl?: string | null;
   unlocked: boolean;
+}
+
+function getEmbedUrl(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes("youtube.com") && u.searchParams.get("v")) {
+      return `https://www.youtube.com/embed/${u.searchParams.get("v")}`;
+    }
+    if (u.hostname.includes("youtu.be") && u.pathname.length > 1) {
+      return `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
+    }
+    if (u.hostname.includes("vimeo.com") && /^\/\d+/.test(u.pathname)) {
+      return `https://player.vimeo.com/video${u.pathname}`;
+    }
+    if (u.hostname.includes("loom.com") && u.pathname.includes("/share/")) {
+      return rawUrl.replace("/share/", "/embed/");
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function ExplanationVideoCard({
   assignmentId,
   videoName,
+  videoUrl,
   unlocked,
 }: ExplanationVideoCardProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -18,8 +41,11 @@ export function ExplanationVideoCard({
   const [error, setError] = useState<string | null>(null);
   const [requested, setRequested] = useState<boolean>(false);
 
+  const embedUrl = videoUrl ? getEmbedUrl(videoUrl) : null;
+
   const loadVideo = async () => {
     setRequested(true);
+    if (videoUrl) return; // External link renders directly once requested
     setLoading(true);
     setError(null);
     try {
@@ -71,10 +97,10 @@ export function ExplanationVideoCard({
         </div>
         <div className="min-w-0">
           <h4 className="text-sm font-bold text-[#1F242B]">
-            O'qituvchi video tahlili (qulflangan)
+            O&apos;qituvchi video tahlili (qulflangan)
           </h4>
           <p className="text-xs sm:text-sm text-[#5A626A] mt-1 leading-relaxed">
-            Javoblarni oldindan ko'rib qolmaslik uchun video tahlil faqat topshiriqni topshirganingizdan so'ng avtomatik ochiladi.
+            Javoblarni oldindan ko&apos;rib qolmaslik uchun video tahlil faqat topshiriqni topshirganingizdan so&apos;ng avtomatik ochiladi.
           </p>
         </div>
       </div>
@@ -82,7 +108,7 @@ export function ExplanationVideoCard({
   }
 
   return (
-    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 shadow-sm space-y-4">
+    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[#EFEAE0] text-[#D97736] flex items-center justify-center shrink-0">
@@ -90,7 +116,7 @@ export function ExplanationVideoCard({
           </div>
           <div className="min-w-0">
             <h4 className="text-sm sm:text-base font-bold text-[#1F242B]">
-              O'qituvchi video tahlili
+              O&apos;qituvchi video tahlili
             </h4>
             {videoName && (
               <p className="text-xs text-[#5A626A] truncate">{videoName}</p>
@@ -109,6 +135,33 @@ export function ExplanationVideoCard({
           </button>
         )}
       </div>
+
+      {requested && videoUrl && (
+        embedUrl ? (
+          <div className="rounded-xl overflow-hidden border border-[#E5DEC9] aspect-video bg-black">
+            <iframe
+              src={embedUrl}
+              title={videoName || "Explanation Video"}
+              className="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9]">
+            <span className="text-xs text-[#5A626A] truncate">{videoUrl}</span>
+            <a
+              href={videoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Video havolasini ochish
+            </a>
+          </div>
+        )
+      )}
 
       {loading && (
         <div className="flex items-center justify-center gap-2.5 py-8 rounded-xl bg-[#F7F4EE] text-sm text-[#5A626A]">

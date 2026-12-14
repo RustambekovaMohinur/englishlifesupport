@@ -14,13 +14,14 @@ import {
   X,
   Star,
   BookMarked,
+  MessageSquareHeart,
+  PenTool,
 } from "lucide-react";
 import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getMyPremiumStatus, getStudentDashboard } from "@/services/lmsService";
 import { UserAvatar } from "@/components/common/UserAvatar";
-import { PlatformFeedbackFloatingTrigger, PlatformFeedbackModal } from "@/components/PlatformFeedbackModal";
 import { StudentSpinPracticeModal } from "@/components/StudentSpinPracticeModal";
 import { SubmissionCelebrationOverlay } from "@/components/SubmissionCelebrationOverlay";
 import { listPastDeadlineAssignments } from "@/services/lmsService";
@@ -29,11 +30,13 @@ import { PageLoadingFallback } from "@/components/common/PageLoadingFallback";
 const sidebarNavItems = [
   { to: "/student", label: "Dashboard", icon: LayoutDashboard, end: true, hasBadge: false },
   { to: "/student/assignments", label: "My Assignments", icon: BookOpen, hasBadge: false },
+  { to: "/student/writing-challenge", label: "Writing Challenge", icon: PenTool, hasBadge: false },
   { to: "/student/vocabulary", label: "Vocabulary Decks", icon: Layers, hasBadge: false },
   { to: "/student/mistakes", label: "Mistake Bank", icon: BookMarked, hasBadge: false },
   { to: "/student/past-deadlines", label: "Past Deadlines", icon: Clock, hasBadge: true },
   { to: "/student/submissions", label: "My Submissions", icon: CheckSquare, hasBadge: false },
   { to: "/student/results", label: "My Results", icon: Trophy, hasBadge: false },
+  { to: "/student/feedback", label: "Feedbacks", icon: MessageSquareHeart, hasBadge: false },
   { to: "/student/profile", label: "Profile", icon: User, hasBadge: false },
 ];
 
@@ -43,7 +46,6 @@ export default function StudentLayout() {
   const [starBalance, setStarBalance] = useState<number>(0);
   const [starPulse, setStarPulse] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
-  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isSpinPracticeOpen, setIsSpinPracticeOpen] = useState(false);
   const location = useLocation();
 
@@ -477,15 +479,6 @@ export default function StudentLayout() {
           </div>
         </div>
       )}
-
-      {/* Community Platform Feedback Floating Widget */}
-      {!isSubmitPage && <PlatformFeedbackFloatingTrigger />}
-
-      {/* Mobile Drawer Feedback Modal Instance */}
-      <PlatformFeedbackModal
-        isOpen={isFeedbackModalOpen}
-        onClose={() => setIsFeedbackModalOpen(false)}
-      />
 
       {/* Student Speaking & Writing Spin Practice Modal */}
       <StudentSpinPracticeModal

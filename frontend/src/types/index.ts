@@ -444,6 +444,7 @@ export interface AssignmentOut {
   parent_notifications_sent_count?: number;
   has_explanation_video?: boolean;
   explanation_video_name?: string | null;
+  explanation_video_url?: string | null;
   sequence_track?: "reading" | "listening" | string | null;
   sequence_number?: number | null;
 }
@@ -490,6 +491,7 @@ export interface AssignmentForStudent {
   flag_reason?: string | null;
   has_explanation_video?: boolean;
   explanation_video_name?: string | null;
+  explanation_video_url?: string | null;
   explanation_video_unlocked?: boolean;
   sequence_track?: "reading" | "listening" | string | null;
   sequence_number?: number | null;

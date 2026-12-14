@@ -5,7 +5,7 @@ import { EmptyState, LoadingRows, useConfirm, FileDownloadButton, Spinner } from
 import { AssignmentDiscussionDrawer } from "@/components/AssignmentDiscussionDrawer";
 import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
 import { SpinPromptsManagerModal } from "@/components/SpinPromptsManagerModal";
-import { createAssignment, deleteAssignment, listAssignments, listGroups, updateAssignmentInPlace, notifyParentsMissingHomework, uploadAssignmentExplanationVideo } from "@/services/lmsService";
+import { createAssignment, deleteAssignment, listAssignments, listGroups, updateAssignmentInPlace, notifyParentsMissingHomework, uploadAssignmentExplanationVideo, setAssignmentExplanationVideoLink } from "@/services/lmsService";
 import { AssignmentOut, Group } from "@/types";
 import { compressImage } from "@/utils/imageCompressor";
 
@@ -82,6 +82,28 @@ export default function AssignmentsPage() {
   const [discussionAssignment, setDiscussionAssignment] = useState<AssignmentOut | null>(null);
   const [alertingAssignmentId, setAlertingAssignmentId] = useState<string | null>(null);
   const [uploadingVideoId, setUploadingVideoId] = useState<string | null>(null);
+
+  async function handleSetExplanationVideoLink(a: AssignmentOut) {
+    const raw = window.prompt(
+      "Paste explanation video link (YouTube, Vimeo, Loom, etc.). Students will ONLY see it after submitting:",
+      a.explanation_video_url || ""
+    );
+    if (!raw || !raw.trim()) return;
+    setUploadingVideoId(a.id);
+    const toastId = toast.loading("Saving explanation video link...");
+    try {
+      await setAssignmentExplanationVideoLink(a.id, raw.trim(), "Explanation Video");
+      toast.success("Video havolasi saqlandi! O'quvchilarga faqat topshirgach ochiladi.", {
+        id: toastId,
+        duration: 4500,
+      });
+      refresh();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail ?? "Video havolasini saqlab bo'lmadi", { id: toastId });
+    } finally {
+      setUploadingVideoId(null);
+    }
+  }
 
   async function handleUploadExplanationVideo(a: AssignmentOut, file: File | null) {
     if (!file) return;
@@ -1479,9 +1501,18 @@ export default function AssignmentsPage() {
                       <span>Uploading...</span>
                     </>
                   ) : (
-                    <span>{a.has_explanation_video ? "🎬 Replace Video" : "🎬 Add Video"}</span>
+                    <span>{a.has_explanation_video ? "🎬 Replace Video" : "🎬 Upload Video"}</span>
                   )}
                 </label>
+                <button
+                  type="button"
+                  disabled={uploadingVideoId === a.id}
+                  onClick={() => handleSetExplanationVideoLink(a)}
+                  className="btn-secondary text-xs px-2.5 py-1.5 min-h-[36px] flex items-center gap-1 font-semibold border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-[#1F242B]"
+                  title="Attach an external explanation video link (unlocks for students only after submission)"
+                >
+                  <span>🔗 Video Link</span>
+                </button>
                 <button
                   type="button"
                   disabled={alertingAssignmentId === a.id}
