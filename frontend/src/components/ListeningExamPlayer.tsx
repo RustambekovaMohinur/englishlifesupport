@@ -42,6 +42,7 @@ export function ListeningExamPlayer({
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loadingAudio, setLoadingAudio] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState<number>(0);
 
   const [examState, setExamState] = useState<PersistedListeningState>(() => {
     try {
@@ -112,7 +113,7 @@ export function ListeningExamPlayer({
         }
       }
     };
-  }, [audioUrl]);
+  }, [audioUrl, retryTick]);
 
   // Live exam timer while playing
   useEffect(() => {
@@ -293,9 +294,18 @@ export function ListeningExamPlayer({
           <span>Listening audio yuklanmoqda...</span>
         </div>
       ) : loadError ? (
-        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-700">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{loadError}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-700">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRetryTick((n) => n + 1)}
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 transition"
+          >
+            Qayta yuklash
+          </button>
         </div>
       ) : isCompleted ? (
         <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-4 space-y-2">

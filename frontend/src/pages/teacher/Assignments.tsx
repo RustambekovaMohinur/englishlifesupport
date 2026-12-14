@@ -123,6 +123,7 @@ export default function AssignmentsPage() {
   const [deadline, setDeadline] = useState("");
   const [prerequisiteId, setPrerequisiteId] = useState<string>("");
   const [tasks, setTasks] = useState<TaskBlock[]>([]);
+  const [preservedMetaBlocks, setPreservedMetaBlocks] = useState<any[]>([]);
   const [assignmentImages, setAssignmentImages] = useState<File[]>([]);
   const [primaryDocFile, setPrimaryDocFile] = useState<File | null>(null);
   const [audioPromptFile, setAudioPromptFile] = useState<File | null>(null);
@@ -201,22 +202,41 @@ export default function AssignmentsPage() {
     setAudioPromptFile(null);
     setExternalResourceUrl("");
     setMainInstructionsText("");
+    setPreservedMetaBlocks([]);
 
     // Try parsing tasks from description if JSON
     try {
       const parsed = JSON.parse(a.description);
       if (Array.isArray(parsed)) {
+        const isInternalMeta = (p: any) =>
+          p &&
+          typeof p === "object" &&
+          (p.type === "ielts_writing_mock" ||
+            p.type === "explanation_video" ||
+            p.type === "html_task_content" ||
+            p.is_writing_mock === true ||
+            Boolean(p.explanation_video_path) ||
+            Boolean(p.html_content));
+
+        const metaBlocks = parsed.filter(isInternalMeta);
+        setPreservedMetaBlocks(metaBlocks);
+
         const linkBlock = parsed.find((p: any) => p.id === "external_resource" || (p.subType === "link" && p.content));
         if (linkBlock) {
           setExternalResourceUrl(linkBlock.content || linkBlock.bookLink || "");
         }
         const promptBlock = parsed.find((p: any) => p.id === "main_prompt");
+        const mockBlock = metaBlocks.find((p: any) => p.type === "ielts_writing_mock" || p.is_writing_mock === true);
         if (promptBlock) {
           setMainInstructionsText(promptBlock.content || "");
+        } else if (mockBlock && typeof mockBlock.instructions === "string") {
+          setMainInstructionsText(mockBlock.instructions);
         }
 
         setTasks(
-          parsed.filter((p: any) => p.id !== "main_prompt" && p.id !== "external_resource").map((p: any) => ({
+          parsed
+            .filter((p: any) => !isInternalMeta(p) && p.id !== "main_prompt" && p.id !== "external_resource")
+            .map((p: any) => ({
             id: p.id || Math.random().toString(36).substring(2, 9),
             type: p.type || "reading",
             subType: p.subType || "text",
@@ -455,6 +475,15 @@ export default function AssignmentsPage() {
           pages: "",
           fileName: null,
         });
+      }
+
+      if (editingAssignment && preservedMetaBlocks.length > 0) {
+        const syncedMeta = preservedMetaBlocks.map((m) =>
+          m && (m.type === "ielts_writing_mock" || m.is_writing_mock === true) && mainInstructionsText.trim()
+            ? { ...m, instructions: mainInstructionsText.trim() }
+            : m
+        );
+        taskDataForJson.push(...syncedMeta);
       }
 
       const descriptionPayload = JSON.stringify(taskDataForJson);

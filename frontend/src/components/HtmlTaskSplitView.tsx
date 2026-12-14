@@ -436,13 +436,26 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
   const [loading, setLoading] = useState(!embeddedFallbackHtml);
   const [error, setError] = useState<string | null>(null);
 
-  // CDI Interface Controls
+  // CDI Interface Controls (with crash-proof localStorage timer persistence)
+  const timerStorageKey = `lms_cdi_timer_${fileUrl || assignmentTitle || "default"}`;
   const [taskMode, setTaskMode] = useState<CdiTaskMode>(() =>
     detectInitialTaskMode(fileName, assignmentTitle)
   );
-  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
-    detectInitialTaskMode(fileName, assignmentTitle) === "task2" ? 40 * 60 : 20 * 60
-  );
+  const [secondsLeft, setSecondsLeft] = useState<number>(() => {
+    const defaultSec = detectInitialTaskMode(fileName, assignmentTitle) === "task2" ? 40 * 60 : 20 * 60;
+    try {
+      const saved = localStorage.getItem(timerStorageKey);
+      if (saved) {
+        const parsed = Number(saved);
+        if (Number.isFinite(parsed) && parsed > 0 && parsed <= 60 * 60) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return defaultSec;
+  });
   const [timerRunning, setTimerRunning] = useState(true);
   const [contrast, setContrast] = useState<CdiContrast>("white");
   const [textSize, setTextSize] = useState<CdiTextSize>("standard");
@@ -457,18 +470,32 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
 
   const effectiveTargetWords = targetWords ?? (taskMode === "task2" ? 250 : 150);
 
-  // Countdown Timer (strictly non-blocking)
+  // Countdown Timer (strictly non-blocking, autosaved every tick)
   useEffect(() => {
     if (!timerRunning || disabled) return;
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setSecondsLeft((prev) => {
+        const next = prev > 0 ? prev - 1 : 0;
+        try {
+          localStorage.setItem(timerStorageKey, String(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timerRunning, disabled]);
+  }, [timerRunning, disabled, timerStorageKey]);
 
   const handleSwitchTaskMode = (nextMode: CdiTaskMode) => {
     setTaskMode(nextMode);
-    setSecondsLeft(nextMode === "task2" ? 40 * 60 : 20 * 60);
+    const nextSec = nextMode === "task2" ? 40 * 60 : 20 * 60;
+    setSecondsLeft(nextSec);
+    try {
+      localStorage.setItem(timerStorageKey, String(nextSec));
+    } catch {
+      // ignore
+    }
     setTimerRunning(true);
   };
 

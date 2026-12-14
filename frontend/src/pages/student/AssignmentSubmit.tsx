@@ -231,6 +231,7 @@ export default function StudentAssignmentSubmitPage() {
   const [existingSubmission, setExistingSubmission] = useState<SubmissionOut | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitInFlightRef = useRef(false);
   const [isCompressingImages, setIsCompressingImages] = useState(false);
   const [applyingPass, setApplyingPass] = useState(false);
   const [discussionOpen, setDiscussionOpen] = useState(false);
@@ -579,9 +580,9 @@ export default function StudentAssignmentSubmitPage() {
     }
   }
 
-  // Form submission handler
+  // Form submission handler (protected by synchronous ref lock against double-tap submits)
   async function handleSubmitHomework() {
-    if (!assignment) return;
+    if (!assignment || submitInFlightRef.current) return;
 
     if (voiceFile && voiceFile.size === 0) {
       toast.error("Recording was empty. Please check microphone permissions and try again.");
@@ -616,6 +617,7 @@ export default function StudentAssignmentSubmitPage() {
       return;
     }
 
+    submitInFlightRef.current = true;
     setIsSubmitting(true);
     try {
       // Ensure all images are compressed cleanly before mobile upload (under ~450KB each)
@@ -788,6 +790,7 @@ export default function StudentAssignmentSubmitPage() {
 
       toast.error(errorMsg, { id: "submit-homework-error", duration: 5000 });
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }
@@ -1173,13 +1176,15 @@ export default function StudentAssignmentSubmitPage() {
                           Open Split-Screen Workspace
                         </button>
                       )}
-                      <FileDownloadButton
-                        url={assignment.file_url}
-                        filename={assignment.file_original_name}
-                        className="btn-sm btn-primary text-xs shrink-0"
-                      >
-                        Download File
-                      </FileDownloadButton>
+                      {!isHtmlTaskFile && (
+                        <FileDownloadButton
+                          url={assignment.file_url}
+                          filename={assignment.file_original_name}
+                          className="btn-sm btn-primary text-xs shrink-0"
+                        >
+                          Download File
+                        </FileDownloadButton>
+                      )}
                     </div>
                   </div>
 
