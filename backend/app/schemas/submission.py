@@ -170,10 +170,10 @@ class SubmissionCompareItem(BaseModel):
 
 class DuplicateCompareOut(BaseModel):
     current: SubmissionCompareItem
-    original: SubmissionCompareItem
-    similarity_score: float
+    original: SubmissionCompareItem | None = None
+    similarity_score: float = 0.0
     flag_reason: str | None = None
-    is_suspicious: bool = True
+    is_suspicious: bool = False
 
 
 class MarkCheatedRequest(BaseModel):

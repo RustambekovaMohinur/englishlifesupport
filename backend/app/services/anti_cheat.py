@@ -190,19 +190,40 @@ def compute_file_fingerprints_from_bytes(
     return image_hash, file_sha256, rotation_hashes
 
 
+def normalize_submission_text(text: str | None) -> str:
+    """Normalizes written responses for strict 100%-identical text duplicate matching."""
+    if not text:
+        return ""
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
 async def check_duplicate_submission(
     db: AsyncSession,
     submission: Submission,
     uploaded_fingerprints: list[tuple[str | None, str, list[str] | None]],
+    text_answer: str | None = None,
 ) -> tuple[bool, float | None, uuid.UUID | None, str | None]:
     """
-    Cross-checks the newly uploaded files/images against all other peer submissions
-    for the same assignment (or cohort cycle).
+    Strict 100%-identical duplicate detector against other students' submissions
+    for the same assignment:
+      1. Exact SHA-256 binary match on any uploaded file or SubmissionImage.
+      2. Exact normalized text match (100% identical, >= 40 chars) for written answers.
+
+    Never flags fuzzy perceptual visual similarity or similar handwriting/notebook paper.
+    Always runs silently for the student — surfaced only to the teacher.
 
     Returns:
         (is_suspicious, similarity_score, duplicate_of_submission_id, flag_reason)
     """
-    if not uploaded_fingerprints:
+    norm_text = normalize_submission_text(text_answer if text_answer is not None else getattr(submission, "text_answer", None))
+    has_text = len(norm_text) >= 40
+    uploaded_shas = {
+        up_sha
+        for _, up_sha, _ in (uploaded_fingerprints or [])
+        if up_sha and not is_texture_whitelisted(None, None, up_sha)
+    }
+
+    if not uploaded_shas and not has_text:
         return False, None, None, None
 
     # Query all existing submissions for this assignment by other students
@@ -217,6 +238,7 @@ async def check_duplicate_submission(
             Submission.student_id != submission.student_id,
             Submission.is_archived.is_(False),
         )
+        .order_by(Submission.submitted_at.asc())
     )
     res = await db.execute(stmt)
     peer_submissions = res.scalars().all()
@@ -224,100 +246,45 @@ async def check_duplicate_submission(
     if not peer_submissions:
         return False, None, None, None
 
-    best_similarity = 0.0
-    best_peer_submission = None
-    match_type = None
-
     for peer in peer_submissions:
-        # Collect peer fingerprint hashes (image hash and file sha256)
-        peer_fps = [(peer.image_hash, peer.file_sha256)]
-        if peer.images:
-            for p_img in peer.images:
-                peer_fps.append((p_img.image_hash, None))
-
-        for up_hash, up_sha, up_rots in uploaded_fingerprints:
-            is_up_whitelisted = is_texture_whitelisted(up_hash, up_rots, up_sha)
-
-            for p_hash, p_sha in peer_fps:
-                is_p_whitelisted = is_texture_whitelisted(p_hash, None, p_sha)
-
-                # 1. Exact SHA-256 binary match (100% duplicate)
-                if up_sha and p_sha and up_sha == p_sha:
-                    if not is_up_whitelisted and not is_p_whitelisted:
-                        best_similarity = 1.0
-                        best_peer_submission = peer
-                        match_type = "exact"
-                        break
-
-                # Skip visual similarity check if upload or peer matches allowed notebook paper texture
-                if is_up_whitelisted or is_p_whitelisted:
-                    continue
-
-                # 2. Perceptual dHash visual similarity
-                if up_hash and p_hash:
-                    sim = calculate_hash_similarity(up_hash, p_hash, h1_rotations=up_rots)
-                    if sim > best_similarity:
-                        best_similarity = sim
-                        best_peer_submission = peer
-                        match_type = "visual"
-
-                if best_similarity >= 1.0:
-                    break
-            if best_similarity >= 1.0:
-                break
-
-    # STEP 1: Visual comparison bypass for notebook paper textures & handwriting backgrounds
-    if match_type == "visual":
-        # Raise genuine duplicate threshold to >= 96%
-        if best_similarity < 0.96:
-            return False, round(best_similarity, 4), None, None
-
-        # Check if upload matches whitelisted notebook texture
-        for up_hash, up_sha, up_rots in uploaded_fingerprints:
-            if is_texture_whitelisted(up_hash, up_rots, up_sha):
-                logger.info(
-                    "Visual similarity %s ignored for submission %s: matches allowed notebook texture whitelist.",
-                    best_similarity,
-                    submission.id,
-                )
-                return False, round(best_similarity, 4), None, None
-
-        # Check if matched peer submission matches whitelisted notebook texture
-        if best_peer_submission is not None:
-            peer_hashes = [(best_peer_submission.image_hash, best_peer_submission.file_sha256)]
-            if best_peer_submission.images:
-                for p_img in best_peer_submission.images:
-                    peer_hashes.append((p_img.image_hash, None))
-            if any(is_texture_whitelisted(ph, None, ps) for ph, ps in peer_hashes):
-                logger.info(
-                    "Visual similarity %s ignored for submission %s: matched peer matches allowed notebook texture whitelist.",
-                    best_similarity,
-                    submission.id,
-                )
-                return False, round(best_similarity, 4), None, None
-
-    # Threshold for suspicious similarity: >= 96% (0.96) for near-exact visual copies or SHA-256 exact match
-    # Prevents false positive flags on honest lined notebook paper textures
-    if best_similarity >= 0.96 and best_peer_submission is not None:
         peer_name = (
-            best_peer_submission.student.full_name
-            if best_peer_submission.student and best_peer_submission.student.full_name
+            peer.student.full_name
+            if peer.student and peer.student.full_name
             else "another student"
         )
-        sim_pct = int(round(best_similarity * 100))
-        if match_type == "exact" or best_similarity >= 0.999:
-            reason = f"Exact duplicate file (100%) match with {peer_name}'s submission"
-        else:
-            reason = f"Near-exact ({sim_pct}%) visual match with {peer_name}'s submission"
 
-        logger.info(
-            "Anti-cheat flag: Submission %s matches peer submission %s (%s%%) by %s",
-            submission.id,
-            best_peer_submission.id,
-            sim_pct,
-            peer_name,
-        )
-        return True, round(best_similarity, 4), best_peer_submission.id, reason
+        # 1. Strict 100% Exact SHA-256 binary match on primary file or any attached SubmissionImage
+        if uploaded_shas:
+            peer_shas: set[str] = set()
+            if peer.file_sha256 and not is_texture_whitelisted(None, None, peer.file_sha256):
+                peer_shas.add(peer.file_sha256)
+            for p_img in (peer.images or []):
+                p_img_sha = getattr(p_img, "file_sha256", None)
+                if p_img_sha and not is_texture_whitelisted(None, None, p_img_sha):
+                    peer_shas.add(p_img_sha)
+
+            if uploaded_shas.intersection(peer_shas):
+                reason = f"100% identical file match with {peer_name}'s submission"
+                logger.info(
+                    "Exact 100%% file duplicate: Submission %s matches peer %s by %s",
+                    submission.id,
+                    peer.id,
+                    peer_name,
+                )
+                return True, 1.0, peer.id, reason
+
+        # 2. Strict 100% Exact normalized text match for written responses (>= 40 chars)
+        if has_text and peer.text_answer:
+            peer_norm = normalize_submission_text(peer.text_answer)
+            if peer_norm == norm_text:
+                reason = f"100% identical written answer match with {peer_name}'s submission"
+                logger.info(
+                    "Exact 100%% text duplicate: Submission %s matches peer %s by %s",
+                    submission.id,
+                    peer.id,
+                    peer_name,
+                )
+                return True, 1.0, peer.id, reason
 
     return False, None, None, None
 

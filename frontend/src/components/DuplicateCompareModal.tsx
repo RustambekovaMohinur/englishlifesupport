@@ -95,8 +95,9 @@ export default function DuplicateCompareModal({
     }
   }
 
-  const simPct = data ? Math.round(data.similarity_score * 100) : 0;
-  const isExact = simPct >= 99;
+  const simPct = data ? Math.round((data.similarity_score || 0) * 100) : 0;
+  const hasMatch = Boolean(data?.original);
+  const isExact = hasMatch && simPct >= 99;
 
   const dedupedLightboxImages = activeLightboxImg
     ? [
@@ -104,9 +105,9 @@ export default function DuplicateCompareModal({
           url: u,
           name: `${data?.current.student_name || "Current Student"} - Scan ${i + 1}`,
         })),
-        ...(data?.original.image_urls || []).map((u, i) => ({
+        ...(data?.original?.image_urls || []).map((u, i) => ({
           url: u,
-          name: `${data?.original.student_name || "Original Student"} - Scan ${i + 1}`,
+          name: `${data?.original?.student_name || "Matched Student"} - Scan ${i + 1}`,
         })),
       ].filter((img, idx, arr) => arr.findIndex((x) => x.url === img.url) === idx)
     : [];
@@ -267,18 +268,19 @@ export default function DuplicateCompareModal({
                   </div>
                 </div>
 
-                {/* Right: Original Peer Submission */}
-                <div className="flex flex-col rounded-2xl border-2 border-emerald-300/80 dark:border-emerald-500/40 bg-emerald-50/20 dark:bg-emerald-950/15 overflow-hidden shadow-xs">
-                  <div className="p-3.5 bg-emerald-500/10 dark:bg-emerald-900/30 border-b border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between gap-2">
+                {/* Right: Matched Peer Submission */}
+                {data.original ? (
+                <div className="flex flex-col rounded-2xl border-2 border-[#C5DBCC] bg-[#EEF5F0]/40 overflow-hidden shadow-xs">
+                  <div className="p-3.5 bg-[#EEF5F0] border-b border-[#C5DBCC] flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-mono">
-                        Original Submission (Earlier Student)
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#3F7A5E] font-mono">
+                        Matched Submission (Earlier Student)
                       </span>
-                      <h4 className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                      <h4 className="text-sm font-bold text-[#1F242B] truncate">
                         {data.original.student_name}
                       </h4>
                     </div>
-                    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
+                    <span className="text-[11px] font-mono text-[#5A626A] shrink-0">
                       {format(new Date(data.original.submitted_at), "MMM d, HH:mm")}
                     </span>
                   </div>
@@ -286,11 +288,11 @@ export default function DuplicateCompareModal({
                   <div className="p-4 space-y-4 flex-1">
                     {/* Images Viewer */}
                     <div>
-                      <span className="block text-[11px] font-bold uppercase text-zinc-400 font-mono mb-2">
-                        Original Images ({data.original.image_urls.length})
+                      <span className="block text-[11px] font-bold uppercase text-[#5A626A] font-mono mb-2">
+                        Matched Images ({data.original.image_urls.length})
                       </span>
                       {data.original.image_urls.length === 0 ? (
-                        <div className="p-6 rounded-xl bg-zinc-100/60 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800 text-center text-xs text-zinc-400">
+                        <div className="p-6 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-center text-xs text-[#5A626A]">
                           No images attached
                         </div>
                       ) : (
@@ -298,12 +300,12 @@ export default function DuplicateCompareModal({
                           {data.original.image_urls.map((imgUrl, i) => (
                             <div
                               key={i}
-                              className="relative group/img rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-black/5 aspect-[4/3] cursor-pointer"
+                              className="relative group/img rounded-xl overflow-hidden border border-[#E5DEC9] bg-black/5 aspect-[4/3] cursor-pointer"
                               onClick={() => setActiveLightboxImg(imgUrl)}
                             >
                               <AuthenticatedImage
                                 url={imgUrl}
-                                alt={`Original student image ${i + 1}`}
+                                alt={`Matched student image ${i + 1}`}
                                 className="w-full h-full object-cover"
                               />
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition flex items-center justify-center text-white text-xs font-semibold gap-1.5">
@@ -319,13 +321,13 @@ export default function DuplicateCompareModal({
                     {/* Primary File */}
                     {data.original.file_url && (
                       <div className="pt-2">
-                        <span className="block text-[11px] font-bold uppercase text-zinc-400 font-mono mb-1.5">
+                        <span className="block text-[11px] font-bold uppercase text-[#5A626A] font-mono mb-1.5">
                           Attached File
                         </span>
                         <FileDownloadButton
                           url={data.original.file_url}
                           filename={data.original.file_original_name}
-                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-brand-600 dark:text-brand-400 hover:bg-zinc-50"
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FFFFFF] border border-[#E5DEC9] text-[#D97736] hover:bg-[#F7F4EE]"
                         >
                           <FileText className="w-4 h-4" />
                           <span>{data.original.file_original_name || "Download File"}</span>
@@ -336,16 +338,25 @@ export default function DuplicateCompareModal({
                     {/* Text Answer */}
                     {data.original.text_answer && (
                       <div className="pt-2">
-                        <span className="block text-[11px] font-bold uppercase text-zinc-400 font-mono mb-1.5">
+                        <span className="block text-[11px] font-bold uppercase text-[#5A626A] font-mono mb-1.5">
                           Written Response
                         </span>
-                        <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap max-h-36 overflow-y-auto font-sans leading-relaxed">
+                        <div className="p-3 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] text-xs text-[#1F242B] whitespace-pre-wrap max-h-36 overflow-y-auto font-sans leading-relaxed">
                           {data.original.text_answer}
                         </div>
                       </div>
                     )}
                   </div>
                 </div>
+                ) : (
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] p-6 text-center space-y-2">
+                  <ShieldCheck className="w-8 h-8 text-[#3F7A5E]" />
+                  <h4 className="text-sm font-bold text-[#1F242B]">No 100% Identical Peer Found</h4>
+                  <p className="text-xs text-[#5A626A] max-w-xs">
+                    Under the strict 100%-identical duplicate rule, no matching peer submission exists. You can safely dismiss this flag below.
+                  </p>
+                </div>
+                )}
               </div>
 
               {/* Teacher Decision Section */}

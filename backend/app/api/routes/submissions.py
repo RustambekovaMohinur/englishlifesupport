@@ -183,7 +183,37 @@ def _detect_file_mime_type(filename: str = "", default_mime: str = "") -> str:
     return default_mime or "application/octet-stream"
 
 
-def _submission_to_out(sub: Submission, vocab_attempt: VocabAttemptOut | None = None) -> SubmissionOut:
+def _sniff_image_mime_from_path(file_path, fallback_mime: str) -> str:
+    """Detects real image/PDF MIME type from file magic bytes when extension/MIME is missing or octet-stream."""
+    if fallback_mime and fallback_mime != "application/octet-stream" and "/" in fallback_mime:
+        return fallback_mime
+    try:
+        with open(file_path, "rb") as f:
+            head = f.read(16)
+        if head.startswith(b"\xff\xd8\xff"):
+            return "image/jpeg"
+        if head.startswith(b"\x89PNG\r\n\x1a\n"):
+            return "image/png"
+        if head.startswith(b"GIF87a") or head.startswith(b"GIF89a"):
+            return "image/gif"
+        if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+            return "image/webp"
+        if head.startswith(b"BM"):
+            return "image/bmp"
+        if head.startswith(b"%PDF"):
+            return "application/pdf"
+        if len(head) >= 12 and head[4:8] == b"ftyp" and any(tag in head[8:16] for tag in (b"heic", b"heix", b"mif1", b"msf1", b"avif")):
+            return "image/heic"
+    except Exception:
+        pass
+    return fallback_mime or "application/octet-stream"
+
+
+def _submission_to_out(
+    sub: Submission,
+    vocab_attempt: VocabAttemptOut | None = None,
+    hide_duplicate_flags: bool = False,
+) -> SubmissionOut:
     grade_out = None
     if sub.grade:
         grade_out = GradeOut(
@@ -216,25 +246,10 @@ def _submission_to_out(sub: Submission, vocab_attempt: VocabAttemptOut | None = 
         )
         for c in (getattr(sub, "comments", None) or [])
     ]
-    storage_svc = None
-    try:
-        storage_svc = get_storage_service()
-    except Exception:
-        pass
-
     images_out = []
     for img in (getattr(sub, "images", None) or []):
-        img_resolved_url = None
-        if img.file_path and (img.file_path.startswith("http://") or img.file_path.startswith("https://")):
-            img_resolved_url = img.file_path
-        elif img.file_path and storage_svc and getattr(storage_svc, "is_configured", False):
-            try:
-                img_resolved_url = storage_svc._sync_generate_presigned_url(img.file_path, expires_in=7200)
-            except Exception:
-                img_resolved_url = None
-
-        fallback_endpoint = f"/api/v1/submissions/{sub.id}/images/{img.id}"
-        final_url = img_resolved_url or fallback_endpoint
+        # Always serve through first-party authenticated API route so browser never hits net::ERR_BLOCKED on raw B2 URLs
+        final_url = f"/api/v1/submissions/{sub.id}/images/{img.id}"
 
         images_out.append(
             SubmissionImageOut(
@@ -273,17 +288,9 @@ def _submission_to_out(sub: Submission, vocab_attempt: VocabAttemptOut | None = 
     if getattr(sub, "duplicate_of", None) and sub.duplicate_of.student:
         orig_student_name = sub.duplicate_of.student.full_name
 
-    primary_file_url = None
-    if sub.file_path:
-        if sub.file_path.startswith("http://") or sub.file_path.startswith("https://"):
-            primary_file_url = sub.file_path
-        elif storage_svc and getattr(storage_svc, "is_configured", False):
-            try:
-                primary_file_url = storage_svc._sync_generate_presigned_url(sub.file_path, expires_in=7200)
-            except Exception:
-                primary_file_url = None
-        if not primary_file_url:
-            primary_file_url = f"/api/v1/submissions/{sub.id}/file"
+    primary_file_url = f"/api/v1/submissions/{sub.id}/file" if sub.file_path else None
+
+    expose_dup = not hide_duplicate_flags
 
     return SubmissionOut(
         id=sub.id,
@@ -310,11 +317,11 @@ def _submission_to_out(sub: Submission, vocab_attempt: VocabAttemptOut | None = 
         comments=comments_out,
         image_hash=getattr(sub, "image_hash", None),
         file_sha256=getattr(sub, "file_sha256", None),
-        is_suspicious=bool(getattr(sub, "is_suspicious", False)),
-        similarity_score=getattr(sub, "similarity_score", None),
-        duplicate_of_submission_id=getattr(sub, "duplicate_of_submission_id", None),
-        flag_reason=getattr(sub, "flag_reason", None),
-        original_student_name=orig_student_name,
+        is_suspicious=bool(getattr(sub, "is_suspicious", False)) if expose_dup else False,
+        similarity_score=getattr(sub, "similarity_score", None) if expose_dup else None,
+        duplicate_of_submission_id=getattr(sub, "duplicate_of_submission_id", None) if expose_dup else None,
+        flag_reason=getattr(sub, "flag_reason", None) if expose_dup else None,
+        original_student_name=orig_student_name if expose_dup else None,
         tab_switch_count=getattr(sub, "tab_switch_count", 0) or 0,
         ai_evaluation_json=getattr(sub, "ai_evaluation_json", None),
         ai_grade_suggested=getattr(sub, "ai_grade_suggested", None),
@@ -690,18 +697,19 @@ async def submit_homework(
     if primary_sha256:
         submission.file_sha256 = primary_sha256
 
-    # Fast Duplicate cross-check against cohort/assignment (< 50ms)
-    if uploaded_fingerprints:
+    # Strict 100%-identical duplicate cross-check (silent for student, surfaced only to teacher)
+    if uploaded_fingerprints or (resolved_text and len(resolved_text.strip()) >= 40):
         try:
             is_susp, sim_score, dup_id, flag_rsn = await check_duplicate_submission(
-                db, submission, uploaded_fingerprints
+                db, submission, uploaded_fingerprints, text_answer=resolved_text
             )
-            if is_susp:
+            if is_susp and dup_id is not None:
                 submission.is_suspicious = True
-                submission.similarity_score = sim_score
+                submission.similarity_score = 1.0
                 submission.duplicate_of_submission_id = dup_id
                 submission.flag_reason = flag_rsn
-            elif not submission.is_suspicious:
+            else:
+                submission.is_suspicious = False
                 submission.similarity_score = None
                 submission.duplicate_of_submission_id = None
                 submission.flag_reason = None
@@ -731,12 +739,6 @@ async def submit_homework(
                 )
                 submission.verification_code_matched = v_res.get("code_matched")
                 submission.tampering_detected = bool(v_res.get("tampering_detected", False))
-                if submission.tampering_detected:
-                    submission.is_suspicious = True
-                    submission.flag_reason = f"🚨 Tahrirlangan (Tampering): {v_res.get('reason')}"
-                elif v_res.get("code_matched") is False and not v_res.get("is_fallback"):
-                    submission.is_suspicious = True
-                    submission.flag_reason = f"⚠️ Tekshiruv kodi mos kelmadi ({clean_vcode}): {v_res.get('reason')}"
             except Exception as e:
                 logger.warning("Error running verification code inspection: %s", e)
 
@@ -841,8 +843,6 @@ async def submit_homework(
                 submission.flag_reason = f"{submission.flag_reason} | {telemetry_summary}"[:500]
         else:
             submission.flag_reason = telemetry_summary[:500]
-        if safe_tabs >= 4 or safe_pastes >= 2:
-            submission.is_suspicious = True
 
     # Pre-create/update PENDING AI feedback row BEFORE committing so no expired ORM attributes
     # or lazy-loaded relationships are ever touched after db.commit() (prevents greenlet_spawn errors).
@@ -908,7 +908,8 @@ async def submit_homework(
     if has_text or has_audio:
         background_tasks.add_task(evaluate_submission_background, submission_id)
 
-    return _submission_to_out(sub)
+    # Silent for student: never expose duplicate/anti-cheat flags in student response
+    return _submission_to_out(sub, hide_duplicate_flags=True)
 
 
 @router.get("", response_model=PaginatedSubmissions | list[SubmissionOut])
@@ -1118,7 +1119,7 @@ async def list_my_submissions(
                 completed_at=va.completed_at,
             )
 
-    return [_submission_to_out(s, vocab_attempt=va_map.get(s.assignment_id)) for s in submissions]
+    return [_submission_to_out(s, vocab_attempt=va_map.get(s.assignment_id), hide_duplicate_flags=True) for s in submissions]
 
 
 async def _get_submission_or_404(submission_id: uuid.UUID, db: AsyncSession) -> Submission:
@@ -1172,7 +1173,11 @@ async def get_submission(
             completed_at=va.completed_at,
         )
 
-    return _submission_to_out(submission, vocab_attempt=vocab_attempt_out)
+    return _submission_to_out(
+        submission,
+        vocab_attempt=vocab_attempt_out,
+        hide_duplicate_flags=(current_user.role == UserRole.STUDENT),
+    )
 
 
 @router.post("/{submission_id}/evaluate-ai", response_model=SubmissionAIFeedbackOut)
@@ -1248,7 +1253,7 @@ async def trigger_ai_evaluation(
 @router.get("/{submission_id}/file")
 async def download_submission_file(
     submission_id: uuid.UUID,
-    redirect: bool = Query(True, description="Whether to redirect to cloud storage or stream directly"),
+    redirect: bool = Query(False, description="Whether to redirect to cloud storage or stream directly"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -1315,6 +1320,14 @@ async def download_submission_file(
     absolute_path = await resolve_submission_file_async(
         submission.file_path, db=db, fallback_name=submission.file_original_name
     )
+    media_type = _sniff_image_mime_from_path(absolute_path, media_type)
+    is_previewable = (
+        media_type.startswith("image/")
+        or media_type.startswith("audio/")
+        or media_type.startswith("video/")
+        or media_type == "application/pdf"
+    )
+    disposition = "inline" if is_previewable else "attachment"
     return FileResponse(
         path=absolute_path,
         media_type=media_type,
@@ -1322,6 +1335,7 @@ async def download_submission_file(
         content_disposition_type=disposition,
         headers={
             "Accept-Ranges": "bytes",
+            "Cross-Origin-Resource-Policy": "cross-origin",
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
             "Access-Control-Allow-Headers": "*",
@@ -1629,7 +1643,7 @@ async def delete_submission_image(
 async def get_submission_image(
     submission_id: uuid.UUID,
     image_id: str,
-    redirect: bool = Query(True, description="Whether to redirect to cloud storage or stream directly"),
+    redirect: bool = Query(False, description="Whether to redirect to cloud storage or stream directly"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1736,6 +1750,14 @@ async def get_submission_image(
             logger.warning("B2 presigned redirect failed for attachment %s: %s", image_id, e)
 
     path = await resolve_submission_file_async(target_path, db=db, fallback_name=orig_name)
+    media_type = _sniff_image_mime_from_path(path, media_type)
+    is_previewable = (
+        media_type.startswith("image/")
+        or media_type.startswith("audio/")
+        or media_type.startswith("video/")
+        or media_type == "application/pdf"
+    )
+    disposition = "inline" if is_previewable else "attachment"
     return FileResponse(
         path=path,
         media_type=media_type,
@@ -1744,6 +1766,7 @@ async def get_submission_image(
         headers={
             "Accept-Ranges": "bytes",
             "Cache-Control": "private, max-age=86400, immutable",
+            "Cross-Origin-Resource-Policy": "cross-origin",
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
             "Access-Control-Allow-Headers": "*",
@@ -1760,48 +1783,71 @@ async def compare_duplicate_submission(
     submission_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
 ):
+    from app.services.anti_cheat import normalize_submission_text
+
     sub = await _get_submission_or_404(submission_id, db)
-    if not sub.duplicate_of_submission_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Ushbu topshiriqda nusxalanganlik (duplicate) belgilari qayd etilmagan.",
+
+    orig: Submission | None = None
+    if sub.duplicate_of_submission_id:
+        try:
+            orig = await _get_submission_or_404(sub.duplicate_of_submission_id, db)
+        except HTTPException:
+            orig = None
+
+    # Fallback lookup: if duplicate_of_submission_id was unset or deleted, search for a 100%-identical peer
+    if orig is None:
+        peer_stmt = (
+            select(Submission)
+            .options(
+                selectinload(Submission.student),
+                selectinload(Submission.assignment),
+                selectinload(Submission.images),
+            )
+            .where(
+                Submission.assignment_id == sub.assignment_id,
+                Submission.student_id != sub.student_id,
+                Submission.is_archived.is_(False),
+            )
+            .order_by(Submission.submitted_at.asc())
         )
-    orig = await _get_submission_or_404(sub.duplicate_of_submission_id, db)
+        peers = (await db.execute(peer_stmt)).scalars().all()
+
+        sub_shas: set[str] = set()
+        if sub.file_sha256:
+            sub_shas.add(sub.file_sha256)
+        for im in (getattr(sub, "images", None) or []):
+            if getattr(im, "file_sha256", None):
+                sub_shas.add(im.file_sha256)
+        sub_norm_text = normalize_submission_text(sub.text_answer)
+
+        for peer in peers:
+            if peer.duplicate_of_submission_id == sub.id:
+                orig = peer
+                break
+            peer_shas: set[str] = set()
+            if peer.file_sha256:
+                peer_shas.add(peer.file_sha256)
+            for p_im in (getattr(peer, "images", None) or []):
+                if getattr(p_im, "file_sha256", None):
+                    peer_shas.add(p_im.file_sha256)
+            if sub_shas and peer_shas and sub_shas.intersection(peer_shas):
+                orig = peer
+                break
+            if len(sub_norm_text) >= 40 and peer.text_answer and normalize_submission_text(peer.text_answer) == sub_norm_text:
+                orig = peer
+                break
 
     def _build_compare_item(s: Submission) -> SubmissionCompareItem:
-        storage_svc = None
-        try:
-            storage_svc = get_storage_service()
-        except Exception:
-            pass
+        # Always return first-party authenticated API URLs so browser never hits net::ERR_BLOCKED on raw B2 URLs
+        img_urls = [f"/api/v1/submissions/{s.id}/images/{im.id}" for im in (getattr(s, "images", None) or [])]
+        file_url = f"/api/v1/submissions/{s.id}/file" if s.file_path else None
 
-        img_urls = []
-        for im in (getattr(s, "images", None) or []):
-            img_resolved_url = None
-            if im.file_path and (im.file_path.startswith("http://") or im.file_path.startswith("https://")):
-                img_resolved_url = im.file_path
-            elif im.file_path and storage_svc and getattr(storage_svc, "is_configured", False):
-                try:
-                    img_resolved_url = storage_svc._sync_generate_presigned_url(im.file_path, expires_in=7200)
-                except Exception:
-                    img_resolved_url = None
-            img_urls.append(img_resolved_url or f"/api/v1/submissions/{s.id}/images/{im.id}")
-
-        file_url = None
-        if s.file_path:
-            if s.file_path.startswith("http://") or s.file_path.startswith("https://"):
-                file_url = s.file_path
-            elif storage_svc and getattr(storage_svc, "is_configured", False):
-                try:
-                    file_url = storage_svc._sync_generate_presigned_url(s.file_path, expires_in=7200)
-                except Exception:
-                    file_url = None
-            file_url = file_url or f"/api/v1/submissions/{s.id}/file"
-
-        # If image_urls is empty but file is an image, include in image_urls as well
-        if not img_urls and s.file_path:
+        if not img_urls and s.file_path and file_url:
             norm_p = (s.file_original_name or s.file_path or "").lower()
-            if any(norm_p.endswith(ext) for ext in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic"]):
+            mime_l = (s.file_content_type or "").lower()
+            if mime_l.startswith("image/") or any(
+                norm_p.endswith(ext) for ext in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"]
+            ):
                 img_urls.append(file_url)
 
         return SubmissionCompareItem(
@@ -1819,12 +1865,22 @@ async def compare_duplicate_submission(
             file_sha256=s.file_sha256,
         )
 
+    if orig is None:
+        return DuplicateCompareOut(
+            current=_build_compare_item(sub),
+            original=None,
+            similarity_score=0.0,
+            flag_reason=sub.flag_reason or "100% bir xil bo'lgan boshqa o'quvchi topshirig'i topilmadi.",
+            is_suspicious=bool(sub.is_suspicious),
+        )
+
+    orig_name = orig.student.full_name if orig.student and orig.student.full_name else "another student"
     return DuplicateCompareOut(
         current=_build_compare_item(sub),
         original=_build_compare_item(orig),
-        similarity_score=sub.similarity_score or 0.85,
-        flag_reason=sub.flag_reason,
-        is_suspicious=sub.is_suspicious,
+        similarity_score=1.0 if (sub.similarity_score is None or sub.similarity_score >= 0.99) else sub.similarity_score,
+        flag_reason=sub.flag_reason or f"100% identical match with {orig_name}'s submission",
+        is_suspicious=bool(sub.is_suspicious),
     )
 
 

@@ -1185,9 +1185,10 @@ async def _build_student_assignments(
                 group_id=assignment.group_id,
                 group_name=assignment.group.name if getattr(assignment, "group", None) else None,
                 created_at=assignment.created_at,
-                is_suspicious=bool(getattr(submission, "is_suspicious", False)) if submission else False,
-                similarity_score=getattr(submission, "similarity_score", None) if submission else None,
-                flag_reason=getattr(submission, "flag_reason", None) if submission else None,
+                # Keep duplicate flags silent for students (visible only to teachers)
+                is_suspicious=False,
+                similarity_score=None,
+                flag_reason=None,
             )
         )
     return result
@@ -1452,10 +1453,12 @@ async def download_assignment_file(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
 
     path = await resolve_submission_file_async(assignment.file_path, db=db, fallback_name=assignment.file_original_name)
-    media_type = assignment.file_content_type or "application/octet-stream"
+    from app.api.routes.submissions import _sniff_image_mime_from_path
+    media_type = _sniff_image_mime_from_path(path, assignment.file_content_type or "application/octet-stream")
     is_previewable = (
         media_type.startswith("image/")
         or media_type.startswith("audio/")
+        or media_type.startswith("video/")
         or media_type == "application/pdf"
     )
     return FileResponse(
@@ -1463,6 +1466,13 @@ async def download_assignment_file(
         media_type=media_type,
         filename=assignment.file_original_name or "assignment_file",
         content_disposition_type="inline" if is_previewable else "attachment",
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+            "Access-Control-Allow-Headers": "*",
+        },
     )
 
 
@@ -2118,11 +2128,21 @@ async def get_assignment_image(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
 
     path = await resolve_submission_file_async(img.file_path, db=db, fallback_name=img.file_original_name)
+    from app.api.routes.submissions import _sniff_image_mime_from_path
+    media_type = _sniff_image_mime_from_path(path, img.file_content_type or "image/jpeg")
     return FileResponse(
         path=path,
-        media_type=img.file_content_type or "image/jpeg",
+        media_type=media_type,
         filename=img.file_original_name,
         content_disposition_type="inline",
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=86400, immutable",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+            "Access-Control-Allow-Headers": "*",
+        },
     )
 
 

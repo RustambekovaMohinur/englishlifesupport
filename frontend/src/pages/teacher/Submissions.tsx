@@ -608,20 +608,20 @@ function GradeModal({
 
         {/* AI Writing Examiner Card */}
         {currentSub.text_answer && (
-          <div className="rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-gradient-to-br from-violet-50/40 via-white to-indigo-50/40 dark:from-[#151728] dark:via-[#111827] dark:to-[#161B2E] p-4 sm:p-5 space-y-4 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-violet-100 dark:border-violet-900/40">
+          <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5DEC9]">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center shadow-xs">
+                <div className="w-8 h-8 rounded-xl bg-[#D97736] text-white flex items-center justify-center shadow-xs">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-[#1F242B] uppercase tracking-wider flex items-center gap-2">
                     <span>AI Writing Examiner</span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9]">
                       Feedback · Grammar · Vocabulary
                     </span>
                   </h4>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[11px] text-[#5A626A]">
                     Official May 2023 IELTS Task 1 &amp; Task 2 Examiner · Feedback, Corrections, Word Count &amp; Overall Band
                   </p>
                 </div>
@@ -629,8 +629,8 @@ function GradeModal({
 
               <div className="flex items-center gap-2">
                 {aiEval && (aiEval.overall_band != null || aiEval.band) && (
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-800 text-xs font-bold font-mono shadow-2xs">
-                    <Award className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9] text-xs font-bold font-mono shadow-2xs">
+                    <Award className="w-3.5 h-3.5 text-[#D97736]" />
                     <span>
                       Band {aiEval.overall_band != null ? aiEval.overall_band.toFixed(1) : aiEval.band}
                       {typeof aiEval.word_count === "number" ? ` · ${aiEval.word_count}w` : ""}
@@ -641,7 +641,7 @@ function GradeModal({
                   type="button"
                   onClick={handleRunAIEvaluation}
                   disabled={isEvaluatingAI}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-50 hover:bg-violet-100 dark:bg-violet-900/40 dark:hover:bg-violet-900/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 transition active:scale-95 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F7F4EE] hover:bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9] transition active:scale-95 disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isEvaluatingAI ? "animate-spin" : ""}`} />
                   <span>{isEvaluatingAI ? "Analyzing..." : aiEval ? "Re-evaluate" : "Run AI Analysis"}</span>
@@ -651,13 +651,13 @@ function GradeModal({
 
             {aiEval ? (
               <div className="space-y-4 pt-1">
-                {/* Copy / Save Feedback Action Bar (No AI Band Score) */}
-                <div className="p-3.5 rounded-xl bg-violet-500/10 dark:bg-violet-950/40 border border-violet-500/30 flex flex-wrap items-center justify-between gap-3">
+                {/* Copy / Save Feedback Action Bar */}
+                <div className="p-3.5 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <span className="text-xs font-bold text-violet-950 dark:text-violet-200 block">
+                    <span className="text-xs font-bold text-[#1F242B] block">
                       ✨ Qualitative Writing Review Ready
                     </span>
-                    <span className="text-[11px] text-violet-700/80 dark:text-violet-300/80">
+                    <span className="text-[11px] text-[#5A626A]">
                       Copy the Feedback, Grammar &amp; Vocabulary notes into your teacher feedback field.
                     </span>
                   </div>
@@ -665,7 +665,7 @@ function GradeModal({
                     <button
                       type="button"
                       onClick={handlePreFillFromAI}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 transition active:scale-95 shadow-2xs"
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FFFFFF] hover:bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9] transition active:scale-95 shadow-2xs"
                     >
                       📝 Copy Feedback to Form
                     </button>
@@ -673,7 +673,7 @@ function GradeModal({
                       type="button"
                       onClick={handleApproveAIGrade}
                       disabled={isApprovingAI}
-                      className="px-4 py-1.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white transition active:scale-95 shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#D97736] hover:bg-[#BF6326] text-white transition active:scale-95 shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>{isApprovingAI ? "Saving..." : "Publish AI Feedback"}</span>
@@ -1115,35 +1115,35 @@ function GradeModal({
 
         {/* 3. Speaking / Audio Submission Player */}
         {isAudioFile && currentSub.file_url && (
-          <div className="space-y-3 rounded-xl border border-[#E5DEC9] dark:border-purple-800/80 p-4 bg-gradient-to-br from-purple-50/70 via-indigo-50/40 to-purple-50/30 dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-purple-950/30 shadow-xs">
+          <div className="space-y-3 rounded-xl border border-[#E5DEC9] p-4 bg-[#F7F4EE] shadow-xs">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
-                  🎙️ Student Voice & Speaking Recording
+                <span className="text-xs font-bold uppercase tracking-wider text-[#1F242B] flex items-center gap-1.5">
+                  🎙️ Student Voice &amp; Speaking Recording
                 </span>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200 font-medium">
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC] font-medium">
                   HQ Audio Ready
                 </span>
               </div>
               <FileDownloadButton
                 url={currentSub.file_url}
                 filename={currentSub.file_original_name || "voice_recording.webm"}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#BF6326] dark:text-purple-300 hover:text-purple-900 bg-white/80 dark:bg-purple-900/40 px-2.5 py-1 rounded-lg border border-[#E5DEC9] dark:border-purple-700/60 shadow-2xs hover:shadow-xs transition"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#BF6326] hover:bg-[#FDF1E8] bg-[#FFFFFF] px-2.5 py-1 rounded-lg border border-[#E5DEC9] shadow-2xs hover:shadow-xs transition"
               >
                 📥 Download Audio ({currentSub.file_original_name || "recording"})
               </FileDownloadButton>
             </div>
 
             {/* Audio Player */}
-            <div className="p-3 bg-white/90 dark:bg-zinc-900/90 rounded-xl border border-purple-100 dark:border-purple-800/50 shadow-xs">
+            <div className="p-3 bg-[#FFFFFF] rounded-xl border border-[#E5DEC9] shadow-xs">
               <AuthenticatedAudio url={currentSub.file_url} className="w-full" />
             </div>
 
             {/* Audio Transcript if present */}
             {currentSub.audio_transcript && (
-              <div className="p-3 bg-white/70 dark:bg-zinc-900/70 rounded-xl border border-purple-100 dark:border-purple-800/40 text-xs text-zinc-800 dark:text-zinc-200 space-y-1">
+              <div className="p-3 bg-[#FFFFFF] rounded-xl border border-[#E5DEC9] text-xs text-[#1F242B] space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-purple-900 dark:text-purple-300 text-[11px] uppercase tracking-wide">
+                  <span className="font-bold text-[#5A626A] text-[11px] uppercase tracking-wide">
                     Speech-to-Text Transcription:
                   </span>
                   <button
@@ -1151,7 +1151,7 @@ function GradeModal({
                     onClick={() => {
                       navigator.clipboard?.writeText(currentSub.audio_transcript || "").then(() => toast.success("Transcript copied!")).catch(() => {});
                     }}
-                    className="text-[10px] text-[#D97736] dark:text-purple-400 hover:underline"
+                    className="text-[10px] text-[#D97736] hover:underline"
                   >
                     Copy Text
                   </button>

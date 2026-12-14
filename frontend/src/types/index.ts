@@ -797,7 +797,7 @@ export interface SubmissionCompareItem {
 
 export interface DuplicateCompareOut {
   current: SubmissionCompareItem;
-  original: SubmissionCompareItem;
+  original: SubmissionCompareItem | null;
   similarity_score: number;
   flag_reason?: string | null;
   is_suspicious: boolean;

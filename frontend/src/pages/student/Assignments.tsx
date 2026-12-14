@@ -14,16 +14,6 @@ import { AssignmentForStudent } from "@/types";
 import toast from "react-hot-toast";
 
 export function TaskStatusBadge({ assignment }: { assignment: AssignmentForStudent }) {
-  if (assignment.is_suspicious) {
-    return (
-      <span
-        className="bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/30 font-mono font-bold rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs"
-        title={assignment.flag_reason || "Flagged duplicate submission"}
-      >
-        🚨 FLAGGED
-      </span>
-    );
-  }
   if (assignment.is_exempted) {
     return (
       <span className="bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9] font-mono font-medium rounded-full px-2.5 py-0.5 text-xs inline-flex items-center gap-1 shadow-xs">
@@ -344,21 +334,9 @@ export default function StudentAssignmentsPage() {
             </div>
           )}
 
-          {/* Duplicate Suspicion Warning */}
-          {a.is_suspicious && (
-            <div className="mt-2.5 p-2.5 rounded-xl bg-rose-500/10 dark:bg-rose-950/30 border border-rose-500/30 text-xs text-rose-800 dark:text-rose-300">
-              <div className="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-400 mb-0.5">
-                <span>🚨 Submission Flagged as Duplicate</span>
-              </div>
-              <p className="text-[11px] leading-tight text-rose-700/90 dark:text-rose-300/90">
-                {a.flag_reason || "This submission matches another student's work and has been flagged for teacher review."}
-              </p>
-            </div>
-          )}
-
           {/* Instructor Feedback banner when graded */}
           {a.submission_status === "graded" && (
-            <div className="mt-2.5 p-2.5 rounded-xl bg-[#EEF5F0]0/[0.06] dark:bg-[#EEF5F0]0/[0.1] border border-emerald-500/20 text-xs">
+            <div className="mt-2.5 p-2.5 rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] text-xs">
               <div className="flex items-center justify-between font-semibold text-[#3D634B] dark:text-emerald-300 mb-1">
                 <span>👨‍🏫 Feedback</span>
                 <span className="font-mono">Score: {a.score ?? 0}/10 ⭐ +{a.stars ?? 0}</span>
