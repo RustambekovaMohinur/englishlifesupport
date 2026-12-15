@@ -149,6 +149,13 @@ export const listGroups = (
   cachedGet<Group[]>("/groups", { include_archived, ...params });
 export const getGroupDetail = (group_id: string) =>
   cachedGet<GroupDetailOut>(`/groups/${group_id}/detail`);
+export const getGroupDetailFresh = (group_id: string) => {
+  apiCache.invalidate("/groups");
+  return api.get<GroupDetailOut>(`/groups/${group_id}/detail`).then((r) => {
+    apiCache.set(`/groups/${group_id}/detail`, r.data, 60_000);
+    return r.data;
+  });
+};
 export const getMyCohortMatrix = () =>
   cachedGet<GroupDetailOut>("/groups/my/matrix");
 export const createGroup = (body: { name: string; english_level: string; schedule?: string; default_homework_time?: string; telegram_group_chat_id?: string; start_date?: string | null; curriculum_template_id?: string | null }) =>
@@ -235,24 +242,28 @@ export const listAssignments = (group_id?: string) =>
 export const createAssignment = (formData: FormData) =>
   api.post<AssignmentOut>("/assignments", formData, { timeout: 120000 }).then((r) => {
     apiCache.invalidate("/assignments");
+    apiCache.invalidate("/groups");
     apiCache.invalidate("/dashboard");
     return r.data;
   });
 export const updateAssignmentInPlace = (id: string, formData: FormData) =>
   api.put<AssignmentOut>(`/assignments/${id}`, formData, { timeout: 120000 }).then((r) => {
     apiCache.invalidate("/assignments");
+    apiCache.invalidate("/groups");
     apiCache.invalidate("/dashboard");
     return r.data;
   });
 export const updateAssignment = (id: string, body: Partial<{ title: string; description: string; deadline: string; group_id: string; status: string }>) =>
   api.patch<AssignmentOut>(`/assignments/${id}`, body).then((r) => {
     apiCache.invalidate("/assignments");
+    apiCache.invalidate("/groups");
     apiCache.invalidate("/dashboard");
     return r.data;
   });
 export const deleteAssignment = (id: string) =>
   api.delete(`/assignments/${id}`).then((r) => {
     apiCache.invalidate("/assignments");
+    apiCache.invalidate("/groups");
     apiCache.invalidate("/dashboard");
     return r.data;
   });

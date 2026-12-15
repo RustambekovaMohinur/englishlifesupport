@@ -395,6 +395,7 @@ api.interceptors.response.use(
       if (url.includes("/assignments") || url.includes("/submissions")) {
         apiCache.invalidate("/assignments");
         apiCache.invalidate("/submissions");
+        apiCache.invalidate("/groups");
         apiCache.invalidate("/dashboard");
       } else if (url.includes("/wordlists")) {
         apiCache.invalidate("/wordlists");

@@ -87,6 +87,9 @@ export default function App() {
               <Route path="groups" element={<GroupsPage />} />
               <Route path="groups/:groupId" element={<GroupDetailPage />} />
               <Route path="assignments" element={<AssignmentsPage />} />
+              <Route path="listening-reading" element={<TeacherCompletionHubPage section="listening-reading" />} />
+              <Route path="mocks" element={<TeacherCompletionHubPage section="mocks" />} />
+              <Route path="challenges" element={<TeacherCompletionHubPage section="challenges" />} />
               <Route path="completion-hub" element={<TeacherCompletionHubPage />} />
               <Route path="feedbacks" element={<TeacherFeedbacksPage />} />
               <Route path="curriculum" element={<TeacherCurriculumPage />} />

@@ -276,7 +276,19 @@ export default function TeacherDashboardPage() {
       {/* High-Value Live Teaching Command Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Link
-          to="/teacher/completion-hub?tab=mocks"
+          to="/teacher/listening-reading"
+          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#D97736] p-4 flex items-center justify-between gap-3 transition group"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#D97736]">Listening &amp; Reading</p>
+            <p className="text-sm font-bold text-[#1F242B] mt-0.5">Practice Modules</p>
+            <p className="text-xs text-[#5A626A] mt-0.5">Audio, passages &amp; videos</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#D97736] group-hover:translate-x-0.5 transition-transform shrink-0" />
+        </Link>
+
+        <Link
+          to="/teacher/mocks"
           className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#D97736] p-4 flex items-center justify-between gap-3 transition group"
         >
           <div>
@@ -288,7 +300,7 @@ export default function TeacherDashboardPage() {
         </Link>
 
         <Link
-          to="/teacher/completion-hub?tab=challenges"
+          to="/teacher/challenges"
           className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#3F7A5E] p-4 flex items-center justify-between gap-3 transition group"
         >
           <div>
@@ -297,18 +309,6 @@ export default function TeacherDashboardPage() {
             <p className="text-xs text-[#5A626A] mt-0.5">Isolated challenges &amp; days</p>
           </div>
           <ArrowRight className="w-4 h-4 text-[#3F7A5E] group-hover:translate-x-0.5 transition-transform shrink-0" />
-        </Link>
-
-        <Link
-          to="/teacher/feedbacks"
-          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] hover:border-[#D97736] p-4 flex items-center justify-between gap-3 transition group"
-        >
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#D97736]">Student Voice</p>
-            <p className="text-sm font-bold text-[#1F242B] mt-0.5">Feedbacks &amp; Reviews</p>
-            <p className="text-xs text-[#5A626A] mt-0.5">Ratings &amp; quick replies</p>
-          </div>
-          <ArrowRight className="w-4 h-4 text-[#D97736] group-hover:translate-x-0.5 transition-transform shrink-0" />
         </Link>
 
         <Link

@@ -2023,11 +2023,22 @@ async def update_assignment(
 
 
 @router.delete("/{assignment_id}", dependencies=[Depends(require_teacher)])
+@router.delete("/{assignment_id}/", dependencies=[Depends(require_teacher)], include_in_schema=False)
+@teacher_assignments_router.delete("/{assignment_id}", dependencies=[Depends(require_teacher)], include_in_schema=False)
 async def delete_assignment(assignment_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     assignment = (await db.execute(select(Assignment).where(Assignment.id == assignment_id))).scalar_one_or_none()
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
 
+    # Clear prerequisite links pointing to this assignment so deletion never violates FK constraints
+    await db.execute(
+        update(Assignment)
+        .where(Assignment.prerequisite_id == assignment.id)
+        .values(prerequisite_id=None)
+    )
+    await db.execute(
+        delete(ParentHomeworkNotification).where(ParentHomeworkNotification.assignment_id == assignment.id)
+    )
     # Hard-delete associated submissions first to ensure clean cascade purge
     await db.execute(
         delete(Submission).where(Submission.assignment_id == assignment.id)
