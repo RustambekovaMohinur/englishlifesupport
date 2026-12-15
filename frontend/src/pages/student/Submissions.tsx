@@ -147,24 +147,65 @@ export default function StudentSubmissionsPage() {
                 </div>
               )}
 
-              {/* Attached file & audio preview */}
-              {s.file_url && (
-                <div className="space-y-1 pt-1">
-                  <FileDownloadButton
-                    url={s.file_url}
-                    filename={s.file_original_name}
-                    className="inline-block text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
-                  >
-                    📎 {s.file_original_name ?? "Download submission file"}
-                  </FileDownloadButton>
-                  {s.file_original_name && /\.(mp3|wav|ogg|webm|m4a)$/i.test(s.file_original_name) && (
-                    <div className="mt-1 p-2 bg-[#FDF1E8] dark:bg-purple-950/40 rounded-lg border border-[#E5DEC9] dark:border-purple-800">
-                      <p className="text-xs font-semibold text-purple-900 dark:text-purple-300 mb-1">🎙️ Speaking Voice Recording</p>
-                      <AuthenticatedAudio url={s.file_url} className="w-full" />
+              {/* Attached file, image & audio preview */}
+              {s.file_url && (() => {
+                const fname = (s.file_original_name || s.file_url || "").toLowerCase();
+                const isPrimaryImg = /\.(jpg|jpeg|jfif|png|webp|gif|bmp|avif|heic|heif)(\?.*)?$/i.test(fname);
+                const isPrimaryAudio = /\.(mp3|wav|ogg|webm|m4a|aac|opus)(\?.*)?$/i.test(fname);
+
+                if (isPrimaryImg) {
+                  return (
+                    <div className="space-y-1.5 pt-1">
+                      <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                        Submitted Photo
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                        <div
+                          onClick={() => {
+                            setSelectedImages([
+                              { url: s.file_url!, name: s.file_original_name || "Submitted photo" },
+                            ]);
+                            setLightboxIndex(0);
+                            setLightboxOpen(true);
+                          }}
+                          className="group relative cursor-pointer overflow-hidden rounded border border-zinc-200 dark:border-zinc-800 aspect-square bg-white dark:bg-zinc-900 hover:shadow-md transition"
+                        >
+                          <AuthenticatedImage
+                            url={s.file_url}
+                            alt={s.file_original_name || "Submitted photo"}
+                            className="h-full w-full object-cover transition group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <span className="text-[10px] font-semibold text-white bg-black/60 px-1.5 py-0.5 rounded">
+                              🔍 View
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                </div>
-              )}
+                  );
+                }
+
+                return (
+                  <div className="space-y-1 pt-1">
+                    {!isPrimaryAudio && (
+                      <FileDownloadButton
+                        url={s.file_url}
+                        filename={s.file_original_name}
+                        className="inline-block text-xs font-medium text-[#D97736] hover:underline"
+                      >
+                        📎 {s.file_original_name ?? "Download submission file"}
+                      </FileDownloadButton>
+                    )}
+                    {isPrimaryAudio && (
+                      <div className="mt-1 p-2.5 bg-[#F7F4EE] rounded-xl border border-[#E5DEC9]">
+                        <p className="text-xs font-semibold text-[#1F242B] mb-1">🎙️ Speaking Voice Recording</p>
+                        <AuthenticatedAudio url={s.file_url} className="w-full" />
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Teacher Comments */}
               {s.comments && s.comments.length > 0 && (

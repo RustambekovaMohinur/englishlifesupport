@@ -184,9 +184,7 @@ def _detect_file_mime_type(filename: str = "", default_mime: str = "") -> str:
 
 
 def _sniff_image_mime_from_path(file_path, fallback_mime: str) -> str:
-    """Detects real image, audio, or PDF MIME type from file magic bytes when extension/MIME is missing or octet-stream."""
-    if fallback_mime and fallback_mime != "application/octet-stream" and "/" in fallback_mime:
-        return fallback_mime
+    """Detects real image, audio, or PDF MIME type from file magic bytes so browsers always decode accurately."""
     try:
         with open(file_path, "rb") as f:
             head = f.read(16)
@@ -198,12 +196,12 @@ def _sniff_image_mime_from_path(file_path, fallback_mime: str) -> str:
             return "image/gif"
         if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP":
             return "image/webp"
-        if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WAVE":
-            return "audio/wav"
         if head.startswith(b"BM"):
             return "image/bmp"
         if head.startswith(b"%PDF"):
             return "application/pdf"
+        if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+            return "audio/wav"
         if head.startswith(b"\x1a\x45\xdf\xa3"):
             return "audio/webm"
         if head.startswith(b"OggS"):
@@ -212,13 +210,25 @@ def _sniff_image_mime_from_path(file_path, fallback_mime: str) -> str:
             return "audio/mpeg"
         if len(head) >= 12 and head[4:8] == b"ftyp":
             brand = head[8:16]
-            if any(tag in brand for tag in (b"heic", b"heix", b"mif1", b"msf1", b"avif")):
+            if any(tag in brand for tag in (b"heic", b"heix", b"mif1", b"msf1")):
                 return "image/heic"
+            if b"avif" in brand:
+                return "image/avif"
             if any(tag in brand for tag in (b"M4A", b"mp42", b"isom", b"3gp", b"qt")):
                 return "audio/mp4"
     except Exception:
         pass
+    if fallback_mime and fallback_mime != "application/octet-stream" and "/" in fallback_mime:
+        return fallback_mime
     return fallback_mime or "application/octet-stream"
+
+
+async def _get_submission_minimal_or_404(submission_id: uuid.UUID, db: AsyncSession) -> Submission:
+    """Lightweight primary-key lookup without heavy selectinloads — used for fast media/image streaming."""
+    sub = (await db.execute(select(Submission).where(Submission.id == submission_id))).scalar_one_or_none()
+    if sub is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
+    return sub
 
 
 def _submission_to_out(
@@ -591,7 +601,19 @@ async def submit_homework(
         await record_file_blob(db, file_path, file_size, file_content_type, file_original_name, storage_backend="b2")
     elif primary_res is not None:
         file_path, file_original_name, file_content_type, file_size, backend_used = primary_res
-        await record_file_blob(db, file_path, file_size, file_content_type, file_original_name, storage_backend=backend_used)
+        pri_disk_data: bytes | None = None
+        if backend_used != "b2":
+            try:
+                from app.utils.files import get_upload_root as _get_up_root
+                p_disk = _get_up_root() / file_path
+                if p_disk.is_file():
+                    pri_disk_data = p_disk.read_bytes()
+            except Exception:
+                pri_disk_data = None
+        await record_file_blob(
+            db, file_path, file_size, file_content_type, file_original_name,
+            storage_backend=backend_used, data=pri_disk_data,
+        )
     elif image_results:
         # If new images are submitted, clear old primary file reference so old doc doesn't linger
         file_path = None
@@ -672,9 +694,9 @@ async def submit_homework(
 
         for img_res in image_results:
             img_path, img_orig_name, img_content_type, img_size, img_order_idx, img_backend = img_res
-            await record_file_blob(db, img_path, img_size, img_content_type, img_orig_name, storage_backend=img_backend)
 
             i_hash, i_sha, i_rots = None, None, None
+            img_bytes: bytes | None = None
             img_disk_path = get_upload_root() / img_path
             if img_disk_path.is_file():
                 try:
@@ -691,6 +713,12 @@ async def submit_homework(
                         primary_sha256 = i_sha
                 except Exception as e:
                     logger.warning("Error computing image fingerprints: %s", e)
+
+            await record_file_blob(
+                db, img_path, img_size, img_content_type, img_orig_name,
+                storage_backend=img_backend,
+                data=img_bytes if img_backend != "b2" else None,
+            )
 
             sub_img = SubmissionImage(
                 submission_id=submission.id,
@@ -709,7 +737,7 @@ async def submit_homework(
     if primary_sha256:
         submission.file_sha256 = primary_sha256
 
-    # Strict 100%-identical duplicate cross-check (silent for student, surfaced only to teacher)
+    # Smart duplicate & anti-cheating cross-check (silent for student, surfaced only to teacher)
     if uploaded_fingerprints or (resolved_text and len(resolved_text.strip()) >= 40):
         try:
             is_susp, sim_score, dup_id, flag_rsn = await check_duplicate_submission(
@@ -717,7 +745,7 @@ async def submit_homework(
             )
             if is_susp and dup_id is not None:
                 submission.is_suspicious = True
-                submission.similarity_score = 1.0
+                submission.similarity_score = round(float(sim_score), 4) if sim_score is not None else 1.0
                 submission.duplicate_of_submission_id = dup_id
                 submission.flag_reason = flag_rsn
             else:
@@ -1272,7 +1300,7 @@ async def download_submission_file(
     """
     Streams the stored file back with explicit MIME types, CORS, and byte-range support.
     """
-    submission = await _get_submission_or_404(submission_id, db)
+    submission = await _get_submission_minimal_or_404(submission_id, db)
     await _authorize_submission_access(submission, current_user, db)
 
     if not submission.file_path:
@@ -1619,7 +1647,7 @@ async def delete_submission_image(
 ):
     from app.models.submission import SubmissionImage
 
-    submission = await _get_submission_or_404(submission_id, db)
+    submission = await _get_submission_minimal_or_404(submission_id, db)
     await _authorize_submission_access(submission, current_user, db)
 
     img = (
@@ -1661,7 +1689,7 @@ async def get_submission_image(
 ):
     from app.models.submission import SubmissionImage
 
-    submission = await _get_submission_or_404(submission_id, db)
+    submission = await _get_submission_minimal_or_404(submission_id, db)
     await _authorize_submission_access(submission, current_user, db)
 
     parsed_uuid: uuid.UUID | None = None
@@ -1795,18 +1823,23 @@ async def compare_duplicate_submission(
     submission_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.anti_cheat import normalize_submission_text
+    from app.services.anti_cheat import (
+        calculate_hash_similarity,
+        compute_text_similarity,
+        is_texture_whitelisted,
+    )
 
     sub = await _get_submission_or_404(submission_id, db)
 
     orig: Submission | None = None
+    computed_sim: float | None = sub.similarity_score
     if sub.duplicate_of_submission_id:
         try:
             orig = await _get_submission_or_404(sub.duplicate_of_submission_id, db)
         except HTTPException:
             orig = None
 
-    # Fallback lookup: if duplicate_of_submission_id was unset or deleted, search for a 100%-identical peer
+    # Fallback lookup: if duplicate_of_submission_id was unset or deleted, search for exact or high-similarity peer
     if orig is None:
         peer_stmt = (
             select(Submission)
@@ -1825,29 +1858,58 @@ async def compare_duplicate_submission(
         peers = (await db.execute(peer_stmt)).scalars().all()
 
         sub_shas: set[str] = set()
-        if sub.file_sha256:
+        sub_dhashes: list[str] = []
+        if sub.file_sha256 and not is_texture_whitelisted(None, None, sub.file_sha256):
             sub_shas.add(sub.file_sha256)
+        if sub.image_hash and not is_texture_whitelisted(sub.image_hash, None, sub.file_sha256):
+            sub_dhashes.append(sub.image_hash)
         for im in (getattr(sub, "images", None) or []):
-            if getattr(im, "file_sha256", None):
-                sub_shas.add(im.file_sha256)
-        sub_norm_text = normalize_submission_text(sub.text_answer)
+            im_sha = getattr(im, "file_sha256", None)
+            im_h = getattr(im, "image_hash", None)
+            if im_sha and not is_texture_whitelisted(None, None, im_sha):
+                sub_shas.add(im_sha)
+            if im_h and not is_texture_whitelisted(im_h, None, im_sha):
+                sub_dhashes.append(im_h)
 
+        best_peer: tuple[float, Submission] | None = None
         for peer in peers:
             if peer.duplicate_of_submission_id == sub.id:
                 orig = peer
+                computed_sim = peer.similarity_score or 1.0
                 break
+
             peer_shas: set[str] = set()
-            if peer.file_sha256:
+            peer_dhashes: list[str] = []
+            if peer.file_sha256 and not is_texture_whitelisted(None, None, peer.file_sha256):
                 peer_shas.add(peer.file_sha256)
+            if peer.image_hash and not is_texture_whitelisted(peer.image_hash, None, peer.file_sha256):
+                peer_dhashes.append(peer.image_hash)
             for p_im in (getattr(peer, "images", None) or []):
-                if getattr(p_im, "file_sha256", None):
-                    peer_shas.add(p_im.file_sha256)
+                p_sha = getattr(p_im, "file_sha256", None)
+                p_h = getattr(p_im, "image_hash", None)
+                if p_sha and not is_texture_whitelisted(None, None, p_sha):
+                    peer_shas.add(p_sha)
+                if p_h and not is_texture_whitelisted(p_h, None, p_sha):
+                    peer_dhashes.append(p_h)
+
             if sub_shas and peer_shas and sub_shas.intersection(peer_shas):
                 orig = peer
+                computed_sim = 1.0
                 break
-            if len(sub_norm_text) >= 40 and peer.text_answer and normalize_submission_text(peer.text_answer) == sub_norm_text:
-                orig = peer
-                break
+
+            for sh in sub_dhashes:
+                for ph in peer_dhashes:
+                    d_sim = calculate_hash_similarity(sh, ph)
+                    if d_sim >= 0.95 and (best_peer is None or d_sim > best_peer[0]):
+                        best_peer = (round(d_sim, 4), peer)
+
+            if sub.text_answer and peer.text_answer:
+                t_sim, is_copy, _ = compute_text_similarity(sub.text_answer, peer.text_answer)
+                if is_copy and (best_peer is None or t_sim > best_peer[0]):
+                    best_peer = (t_sim, peer)
+
+        if orig is None and best_peer is not None:
+            computed_sim, orig = best_peer
 
     def _build_compare_item(s: Submission) -> SubmissionCompareItem:
         # Always return first-party authenticated API URLs so browser never hits net::ERR_BLOCKED on raw B2 URLs
@@ -1858,7 +1920,7 @@ async def compare_duplicate_submission(
             norm_p = (s.file_original_name or s.file_path or "").lower()
             mime_l = (s.file_content_type or "").lower()
             if mime_l.startswith("image/") or any(
-                norm_p.endswith(ext) for ext in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"]
+                norm_p.endswith(ext) for ext in [".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif", ".bmp", ".avif", ".heic", ".heif"]
             ):
                 img_urls.append(file_url)
 
@@ -1882,16 +1944,22 @@ async def compare_duplicate_submission(
             current=_build_compare_item(sub),
             original=None,
             similarity_score=0.0,
-            flag_reason=sub.flag_reason or "100% bir xil bo'lgan boshqa o'quvchi topshirig'i topilmadi.",
+            flag_reason=sub.flag_reason or "No matching peer submission was found for this assignment.",
             is_suspicious=bool(sub.is_suspicious),
         )
 
     orig_name = orig.student.full_name if orig.student and orig.student.full_name else "another student"
+    final_sim = round(float(computed_sim), 4) if computed_sim is not None else 1.0
+    pct = int(round(final_sim * 100))
     return DuplicateCompareOut(
         current=_build_compare_item(sub),
         original=_build_compare_item(orig),
-        similarity_score=1.0 if (sub.similarity_score is None or sub.similarity_score >= 0.99) else sub.similarity_score,
-        flag_reason=sub.flag_reason or f"100% identical match with {orig_name}'s submission",
+        similarity_score=final_sim,
+        flag_reason=sub.flag_reason or (
+            f"100% identical match with {orig_name}'s submission"
+            if final_sim >= 0.99
+            else f"High-similarity match ({pct}%) with {orig_name}'s submission"
+        ),
         is_suspicious=bool(sub.is_suspicious),
     )
 

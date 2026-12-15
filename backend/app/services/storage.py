@@ -183,6 +183,27 @@ class StorageService:
                 **extra_args,
             )
             return norm_key
+        except ClientError as ce:
+            # Some B2 buckets reject ServerSideEncryption=AES256 headers; retry without SSE
+            if "ServerSideEncryption" in extra_args:
+                try:
+                    fallback_args = {k: v for k, v in extra_args.items() if k != "ServerSideEncryption"}
+                    client.put_object(
+                        Bucket=self.bucket_name,
+                        Key=norm_key,
+                        Body=data,
+                        **fallback_args,
+                    )
+                    return norm_key
+                except Exception:
+                    pass
+            msg = str(ce)
+            if self.application_key and self.application_key in msg:
+                msg = msg.replace(self.application_key, "[REDACTED]")
+            if self.key_id and self.key_id in msg:
+                msg = msg.replace(self.key_id, "[REDACTED]")
+            logger.error("B2 upload failed for key '%s': %s (%s)", norm_key, type(ce).__name__, msg)
+            raise StorageError(f"Upload to storage failed: {type(ce).__name__} - {msg}") from ce
         except Exception as e:
             msg = str(e)
             # Redact any accidental secret substring if present

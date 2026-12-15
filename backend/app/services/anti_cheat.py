@@ -1,4 +1,5 @@
 import base64
+import difflib
 import hashlib
 import io
 import json
@@ -191,10 +192,66 @@ def compute_file_fingerprints_from_bytes(
 
 
 def normalize_submission_text(text: str | None) -> str:
-    """Normalizes written responses for strict 100%-identical text duplicate matching."""
+    """Normalizes written responses for exact & near-identical copy-paste matching."""
     if not text:
         return ""
     return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _tokenize_words(text: str) -> list[str]:
+    """Extracts lowercase alphanumeric word tokens (ignoring punctuation)."""
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+def compute_text_similarity(text_a: str | None, text_b: str | None) -> tuple[float, bool, bool]:
+    """
+    Compares two written answers for both 100% exact copy and high-similarity copy-paste
+    (minor word swaps / punctuation tweaks) while avoiding false positives on short or distinct work.
+
+    Returns:
+        (similarity_score, is_flagged, is_exact)
+    """
+    norm_a = normalize_submission_text(text_a)
+    norm_b = normalize_submission_text(text_b)
+    if not norm_a or not norm_b:
+        return 0.0, False, False
+
+    # 1. Exact 100% match (>= 40 chars so short fixed answers like "True" / "economic opportunity" don't false-positive)
+    if len(norm_a) >= 40 and norm_a == norm_b:
+        return 1.0, True, True
+
+    # 2. High-similarity / near-identical copy-paste (substantial responses >= 80 chars and >= 15 words)
+    if len(norm_a) < 80 or len(norm_b) < 80:
+        return 0.0, False, False
+
+    words_a = _tokenize_words(norm_a)
+    words_b = _tokenize_words(norm_b)
+    if len(words_a) < 15 or len(words_b) < 15:
+        return 0.0, False, False
+
+    # Reject wildly different lengths quickly (cannot be a near-identical copy-paste)
+    len_ratio = min(len(words_a), len(words_b)) / max(len(words_a), len(words_b))
+    if len_ratio < 0.55:
+        return 0.0, False, False
+
+    clean_a = " ".join(words_a)
+    clean_b = " ".join(words_b)
+    if clean_a == clean_b:
+        return 1.0, True, True
+
+    seq_ratio = difflib.SequenceMatcher(None, clean_a, clean_b).ratio()
+
+    # 5-word shingle Jaccard overlap catches copied paragraphs with minor edits/reordering
+    k = 5
+    shingles_a = {" ".join(words_a[i : i + k]) for i in range(len(words_a) - k + 1)}
+    shingles_b = {" ".join(words_b[i : i + k]) for i in range(len(words_b) - k + 1)}
+    union = shingles_a | shingles_b
+    shingle_jaccard = (len(shingles_a & shingles_b) / len(union)) if union else 0.0
+
+    # Strict fair threshold: catches genuine copy-paste with minor tweaks, avoids false positives on independent essays
+    is_copy = seq_ratio >= 0.85 or (shingle_jaccard >= 0.65 and seq_ratio >= 0.72)
+    score = round(max(seq_ratio, shingle_jaccard), 4)
+    return score, is_copy, False
 
 
 async def check_duplicate_submission(
@@ -204,26 +261,36 @@ async def check_duplicate_submission(
     text_answer: str | None = None,
 ) -> tuple[bool, float | None, uuid.UUID | None, str | None]:
     """
-    Strict 100%-identical duplicate detector against other students' submissions
+    Smart, fair duplicate & anti-cheating detector against other students' submissions
     for the same assignment:
-      1. Exact SHA-256 binary match on any uploaded file or SubmissionImage.
-      2. Exact normalized text match (100% identical, >= 40 chars) for written answers.
+      1. 100% Exact SHA-256 binary match on any uploaded file or SubmissionImage.
+      2. Near-identical visual copy (dHash Hamming distance <= 3 bits / >= 95% match across rotations)
+         to catch Telegram/WhatsApp-forwarded or re-compressed copies of the same photo, while
+         strictly ignoring blank/lined notebook paper textures and distinct handwritten work.
+      3. 100% Exact normalized text match (>= 40 chars) OR high-similarity copy-paste
+         (>= 85% sequence similarity or >= 65% 5-word shingle overlap on >= 15-word answers).
 
-    Never flags fuzzy perceptual visual similarity or similar handwriting/notebook paper.
-    Always runs silently for the student — surfaced only to the teacher.
+    Always runs silently for the student — surfaced only to the teacher with side-by-side comparison.
 
     Returns:
         (is_suspicious, similarity_score, duplicate_of_submission_id, flag_reason)
     """
-    norm_text = normalize_submission_text(text_answer if text_answer is not None else getattr(submission, "text_answer", None))
+    raw_text = text_answer if text_answer is not None else getattr(submission, "text_answer", None)
+    norm_text = normalize_submission_text(raw_text)
     has_text = len(norm_text) >= 40
+
     uploaded_shas = {
         up_sha
         for _, up_sha, _ in (uploaded_fingerprints or [])
         if up_sha and not is_texture_whitelisted(None, None, up_sha)
     }
+    uploaded_dhashes = [
+        (up_hash, up_rots)
+        for up_hash, up_sha, up_rots in (uploaded_fingerprints or [])
+        if up_hash and not is_texture_whitelisted(up_hash, up_rots, up_sha)
+    ]
 
-    if not uploaded_shas and not has_text:
+    if not uploaded_shas and not uploaded_dhashes and not has_text:
         return False, None, None, None
 
     # Query all existing submissions for this assignment by other students
@@ -246,6 +313,8 @@ async def check_duplicate_submission(
     if not peer_submissions:
         return False, None, None, None
 
+    best_match: tuple[float, uuid.UUID, str] | None = None
+
     for peer in peer_submissions:
         peer_name = (
             peer.student.full_name
@@ -253,7 +322,7 @@ async def check_duplicate_submission(
             else "another student"
         )
 
-        # 1. Strict 100% Exact SHA-256 binary match on primary file or any attached SubmissionImage
+        # 1. Exact 100% SHA-256 binary match on primary file or any attached SubmissionImage
         if uploaded_shas:
             peer_shas: set[str] = set()
             if peer.file_sha256 and not is_texture_whitelisted(None, None, peer.file_sha256):
@@ -273,18 +342,53 @@ async def check_duplicate_submission(
                 )
                 return True, 1.0, peer.id, reason
 
-        # 2. Strict 100% Exact normalized text match for written responses (>= 40 chars)
+        # 2. Near-identical re-compressed / forwarded image copy (Hamming distance <= 3 bits -> >= 95.3% match)
+        if uploaded_dhashes:
+            peer_dhashes: list[str] = []
+            if peer.image_hash and not is_texture_whitelisted(peer.image_hash, None, peer.file_sha256):
+                peer_dhashes.append(peer.image_hash)
+            for p_img in (peer.images or []):
+                p_h = getattr(p_img, "image_hash", None)
+                if p_h and not is_texture_whitelisted(p_h, None, getattr(p_img, "file_sha256", None)):
+                    peer_dhashes.append(p_h)
+
+            for up_h, up_rots in uploaded_dhashes:
+                for p_h in peer_dhashes:
+                    sim = calculate_hash_similarity(up_h, p_h, h1_rotations=up_rots)
+                    if sim >= 0.95:
+                        pct = int(round(sim * 100))
+                        reason = f"Near-identical image copy ({pct}% visual match) with {peer_name}'s submission"
+                        if best_match is None or sim > best_match[0]:
+                            best_match = (round(sim, 4), peer.id, reason)
+
+        # 3. Exact or high-similarity copy-paste text match
         if has_text and peer.text_answer:
-            peer_norm = normalize_submission_text(peer.text_answer)
-            if peer_norm == norm_text:
-                reason = f"100% identical written answer match with {peer_name}'s submission"
-                logger.info(
-                    "Exact 100%% text duplicate: Submission %s matches peer %s by %s",
-                    submission.id,
-                    peer.id,
-                    peer_name,
-                )
-                return True, 1.0, peer.id, reason
+            text_sim, is_copy, is_exact = compute_text_similarity(raw_text, peer.text_answer)
+            if is_copy:
+                if is_exact:
+                    reason = f"100% identical written answer match with {peer_name}'s submission"
+                    logger.info(
+                        "Exact 100%% text duplicate: Submission %s matches peer %s by %s",
+                        submission.id,
+                        peer.id,
+                        peer_name,
+                    )
+                    return True, 1.0, peer.id, reason
+                pct = int(round(text_sim * 100))
+                reason = f"High-similarity copy-paste ({pct}% text match) with {peer_name}'s submission"
+                if best_match is None or text_sim > best_match[0]:
+                    best_match = (text_sim, peer.id, reason)
+
+    if best_match is not None:
+        sim_score, peer_id, reason = best_match
+        logger.info(
+            "High-similarity duplicate (%.2f): Submission %s matches peer %s — %s",
+            sim_score,
+            submission.id,
+            peer_id,
+            reason,
+        )
+        return True, sim_score, peer_id, reason
 
     return False, None, None, None
 

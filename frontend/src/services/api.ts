@@ -258,7 +258,14 @@ export function getAuthenticatedImageUrl(url: string | null | undefined): string
   }
 
   const token = tokenStorage.getAccess();
-  const fullUrl = getFileUrl(url);
+  let fullUrl = getFileUrl(url);
+  const needsNoRedirect =
+    (fullUrl.includes("/images/") || fullUrl.includes("/files/") || fullUrl.includes("/file")) &&
+    !fullUrl.includes("redirect=");
+  if (needsNoRedirect) {
+    const sep = fullUrl.includes("?") ? "&" : "?";
+    fullUrl = `${fullUrl}${sep}redirect=false`;
+  }
   if (!token) return fullUrl;
   if (fullUrl.includes("token=")) return fullUrl;
   const separator = fullUrl.includes("?") ? "&" : "?";
@@ -312,71 +319,102 @@ export async function downloadAuthenticatedFile(fileUrl: string, filename?: stri
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
 }
 
+// Concurrency queue (max 4 simultaneous media blob fetches) to prevent DB/connection-pool exhaustion
+const MAX_CONCURRENT_BLOB_FETCHES = 4;
+let activeBlobFetches = 0;
+const blobFetchQueue: Array<() => void> = [];
+
+function acquireBlobSlot(): Promise<void> {
+  if (activeBlobFetches < MAX_CONCURRENT_BLOB_FETCHES) {
+    activeBlobFetches++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    blobFetchQueue.push(() => {
+      activeBlobFetches++;
+      resolve();
+    });
+  });
+}
+
+function releaseBlobSlot(): void {
+  activeBlobFetches = Math.max(0, activeBlobFetches - 1);
+  const next = blobFetchQueue.shift();
+  if (next) next();
+}
+
 export async function fetchAuthenticatedBlobUrl(fileUrl: string): Promise<string> {
   if (!fileUrl) throw new Error("Empty file URL");
   if (fileUrl.startsWith("blob:") || fileUrl.startsWith("data:")) return fileUrl;
 
-  // If it's an external URL (e.g. presigned S3 / B2 URL), fetch directly without adding /api or bearer token
-  if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
-    let isOurBackend = false;
-    if (RAW_API_URL && RAW_API_URL.startsWith("http")) {
-      try {
-        isOurBackend = fileUrl.startsWith(new URL(RAW_API_URL).origin);
-      } catch {}
-    }
-    if (!isOurBackend) {
-      try {
-        const resp = await axios.get<Blob>(fileUrl, { responseType: "blob" });
-        return URL.createObjectURL(resp.data);
-      } catch {
-        // Direct browser can render external presigned media tag without CORS fetch
-        return fileUrl;
+  await acquireBlobSlot();
+  try {
+    // If it's an external URL (e.g. presigned S3 / B2 URL), fetch directly without adding /api or bearer token
+    if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
+      let isOurBackend = false;
+      if (RAW_API_URL && RAW_API_URL.startsWith("http")) {
+        try {
+          isOurBackend = fileUrl.startsWith(new URL(RAW_API_URL).origin);
+        } catch {}
+      }
+      if (!isOurBackend) {
+        try {
+          const resp = await axios.get<Blob>(fileUrl, { responseType: "blob" });
+          return URL.createObjectURL(resp.data);
+        } catch {
+          // Direct browser can render external presigned media tag without CORS fetch
+          return fileUrl;
+        }
       }
     }
-  }
 
-  const path = toApiPath(fileUrl);
-  // For submission / assignment image & file endpoints, pass redirect=false to stream bytes directly from backend
-  const sep = path.includes("?") ? "&" : "?";
-  const needsNoRedirect = (path.includes("/images/") || path.includes("/files/") || path.includes("/file")) && !path.includes("redirect=");
-  const finalPath = needsNoRedirect ? `${path}${sep}redirect=false` : path;
+    const path = toApiPath(fileUrl);
+    // For submission / assignment image & file endpoints, pass redirect=false to stream bytes directly from backend
+    const sep = path.includes("?") ? "&" : "?";
+    const needsNoRedirect = (path.includes("/images/") || path.includes("/files/") || path.includes("/file")) && !path.includes("redirect=");
+    const finalPath = needsNoRedirect ? `${path}${sep}redirect=false` : path;
 
-  const { data, headers } = await api.get<Blob>(finalPath, { responseType: "blob" });
-  if (data instanceof Blob && data.type?.includes("application/json")) {
-    const text = await data.text();
-    try {
-      const err = JSON.parse(text);
-      throw new Error(err?.detail || err?.message || "Failed to load media file");
-    } catch (e: any) {
-      throw new Error(e?.message || "Failed to load media file");
+    const { data, headers } = await api.get<Blob>(finalPath, { responseType: "blob", timeout: 45000 });
+    if (data instanceof Blob && data.type?.includes("application/json")) {
+      const text = await data.text();
+      try {
+        const err = JSON.parse(text);
+        throw new Error(err?.detail || err?.message || "Failed to load media file");
+      } catch (e: any) {
+        throw new Error(e?.message || "Failed to load media file");
+      }
     }
+    let blob = data;
+    const rawContentType = headers?.["content-type"] || headers?.["Content-Type"] || blob.type;
+    const contentType = typeof rawContentType === "string" ? rawContentType : "";
+    if (!blob.type || blob.type === "application/octet-stream" || !blob.type.includes("/")) {
+      let deducedType = contentType && contentType !== "application/octet-stream" ? contentType : "";
+      const disp = typeof headers?.["content-disposition"] === "string" ? headers["content-disposition"] : "";
+      const lower = (fileUrl + " " + disp).toLowerCase();
+      if (!deducedType) {
+        if (lower.includes(".pdf")) deducedType = "application/pdf";
+        else if (lower.includes(".jpg") || lower.includes(".jpeg") || lower.includes(".jfif")) deducedType = "image/jpeg";
+        else if (lower.includes(".png")) deducedType = "image/png";
+        else if (lower.includes(".webp")) deducedType = "image/webp";
+        else if (lower.includes(".gif")) deducedType = "image/gif";
+        else if (lower.includes(".svg")) deducedType = "image/svg+xml";
+        else if (lower.includes(".bmp")) deducedType = "image/bmp";
+        else if (lower.includes(".avif")) deducedType = "image/avif";
+        else if (lower.includes(".m4a") || lower.includes(".mp4")) deducedType = "audio/mp4";
+        else if (lower.includes(".webm")) deducedType = "audio/webm";
+        else if (lower.includes(".mp3")) deducedType = "audio/mpeg";
+        else if (lower.includes(".wav")) deducedType = "audio/wav";
+        else if (lower.includes(".ogg") || lower.includes(".oga")) deducedType = "audio/ogg";
+        else if (lower.includes("audio") || lower.includes("voice")) deducedType = "audio/webm";
+      }
+      if (deducedType) {
+        blob = new Blob([data], { type: deducedType });
+      }
+    }
+    return URL.createObjectURL(blob);
+  } finally {
+    releaseBlobSlot();
   }
-  let blob = data;
-  const rawContentType = headers?.["content-type"] || headers?.["Content-Type"] || blob.type;
-  const contentType = typeof rawContentType === "string" ? rawContentType : "";
-  if (!blob.type || blob.type === "application/octet-stream" || !blob.type.includes("/")) {
-    let deducedType = contentType && contentType !== "application/octet-stream" ? contentType : "";
-    const disp = typeof headers?.["content-disposition"] === "string" ? headers["content-disposition"] : "";
-    const lower = (fileUrl + " " + disp).toLowerCase();
-    if (!deducedType) {
-      if (lower.includes(".pdf")) deducedType = "application/pdf";
-      else if (lower.includes(".jpg") || lower.includes(".jpeg")) deducedType = "image/jpeg";
-      else if (lower.includes(".png")) deducedType = "image/png";
-      else if (lower.includes(".webp")) deducedType = "image/webp";
-      else if (lower.includes(".gif")) deducedType = "image/gif";
-      else if (lower.includes(".svg")) deducedType = "image/svg+xml";
-      else if (lower.includes(".m4a") || lower.includes(".mp4")) deducedType = "audio/mp4";
-      else if (lower.includes(".webm")) deducedType = "audio/webm";
-      else if (lower.includes(".mp3")) deducedType = "audio/mpeg";
-      else if (lower.includes(".wav")) deducedType = "audio/wav";
-      else if (lower.includes(".ogg") || lower.includes(".oga")) deducedType = "audio/ogg";
-      else if (lower.includes("audio") || lower.includes("voice")) deducedType = "audio/webm";
-    }
-    if (deducedType) {
-      blob = new Blob([data], { type: deducedType });
-    }
-  }
-  return URL.createObjectURL(blob);
 }
 
 let isRefreshing = false;

@@ -168,6 +168,22 @@ def get_upload_root() -> Path:
 
 from app.services.storage import StorageError, get_storage_service
 
+_FILE_BLOB_DATA_COL_READY = False
+MAX_DB_BLOB_FALLBACK_BYTES = 4 * 1024 * 1024  # 4MB safety cap for DB fallback when B2 is unavailable
+
+
+async def _ensure_file_blob_data_column(db: AsyncSession) -> None:
+    """Idempotently ensures file_blobs.data BYTEA column exists in PostgreSQL."""
+    global _FILE_BLOB_DATA_COL_READY
+    if _FILE_BLOB_DATA_COL_READY:
+        return
+    try:
+        from sqlalchemy import text
+        await db.execute(text("ALTER TABLE file_blobs ADD COLUMN IF NOT EXISTS data BYTEA"))
+        _FILE_BLOB_DATA_COL_READY = True
+    except Exception as e:
+        logger.debug("file_blobs.data column check skipped: %s", e)
+
 
 async def save_file_blob(
     db: AsyncSession,
@@ -179,11 +195,8 @@ async def save_file_blob(
     """
     Persists file to persistent storage (Backblaze B2) and creates/updates
     metadata in the PostgreSQL file_blobs table.
-
-    CRITICAL RULES:
-    1. Upload directly to B2 when configured.
-    2. New files store raw bytes in B2.
-    3. Database contains only metadata: storage_backend, storage_key, file_size, etc.
+    When B2 is unavailable/fails and file <= 4MB, persists bytes in file_blobs.data
+    so images and attachments survive ephemeral container restarts on Render.
     """
     norm_path = relative_path.replace("\\", "/").lstrip("/")
     storage_service = get_storage_service()
@@ -197,13 +210,19 @@ async def save_file_blob(
         except Exception as e:
             err_msg = str(e).strip() or type(e).__name__
             logger.warning(
-                "Cloud storage upload error for path '%s': %s. Safely falling back to local disk storage.",
+                "Cloud storage upload error for path '%s': %s. Falling back to DB/local persistence.",
                 norm_path, err_msg
             )
             storage_backend = "local"
 
-    # Step 2: Record metadata in PostgreSQL
+    db_bytes: bytes | None = None
+    if storage_backend != "b2" and data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES:
+        db_bytes = data
+        storage_backend = "db"
+
+    # Step 2: Record metadata (and fallback bytes if B2 unavailable) in PostgreSQL
     try:
+        await _ensure_file_blob_data_column(db)
         existing = (
             await db.execute(select(FileBlob).where(FileBlob.file_path == norm_path))
         ).scalar_one_or_none()
@@ -213,6 +232,8 @@ async def save_file_blob(
             existing.content_type = content_type
             existing.file_name = file_name
             existing.file_size = len(data)
+            if db_bytes is not None:
+                existing.data = db_bytes
         else:
             blob = FileBlob(
                 file_path=norm_path,
@@ -221,6 +242,7 @@ async def save_file_blob(
                 content_type=content_type,
                 file_name=file_name,
                 file_size=len(data),
+                data=db_bytes,
             )
             db.add(blob)
         await db.commit()
@@ -425,12 +447,13 @@ async def resolve_submission_file_async(
         for ext in [".html", ".htm"]
     )
 
-    # If file exists on disk, verify it's not a dummy placeholder from an earlier failed run
+    # If file exists on disk, verify it's not a dummy placeholder (or 1x1 tiny PNG) from an earlier failed run
     if candidate.is_file() and candidate.stat().st_size > 0:
-        if candidate.stat().st_size < 500:
+        sz = candidate.stat().st_size
+        if sz < 500:
             try:
                 head = candidate.read_bytes()[:60]
-                if b"English Life LMS Attachment" in head:
+                if b"English Life LMS Attachment" in head or (is_img and sz <= 120):
                     candidate.unlink(missing_ok=True)
             except Exception:
                 pass
@@ -457,9 +480,10 @@ async def resolve_submission_file_async(
     except Exception as e:
         logger.warning("B2 download attempt error for key '%s': %s", clean_key, e)
 
-    # 2. Restore from legacy FileBlob if available
+    # 2. Restore from PostgreSQL FileBlob (data column OR alternate storage_key in B2)
     if db is not None:
         try:
+            await _ensure_file_blob_data_column(db)
             blob = (
                 await db.execute(
                     select(FileBlob).where(
@@ -472,13 +496,18 @@ async def resolve_submission_file_async(
                 )
             ).scalar_one_or_none()
             if blob:
-                storage_service = get_storage_service()
-                key = blob.storage_key or norm_path
-                data, _ = await storage_service.download_file(key)
-                if data and len(data) > 0:
+                if getattr(blob, "data", None):
                     candidate.parent.mkdir(parents=True, exist_ok=True)
-                    candidate.write_bytes(data)
+                    candidate.write_bytes(blob.data)
                     return candidate
+                storage_service = get_storage_service()
+                if getattr(storage_service, "is_configured", False):
+                    key = blob.storage_key or norm_path
+                    data, _ = await storage_service.download_file(key)
+                    if data and len(data) > 0:
+                        candidate.parent.mkdir(parents=True, exist_ok=True)
+                        candidate.write_bytes(data)
+                        return candidate
         except Exception:
             pass
 
@@ -759,29 +788,42 @@ async def record_file_blob(
     content_type: str | None,
     file_name: str | None,
     storage_backend: str = "b2",
+    data: bytes | None = None,
 ) -> None:
     """
     Records or updates FileBlob metadata in PostgreSQL without early commit,
     enabling it to participate in the surrounding database transaction.
+    When storage_backend != 'b2' and data <= 4MB, persists bytes in file_blobs.data
+    so uploads survive ephemeral container restarts.
     """
+    await _ensure_file_blob_data_column(db)
     norm_path = relative_path.replace("\\", "/").lstrip("/")
+    db_bytes: bytes | None = None
+    effective_backend = storage_backend
+    if effective_backend != "b2" and data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES:
+        db_bytes = data
+        effective_backend = "db"
+
     existing = (
         await db.execute(select(FileBlob).where(FileBlob.file_path == norm_path))
     ).scalar_one_or_none()
     if existing:
-        existing.storage_backend = storage_backend
+        existing.storage_backend = effective_backend
         existing.storage_key = norm_path
         existing.content_type = content_type
         existing.file_name = file_name
         existing.file_size = file_size
+        if db_bytes is not None:
+            existing.data = db_bytes
     else:
         blob = FileBlob(
             file_path=norm_path,
-            storage_backend=storage_backend,
+            storage_backend=effective_backend,
             storage_key=norm_path,
             content_type=content_type,
             file_name=file_name,
             file_size=file_size,
+            data=db_bytes,
         )
         db.add(blob)
 

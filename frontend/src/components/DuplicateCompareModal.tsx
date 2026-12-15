@@ -351,9 +351,9 @@ export default function DuplicateCompareModal({
                 ) : (
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] p-6 text-center space-y-2">
                   <ShieldCheck className="w-8 h-8 text-[#3F7A5E]" />
-                  <h4 className="text-sm font-bold text-[#1F242B]">No 100% Identical Peer Found</h4>
+                  <h4 className="text-sm font-bold text-[#1F242B]">No Matching Peer Submission Found</h4>
                   <p className="text-xs text-[#5A626A] max-w-xs">
-                    Under the strict 100%-identical duplicate rule, no matching peer submission exists. You can safely dismiss this flag below.
+                    No exact or high-similarity peer submission exists on this assignment. You can safely dismiss this flag below.
                   </p>
                 </div>
                 )}

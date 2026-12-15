@@ -805,24 +805,23 @@ export function AuthenticatedImage({
   className?: string;
   onClick?: () => void;
 }) {
-  const isDirectInline = Boolean(
-    url &&
-      (url.startsWith("blob:") ||
-        url.startsWith("data:") ||
-        (url.startsWith("http") && !url.includes("/api/")))
-  );
-  const [src, setSrc] = useState<string | null>(() => {
-    if (!url) return null;
-    if (isDirectInline) return url;
-    if (imageBlobCache.has(url)) return imageBlobCache.get(url)!;
-    return null;
-  });
-  const [loading, setLoading] = useState<boolean>(() => !isDirectInline && !imageBlobCache.has(url));
+  const resolveInitialSrc = (rawUrl: string): string | null => {
+    if (!rawUrl) return null;
+    if (rawUrl.startsWith("blob:") || rawUrl.startsWith("data:")) return rawUrl;
+    if (imageBlobCache.has(rawUrl)) return imageBlobCache.get(rawUrl)!;
+    if (rawUrl.startsWith("http") && !rawUrl.includes("/api/")) return rawUrl;
+    // Fast native <img> path: supports browser lazy-loading + HTTP disk caching with zero XHR storm
+    return getAuthenticatedImageUrl(rawUrl);
+  };
+
+  const [src, setSrc] = useState<string | null>(() => resolveInitialSrc(url));
+  const [loading, setLoading] = useState<boolean>(() => Boolean(url && !url.startsWith("blob:") && !url.startsWith("data:") && !imageBlobCache.has(url)));
   const [hasError, setHasError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
+  const fallbackAttemptRef = useRef(0);
 
   useEffect(() => {
-    let active = true;
+    fallbackAttemptRef.current = 0;
     setHasError(false);
 
     if (!url) {
@@ -831,52 +830,31 @@ export function AuthenticatedImage({
       return;
     }
 
-    if (url.startsWith("blob:") || url.startsWith("data:") || (url.startsWith("http") && !url.includes("/api/"))) {
-      setSrc(url);
-      setLoading(false);
-      return;
-    }
-
-    if (retryTick === 0 && imageBlobCache.has(url)) {
-      setSrc(imageBlobCache.get(url)!);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    fetchAuthenticatedBlobUrl(url)
-      .then((blobUrl) => {
-        if (!active) return;
-        imageBlobCache.set(url, blobUrl);
-        setSrc(blobUrl);
-        setHasError(false);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        // One silent retry after short delay before falling back to query-token URL
-        window.setTimeout(() => {
+    if (retryTick > 0) {
+      // Explicit retry or recovery: use concurrency-limited authenticated blob fetch (handles 401 refresh automatically)
+      let active = true;
+      setLoading(true);
+      fetchAuthenticatedBlobUrl(url)
+        .then((blobUrl) => {
           if (!active) return;
-          fetchAuthenticatedBlobUrl(url)
-            .then((blobUrl) => {
-              if (!active) return;
-              imageBlobCache.set(url, blobUrl);
-              setSrc(blobUrl);
-              setHasError(false);
-              setLoading(false);
-            })
-            .catch(() => {
-              if (!active) return;
-              setSrc(getAuthenticatedImageUrl(url));
-              setHasError(false);
-              setLoading(false);
-            });
-        }, 450);
-      });
+          imageBlobCache.set(url, blobUrl);
+          setSrc(blobUrl);
+          setHasError(false);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!active) return;
+          setHasError(true);
+          setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
 
-    return () => {
-      active = false;
-    };
+    const initial = resolveInitialSrc(url);
+    setSrc(initial);
+    setLoading(Boolean(initial && !initial.startsWith("blob:") && !initial.startsWith("data:")));
   }, [url, retryTick]);
 
   const handleLoad = () => {
@@ -885,22 +863,37 @@ export function AuthenticatedImage({
   };
 
   const handleError = () => {
-    if (url && !url.startsWith("blob:") && !url.startsWith("data:") && src && !src.startsWith("blob:")) {
-      fetchAuthenticatedBlobUrl(url)
-        .then((blobUrl) => {
-          imageBlobCache.set(url, blobUrl);
-          setSrc(blobUrl);
-          setHasError(false);
-          setLoading(false);
-        })
-        .catch(() => {
-          setHasError(true);
-          setLoading(false);
-        });
-    } else {
-      setHasError(true);
-      setLoading(false);
+    // Automatic silent recovery via Axios blob fetch (triggers JWT refresh if expired + concurrency queue)
+    if (
+      url &&
+      !url.startsWith("blob:") &&
+      !url.startsWith("data:") &&
+      fallbackAttemptRef.current < 2
+    ) {
+      fallbackAttemptRef.current += 1;
+      const attempt = fallbackAttemptRef.current;
+      window.setTimeout(() => {
+        fetchAuthenticatedBlobUrl(url)
+          .then((blobUrl) => {
+            imageBlobCache.set(url, blobUrl);
+            setSrc(blobUrl);
+            setHasError(false);
+            setLoading(false);
+          })
+          .catch(() => {
+            if (attempt >= 2) {
+              setHasError(true);
+              setLoading(false);
+            } else {
+              // Retry once more with refreshed token direct URL
+              setSrc(getAuthenticatedImageUrl(url));
+            }
+          });
+      }, attempt === 1 ? 150 : 900);
+      return;
     }
+    setHasError(true);
+    setLoading(false);
   };
 
   if (loading && !src) {
