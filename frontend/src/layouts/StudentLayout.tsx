@@ -21,7 +21,7 @@ import {
 import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/contexts/ThemeContext";
-import { getMyPremiumStatus, getStudentDashboard } from "@/services/lmsService";
+import { getStudentDashboard } from "@/services/lmsService";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { StudentSpinPracticeModal } from "@/components/StudentSpinPracticeModal";
 import { SubmissionCelebrationOverlay } from "@/components/SubmissionCelebrationOverlay";
@@ -77,11 +77,9 @@ export default function StudentLayout() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Load plan and current star balance
+  // Load current star balance
   useEffect(() => {
-    getMyPremiumStatus()
-      .then((s) => { setPlan(s.premium_plan); })
-      .catch(() => {});
+    setPlan("pro_vip");
     getStudentDashboard()
       .then((d) => {
         if (typeof d?.total_stars === "number") setStarBalance(d.total_stars);

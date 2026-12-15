@@ -328,9 +328,9 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
 
   if (isLoading || !src) {
     return (
-      <div className="flex items-center gap-2 p-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800">
-        <span className="w-3.5 h-3.5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs text-zinc-500">Loading audio...</span>
+      <div className="flex items-center gap-2 p-2 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9]">
+        <span className="w-3.5 h-3.5 border-2 border-[#D97736] border-t-transparent rounded-full animate-spin" />
+        <span className="text-xs text-[#5A626A]">Loading audio...</span>
       </div>
     );
   }
@@ -338,7 +338,7 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
   const effectiveDuration = duration > 0 ? duration : 0;
 
   return (
-    <div className={`p-2.5 sm:p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex flex-col gap-2 ${className || ""}`}>
+    <div className={`p-2.5 sm:p-3 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] flex flex-col gap-2 ${className || ""}`}>
       <audio
         ref={audioRef}
         preload="auto"
@@ -357,7 +357,13 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
           setIsPlaying(false);
           setCurrentTime(0);
         }}
-        onError={() => setHasError(true)}
+        onError={() => {
+          if (src && src.startsWith("blob:") && url && !url.startsWith("blob:")) {
+            setSrc(getAuthenticatedImageUrl(url));
+          } else {
+            setHasError(true);
+          }
+        }}
         src={src}
         className="hidden"
       />
@@ -368,7 +374,7 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
           type="button"
           onClick={togglePlay}
           aria-label={isPlaying ? "Pause audio" : "Play audio"}
-          className="w-9 h-9 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shrink-0 shadow-sm transition active:scale-95 cursor-pointer"
+          className="w-9 h-9 rounded-full bg-[#D97736] hover:bg-[#BF6326] text-white flex items-center justify-center shrink-0 shadow-sm transition active:scale-95 cursor-pointer"
         >
           {isPlaying ? (
             <span className="text-xs font-bold">❚❚</span>
@@ -387,14 +393,14 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
             onChange={handleSeek}
             disabled={effectiveDuration <= 0}
             aria-label="Seek audio"
-            className="w-full h-2 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-brand-600 dark:accent-brand-500"
+            className="w-full h-2 bg-[#EFEAE0] rounded-lg appearance-none cursor-pointer accent-[#D97736]"
           />
         </div>
       </div>
 
       {/* Row 2: Timestamps + Speed Pills */}
       <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#5A626A] tabular-nums">
           <span>{formatTime(currentTime)}</span>
           <span>/</span>
           <span>{effectiveDuration > 0 ? formatTime(effectiveDuration) : "—"}</span>
@@ -408,8 +414,8 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
               onClick={() => changeRate(rate)}
               className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded transition cursor-pointer ${
                 playbackRate === rate
-                  ? "bg-brand-600 text-white shadow-xs"
-                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                  ? "bg-[#D97736] text-white shadow-xs"
+                  : "bg-[#EFEAE0] text-[#5A626A] hover:bg-[#E5DEC9]"
               }`}
             >
               {rate}x
@@ -770,61 +776,79 @@ export function AuthenticatedImage({
   className?: string;
   onClick?: () => void;
 }) {
+  const isDirectInline = Boolean(
+    url &&
+      (url.startsWith("blob:") ||
+        url.startsWith("data:") ||
+        (url.startsWith("http") && !url.includes("/api/")))
+  );
   const [src, setSrc] = useState<string | null>(() => {
     if (!url) return null;
-    if (url.startsWith("blob:") || url.startsWith("data:")) return url;
-    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    if (isDirectInline) return url;
     if (imageBlobCache.has(url)) return imageBlobCache.get(url)!;
-    return getAuthenticatedImageUrl(url);
+    return null;
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(() => !isDirectInline && !imageBlobCache.has(url));
   const [hasError, setHasError] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     setHasError(false);
 
     if (!url) {
+      setSrc(null);
       setLoading(false);
       return;
     }
 
-    // Blob/data URIs or external presigned cloud URLs (B2/S3): use directly
     if (url.startsWith("blob:") || url.startsWith("data:") || (url.startsWith("http") && !url.includes("/api/"))) {
       setSrc(url);
       setLoading(false);
       return;
     }
 
-    // Check blob cache first
-    if (imageBlobCache.has(url)) {
+    if (retryTick === 0 && imageBlobCache.has(url)) {
       setSrc(imageBlobCache.get(url)!);
       setLoading(false);
       return;
     }
 
-    // For /api/ paths — eagerly fetch via authenticated blob to avoid CORS issues
-    // with cross-origin <img> tags that use ?token= query param
+    setLoading(true);
     fetchAuthenticatedBlobUrl(url)
       .then((blobUrl) => {
         if (!active) return;
         imageBlobCache.set(url, blobUrl);
         setSrc(blobUrl);
+        setHasError(false);
         setLoading(false);
       })
       .catch(() => {
         if (!active) return;
-        // Fallback: direct authenticated URL with token in query param
-        const directUrl = getAuthenticatedImageUrl(url);
-        setSrc(directUrl);
-        setLoading(false);
+        // One silent retry after short delay before falling back to query-token URL
+        window.setTimeout(() => {
+          if (!active) return;
+          fetchAuthenticatedBlobUrl(url)
+            .then((blobUrl) => {
+              if (!active) return;
+              imageBlobCache.set(url, blobUrl);
+              setSrc(blobUrl);
+              setHasError(false);
+              setLoading(false);
+            })
+            .catch(() => {
+              if (!active) return;
+              setSrc(getAuthenticatedImageUrl(url));
+              setHasError(false);
+              setLoading(false);
+            });
+        }, 450);
       });
 
     return () => {
       active = false;
     };
-  }, [url]);
+  }, [url, retryTick]);
 
   const handleLoad = () => {
     setLoading(false);
@@ -832,14 +856,13 @@ export function AuthenticatedImage({
   };
 
   const handleError = () => {
-    // If direct token URL failed, try fallback to fetchAuthenticatedBlobUrl
-    if (url && !imageBlobCache.has(url) && !url.startsWith("blob:") && !url.startsWith("data:")) {
+    if (url && !url.startsWith("blob:") && !url.startsWith("data:") && src && !src.startsWith("blob:")) {
       fetchAuthenticatedBlobUrl(url)
         .then((blobUrl) => {
           imageBlobCache.set(url, blobUrl);
           setSrc(blobUrl);
-          setLoading(false);
           setHasError(false);
+          setLoading(false);
         })
         .catch(() => {
           setHasError(true);
@@ -851,30 +874,45 @@ export function AuthenticatedImage({
     }
   };
 
+  if (loading && !src) {
+    return (
+      <div
+        className={`relative flex items-center justify-center bg-[#EFEAE0] animate-pulse rounded-lg overflow-hidden ${className}`}
+        onClick={onClick}
+      >
+        <Spinner className="h-4 w-4 text-[#D97736]" />
+      </div>
+    );
+  }
+
   if (hasError || !src) {
     return (
-      <button
-        type="button"
-        onClick={onClick}
-        title={alt || "View Photo"}
-        className={`flex flex-col items-center justify-center gap-1 bg-zinc-100/90 hover:bg-zinc-200/90 dark:bg-zinc-800/90 dark:hover:bg-zinc-700/90 text-zinc-600 dark:text-zinc-300 rounded-lg p-2 transition active:scale-95 group text-center cursor-pointer border border-zinc-200 dark:border-zinc-700 ${className}`}
+      <div
+        className={`flex flex-col items-center justify-center gap-1.5 bg-[#F7F4EE] text-[#5A626A] rounded-lg p-2 text-center border border-[#E5DEC9] ${className}`}
       >
-        <span className="text-xl group-hover:scale-110 transition-transform">🖼️</span>
-        <span className="text-[10px] font-semibold truncate max-w-full px-1">
-          {alt || "Photo"}
+        <span className="text-[11px] font-semibold truncate max-w-full px-1 text-[#1F242B]">
+          {alt || "Image unavailable"}
         </span>
-        <span className="text-[9px] text-brand-600 dark:text-brand-400 group-hover:underline">
-          🔍 Click to view
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            imageBlobCache.delete(url);
+            setRetryTick((t) => t + 1);
+          }}
+          className="px-2.5 py-1 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-[10px] font-bold transition"
+        >
+          Retry
+        </button>
+      </div>
     );
   }
 
   return (
     <div className={`relative ${className} overflow-hidden`} onClick={onClick}>
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-100 dark:bg-zinc-800 animate-pulse">
-          <Spinner className="h-4 w-4 text-zinc-400" />
+        <div className="absolute inset-0 flex items-center justify-center bg-[#EFEAE0] animate-pulse">
+          <Spinner className="h-4 w-4 text-[#D97736]" />
         </div>
       )}
       <img

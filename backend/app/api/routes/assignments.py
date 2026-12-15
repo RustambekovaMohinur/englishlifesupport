@@ -419,7 +419,34 @@ def _is_student_allowed_for_assignment(assignment: Assignment, profile: StudentP
     return True
 
 
-def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, vocab_words: list[VocabularyWord] | None = None, parent_notifs_count: int = 0) -> AssignmentOut:
+def _strip_heavy_html_for_list(raw_desc: str | None) -> str:
+    """Strips bulky embedded html_content blobs from list responses so list endpoints stay fast and cacheable."""
+    if not raw_desc or "html_content" not in raw_desc:
+        return raw_desc or ""
+    try:
+        parsed = json.loads(raw_desc)
+        if isinstance(parsed, list):
+            cleaned = []
+            changed = False
+            for blk in parsed:
+                if isinstance(blk, dict) and blk.get("html_content"):
+                    b2 = {k: v for k, v in blk.items() if k != "html_content"}
+                    b2["has_embedded_html"] = True
+                    cleaned.append(b2)
+                    changed = True
+                else:
+                    cleaned.append(blk)
+            return json.dumps(cleaned) if changed else raw_desc
+        if isinstance(parsed, dict) and parsed.get("html_content"):
+            b2 = {k: v for k, v in parsed.items() if k != "html_content"}
+            b2["has_embedded_html"] = True
+            return json.dumps(b2)
+    except Exception:
+        pass
+    return raw_desc
+
+
+def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, vocab_words: list[VocabularyWord] | None = None, parent_notifs_count: int = 0, compact_list: bool = False) -> AssignmentOut:
     vocab_items = [
         VocabWordItem(
             id=w.id,
@@ -469,7 +496,7 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
         group_id=assignment.group_id,
         group_name=group_name,
         title=assignment.title,
-        description=assignment.description,
+        description=_strip_heavy_html_for_list(assignment.description) if compact_list else assignment.description,
         deadline=assignment.deadline,
         is_hard_deadline=bool(getattr(assignment, "is_hard_deadline", False)),
         status=assignment.status.value if hasattr(assignment.status, "value") else str(assignment.status),
@@ -576,6 +603,7 @@ async def list_assignments(
                 sub_counts.get(assignment.id, 0),
                 vocab_map.get(assignment.id, []),
                 parent_notifs_count=notif_counts.get(assignment.id, 0),
+                compact_list=True,
             )
             for assignment, group_name in rows
         ]
@@ -1142,7 +1170,7 @@ async def _build_student_assignments(
             AssignmentForStudent(
                 id=assignment.id,
                 title=assignment.title,
-                description=assignment.description,
+                description=_strip_heavy_html_for_list(assignment.description),
                 deadline=assignment.deadline,
                 is_hard_deadline=bool(getattr(assignment, "is_hard_deadline", False)),
                 status=assignment.status.value if hasattr(assignment.status, "value") else str(assignment.status),

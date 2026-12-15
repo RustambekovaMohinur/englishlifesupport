@@ -15,9 +15,19 @@ import {
   ShieldCheck,
   Clock,
   Trophy,
+  Pencil,
+  Trash2,
+  X,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { listGroups, getGroupDetail, createAssignment } from "@/services/lmsService";
+import {
+  listGroups,
+  getGroupDetail,
+  createAssignment,
+  getAssignment,
+  updateAssignmentInPlace,
+  deleteAssignment,
+} from "@/services/lmsService";
 import { Group, GroupAssignmentHeader, GroupDetailOut } from "@/types";
 import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
 
@@ -86,6 +96,146 @@ export default function TeacherCompletionHubPage() {
   });
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
+
+  // Edit & Delete state for Challenges / Mocks
+  const [editingHeader, setEditingHeader] = useState<GroupAssignmentHeader | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editInstructions, setEditInstructions] = useState("");
+  const [editTimed, setEditTimed] = useState(true);
+  const [editDurationMinutes, setEditDurationMinutes] = useState(40);
+  const [editRawBlocks, setEditRawBlocks] = useState<any[]>([]);
+  const [loadingEdit, setLoadingEdit] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const openEditModal = async (header: GroupAssignmentHeader) => {
+    setEditingHeader(header);
+    setEditTitle(header.title || "");
+    try {
+      const d = new Date(header.deadline);
+      setEditDeadline(!isNaN(d.getTime()) ? d.toISOString().slice(0, 16) : "");
+    } catch {
+      setEditDeadline("");
+    }
+    setEditTimed(header.mock_timed !== false);
+    setEditDurationMinutes(header.mock_duration_minutes || 40);
+    setEditInstructions("");
+    setEditRawBlocks([]);
+    setLoadingEdit(true);
+    try {
+      const full = await getAssignment(header.id);
+      if (full?.description) {
+        try {
+          const parsed = JSON.parse(full.description);
+          const blocks = Array.isArray(parsed) ? parsed : [parsed];
+          setEditRawBlocks(blocks);
+          const promptBlock = blocks.find((b: any) => b?.id === "main_prompt" || b?.content || b?.instructions);
+          if (promptBlock) {
+            setEditInstructions(String(promptBlock.content || promptBlock.instructions || ""));
+          }
+        } catch {
+          setEditInstructions(full.description);
+        }
+      }
+    } catch {
+      // keep basic fields editable even if full description fetch fails
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingHeader || !editTitle.trim() || !editDeadline) {
+      toast.error("Nom va deadline kiriting.");
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const isChal = isChallengeHeader(editingHeader);
+      const nextBlocks: any[] =
+        editRawBlocks.length > 0
+          ? editRawBlocks.map((blk) => {
+              if (!blk || typeof blk !== "object") return blk;
+              if (blk.id === "main_prompt") {
+                return { ...blk, content: editInstructions.trim() || editTitle.trim() };
+              }
+              if (blk.type === "writing_challenge" || blk.is_challenge === true) {
+                return { ...blk, instructions: editInstructions.trim() || editTitle.trim() };
+              }
+              if (
+                blk.type === "ielts_writing_mock" ||
+                blk.type === "ielts_mock" ||
+                blk.is_mock === true ||
+                blk.is_writing_mock === true
+              ) {
+                return {
+                  ...blk,
+                  mock_timed: editTimed,
+                  mock_duration_minutes: editTimed
+                    ? Math.max(5, Math.min(180, Number(editDurationMinutes) || 40))
+                    : null,
+                  instructions: editInstructions.trim() || editTitle.trim(),
+                };
+              }
+              return blk;
+            })
+          : [
+              {
+                id: "main_prompt",
+                type: "writing",
+                subType: "text",
+                content: editInstructions.trim() || editTitle.trim(),
+              },
+              isChal
+                ? {
+                    type: "writing_challenge",
+                    is_challenge: true,
+                    instructions: editInstructions.trim() || editTitle.trim(),
+                  }
+                : {
+                    type: "ielts_mock",
+                    is_mock: true,
+                    mock_timed: editTimed,
+                    mock_duration_minutes: editTimed
+                      ? Math.max(5, Math.min(180, Number(editDurationMinutes) || 40))
+                      : null,
+                    instructions: editInstructions.trim() || editTitle.trim(),
+                  },
+            ];
+
+      const formData = new FormData();
+      formData.append("title", editTitle.trim());
+      formData.append("description", JSON.stringify(nextBlocks));
+      formData.append("deadline", new Date(editDeadline).toISOString());
+      formData.append("status", editingHeader.status || "published");
+
+      await updateAssignmentInPlace(editingHeader.id, formData);
+      toast.success("O'zgarishlar saqlandi!");
+      setEditingHeader(null);
+      if (selectedGroupId) loadDetail(selectedGroupId);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail ?? "Saqlab bo'lmadi.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteItem = async (header: GroupAssignmentHeader) => {
+    const kind = isChallengeHeader(header) ? "Challenge" : "IELTS Mock";
+    if (!window.confirm(`"${header.title}" (${kind}) ni butunlay o'chirmoqchimisiz?`)) return;
+    setDeletingId(header.id);
+    try {
+      await deleteAssignment(header.id);
+      toast.success(`${kind} o'chirildi.`);
+      if (selectedGroupId) loadDetail(selectedGroupId);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail ?? "O'chirib bo'lmadi.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const switchTab = (tab: HubTab) => {
     setActiveTab(tab);
@@ -382,7 +532,7 @@ export default function TeacherCompletionHubPage() {
                 {activeScopeAssignments.map((a) => (
                   <div
                     key={a.id}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs font-semibold text-[#1F242B]"
+                    className="inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs font-semibold text-[#1F242B]"
                   >
                     <span>{a.title}</span>
                     {activeTab === "mocks" && (
@@ -393,6 +543,29 @@ export default function TeacherCompletionHubPage() {
                           : `${a.mock_duration_minutes || 40}m`}
                       </span>
                     )}
+                    <div className="inline-flex items-center gap-1 pl-1 border-l border-[#E5DEC9]">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(a)}
+                        title="Edit"
+                        className="p-1.5 rounded-lg text-[#5A626A] hover:text-[#D97736] hover:bg-[#FFFFFF] transition"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingId === a.id}
+                        onClick={() => handleDeleteItem(a)}
+                        title="Delete"
+                        className="p-1.5 rounded-lg text-[#5A626A] hover:text-rose-600 hover:bg-rose-50 disabled:opacity-50 transition"
+                      >
+                        {deletingId === a.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -743,6 +916,138 @@ export default function TeacherCompletionHubPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Edit Challenge / Mock Modal */}
+      {editingHeader && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1F242B]/50 p-3 sm:p-4"
+          onClick={() => setEditingHeader(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5DEC9] bg-[#F7F4EE]">
+              <h3 className="text-sm sm:text-base font-bold text-[#1F242B]">
+                {isChallengeHeader(editingHeader) ? "Edit Writing Challenge" : "Edit IELTS Mock"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingHeader(null)}
+                className="p-1.5 rounded-lg text-[#5A626A] hover:bg-[#EFEAE0]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="p-5 space-y-4">
+              {loadingEdit ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#5A626A]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
+                  <span>Yuklanmoqda...</span>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="label">Title *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      className="input"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="label">Deadline *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={editDeadline}
+                      onChange={(e) => setEditDeadline(e.target.value)}
+                      className="input"
+                    />
+                  </div>
+
+                  {!isChallengeHeader(editingHeader) && (
+                    <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#1F242B]">Timer Mode</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditTimed(true)}
+                            className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border ${
+                              editTimed
+                                ? "bg-[#D97736] text-white border-[#D97736]"
+                                : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                            }`}
+                          >
+                            Timed (Locked)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditTimed(false)}
+                            className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border ${
+                              !editTimed
+                                ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
+                                : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                            }`}
+                          >
+                            Untimed
+                          </button>
+                        </div>
+                      </div>
+                      {editTimed && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-[#5A626A]">Duration (minutes):</span>
+                          <input
+                            type="number"
+                            min={5}
+                            max={180}
+                            value={editDurationMinutes}
+                            onChange={(e) => setEditDurationMinutes(Number(e.target.value) || 40)}
+                            className="w-24 min-h-[34px] px-2.5 rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] text-xs font-bold text-[#1F242B]"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="label">Prompt / Instructions</label>
+                    <textarea
+                      rows={4}
+                      value={editInstructions}
+                      onChange={(e) => setEditInstructions(e.target.value)}
+                      className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingHeader(null)}
+                      className="min-h-[40px] px-4 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs font-bold text-[#1F242B]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className="min-h-[40px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
+                    >
+                      {savingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Save Changes</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </form>
+          </div>
         </div>
       )}
 

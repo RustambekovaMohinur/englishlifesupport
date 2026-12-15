@@ -18,7 +18,6 @@ import {
 import { Logo } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { UserAvatar } from "@/components/common/UserAvatar";
-import { PlatformFeedbackFloatingTrigger } from "@/components/PlatformFeedbackModal";
 import { SpinPromptsManagerModal } from "@/components/SpinPromptsManagerModal";
 
 const sidebarNavItems = [
@@ -394,9 +393,6 @@ export default function TeacherLayout() {
           </aside>
         </div>
       )}
-
-      {/* Platform Feedback Floating Trigger */}
-      <PlatformFeedbackFloatingTrigger />
 
       {/* Global Teacher Spin Prompts Manager Modal */}
       <SpinPromptsManagerModal

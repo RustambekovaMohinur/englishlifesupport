@@ -427,13 +427,19 @@ export default function StudentDetailModal({
           if (!subDetail) return null;
           const isImg = Boolean(
             subDetail.file_url &&
-            (/\.(jpe?g|png|webp|gif|svg|bmp|heic|heif)(\?.*)?$/i.test(subDetail.file_original_name || subDetail.file_url) ||
+            (/\.(jpe?g|jfif|png|webp|gif|svg|bmp|heic|heif|avif)(\?.*)?$/i.test(subDetail.file_original_name || subDetail.file_url) ||
              (subDetail.file_content_type && subDetail.file_content_type.startsWith("image/")))
           );
+          const lowerFileName = (subDetail.file_original_name || "").toLowerCase();
           const isAud = Boolean(
             subDetail.file_url &&
-            (/\.(mp3|wav|ogg|webm|m4a|aac)(\?.*)?$/i.test(subDetail.file_original_name || subDetail.file_url) ||
-             (subDetail.file_content_type && subDetail.file_content_type.startsWith("audio/")))
+            (/\.(mp3|wav|ogg|oga|webm|m4a|aac|opus|3gp|flac|mp4)(\?.*)?$/i.test(subDetail.file_original_name || subDetail.file_url) ||
+             (subDetail.file_content_type && subDetail.file_content_type.startsWith("audio/")) ||
+             lowerFileName.includes("voice") ||
+             lowerFileName.includes("audio") ||
+             lowerFileName === "blob" ||
+             Boolean(subDetail.audio_transcript) ||
+             (!isImg && (h.title || "").toLowerCase().includes("speak")))
           );
 
           const imgList: Array<{ url: string; name?: string }> = [];
@@ -454,9 +460,9 @@ export default function StudentDetailModal({
               {/* Visual Image Grid if images are present */}
               {imgList.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                    <span className="font-semibold text-purple-600 dark:text-purple-400">🖼️ Homework Images ({imgList.length})</span>
-                    <span className="text-[11px]">Click to view full size</span>
+                  <div className="flex items-center justify-between text-xs text-[#5A626A]">
+                    <span className="font-semibold text-[#D97736]">🖼️ Homework Images ({imgList.length})</span>
+                    <span className="text-[11px]">Click photo to enlarge</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {imgList.map((im, idx) => (
@@ -466,15 +472,15 @@ export default function StudentDetailModal({
                           setLightboxImages(imgList);
                           setLightboxIndex(idx);
                         }}
-                        className="cursor-pointer group relative rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden aspect-square bg-zinc-900 shadow-2xs hover:border-purple-400 transition"
+                        className="cursor-pointer group relative rounded-xl border border-[#E5DEC9] overflow-hidden aspect-square bg-[#F7F4EE] shadow-2xs hover:border-[#D97736] transition"
                       >
                         <AuthenticatedImage
                           url={im.url}
                           alt={im.name || "Homework preview"}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[10px] text-white font-bold">
-                          View
+                        <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[10px] text-white font-bold pointer-events-none">
+                          Enlarge
                         </div>
                       </div>
                     ))}
@@ -484,8 +490,8 @@ export default function StudentDetailModal({
 
               {/* Audio Player if audio recording */}
               {isAud && subDetail.file_url && (
-                <div className="space-y-1 p-2 bg-purple-50/50 dark:bg-purple-950/20 rounded-lg border border-purple-200/60 dark:border-purple-900/40">
-                  <span className="text-[11px] font-bold uppercase text-purple-800 dark:text-purple-300">🎙️ Student Audio Recording</span>
+                <div className="space-y-1.5 p-2.5 bg-[#F7F4EE] rounded-xl border border-[#E5DEC9]">
+                  <span className="text-[11px] font-bold uppercase text-[#1F242B]">🎙️ Student Audio Recording</span>
                   <AuthenticatedAudio url={subDetail.file_url} className="w-full" />
                 </div>
               )}

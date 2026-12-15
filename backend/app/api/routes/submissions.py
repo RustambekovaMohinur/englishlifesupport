@@ -184,7 +184,7 @@ def _detect_file_mime_type(filename: str = "", default_mime: str = "") -> str:
 
 
 def _sniff_image_mime_from_path(file_path, fallback_mime: str) -> str:
-    """Detects real image/PDF MIME type from file magic bytes when extension/MIME is missing or octet-stream."""
+    """Detects real image, audio, or PDF MIME type from file magic bytes when extension/MIME is missing or octet-stream."""
     if fallback_mime and fallback_mime != "application/octet-stream" and "/" in fallback_mime:
         return fallback_mime
     try:
@@ -198,12 +198,24 @@ def _sniff_image_mime_from_path(file_path, fallback_mime: str) -> str:
             return "image/gif"
         if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP":
             return "image/webp"
+        if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+            return "audio/wav"
         if head.startswith(b"BM"):
             return "image/bmp"
         if head.startswith(b"%PDF"):
             return "application/pdf"
-        if len(head) >= 12 and head[4:8] == b"ftyp" and any(tag in head[8:16] for tag in (b"heic", b"heix", b"mif1", b"msf1", b"avif")):
-            return "image/heic"
+        if head.startswith(b"\x1a\x45\xdf\xa3"):
+            return "audio/webm"
+        if head.startswith(b"OggS"):
+            return "audio/ogg"
+        if head.startswith(b"ID3") or (len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0):
+            return "audio/mpeg"
+        if len(head) >= 12 and head[4:8] == b"ftyp":
+            brand = head[8:16]
+            if any(tag in brand for tag in (b"heic", b"heix", b"mif1", b"msf1", b"avif")):
+                return "image/heic"
+            if any(tag in brand for tag in (b"M4A", b"mp42", b"isom", b"3gp", b"qt")):
+                return "audio/mp4"
     except Exception:
         pass
     return fallback_mime or "application/octet-stream"

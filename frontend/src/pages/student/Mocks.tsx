@@ -16,7 +16,7 @@ import toast from "react-hot-toast";
 import { listMyAssignments } from "@/services/lmsService";
 import { AssignmentForStudent } from "@/types";
 
-type MockSkill = "all" | "writing" | "reading" | "listening";
+type MockSkill = "all" | "writing" | "reading" | "listening" | "speaking";
 
 function isMockAssignment(a: AssignmentForStudent): boolean {
   if (a.is_challenge === true || (a.title || "").toLowerCase().includes("challenge")) {
@@ -34,6 +34,7 @@ function isMockAssignment(a: AssignmentForStudent): boolean {
 function getMockSkill(a: AssignmentForStudent): Exclude<MockSkill, "all"> {
   if (a.sequence_track === "listening" || /\blisten/i.test(a.title)) return "listening";
   if (a.sequence_track === "reading" || /\bread|\bpassage/i.test(a.title)) return "reading";
+  if (/\bspeak|\boral|\bvoice|\bcue card/i.test(a.title)) return "speaking";
   return "writing";
 }
 
@@ -81,7 +82,7 @@ export default function StudentMocksPage() {
 
         {/* Skill filter pills */}
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          {(["all", "writing", "reading", "listening"] as MockSkill[]).map((sk) => (
+          {(["all", "writing", "reading", "listening", "speaking"] as MockSkill[]).map((sk) => (
             <button
               key={sk}
               type="button"
