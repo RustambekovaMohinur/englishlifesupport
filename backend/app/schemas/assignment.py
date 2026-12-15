@@ -131,6 +131,7 @@ class AssignmentOut(BaseModel):
     is_locked: bool = False
     is_challenge: bool = False
     is_mock: bool = False
+    lr_module_type: str | None = None
     is_writing_mock: bool = False
     mock_task_type: str | None = None
     mock_timed: bool | None = None
@@ -172,6 +173,7 @@ class AssignmentForStudent(BaseModel):
     is_locked: bool = False
     is_challenge: bool = False
     is_mock: bool = False
+    lr_module_type: str | None = None
     is_writing_mock: bool = False
     mock_task_type: str | None = None
     mock_timed: bool | None = None

@@ -19,46 +19,9 @@ import { AssignmentForStudent } from "@/types";
 type SkillTab = "all" | "listening" | "reading";
 
 function detectLRSkill(a: AssignmentForStudent): "listening" | "reading" | null {
-  if (a.is_challenge === true) return null;
-  if (a.sequence_track === "listening") return "listening";
-  if (a.sequence_track === "reading") return "reading";
-
-  const title = (a.title || "").toLowerCase();
-  const fname = (a.file_original_name || "").toLowerCase();
-
-  // Check structured JSON description blocks if present
-  try {
-    const raw = (a.description || "").trim();
-    if (raw.startsWith("[") || raw.startsWith("{")) {
-      const parsed = JSON.parse(raw);
-      const blocks = Array.isArray(parsed) ? parsed : [parsed];
-      for (const blk of blocks) {
-        if (!blk || typeof blk !== "object") continue;
-        const t = String(blk.type || "").toLowerCase();
-        if (t === "listening" || t === "listening_module") return "listening";
-        if (t === "reading" || t === "reading_module") return "reading";
-      }
-    }
-  } catch {
-    // ignore non-JSON descriptions
-  }
-
-  if (
-    title.includes("listen") ||
-    title.includes("audio") ||
-    title.includes("podcast") ||
-    /\.(mp3|wav|m4a|ogg|aac)$/i.test(fname)
-  ) {
-    return "listening";
-  }
-  if (
-    title.includes("read") ||
-    title.includes("passage") ||
-    title.includes("comprehension") ||
-    title.includes("article")
-  ) {
-    return "reading";
-  }
+  if (a.is_challenge === true || a.is_mock === true) return null;
+  if (a.lr_module_type === "listening") return "listening";
+  if (a.lr_module_type === "reading") return "reading";
   return null;
 }
 

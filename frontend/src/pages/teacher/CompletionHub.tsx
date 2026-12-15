@@ -41,20 +41,17 @@ type StatusFilter = "all" | "completed" | "not_completed";
 const COMPLETED_STATUSES = new Set(["submitted", "graded", "late", "approved", "completed"]);
 
 function isChallengeHeader(a: GroupAssignmentHeader): boolean {
-  return Boolean(a.is_challenge === true || (a.title || "").toLowerCase().includes("challenge"));
+  return a.is_challenge === true;
 }
 
 function isMockHeader(a: GroupAssignmentHeader): boolean {
-  if (isChallengeHeader(a)) return false;
-  return Boolean(a.is_mock === true || (a.title || "").toLowerCase().includes("mock"));
+  if (a.is_challenge === true || a.lr_module_type) return false;
+  return a.is_mock === true;
 }
 
-function detectLRSubSkill(title: string): "listening" | "reading" | null {
-  const t = (title || "").toLowerCase();
-  if (t.includes("listen") || t.includes("audio") || t.includes("podcast")) return "listening";
-  if (t.includes("read") || t.includes("passage") || t.includes("comprehension") || t.includes("article")) {
-    return "reading";
-  }
+function detectLRSubSkill(a: GroupAssignmentHeader): "listening" | "reading" | null {
+  if (a.lr_module_type === "listening") return "listening";
+  if (a.lr_module_type === "reading") return "reading";
   return null;
 }
 
@@ -157,11 +154,11 @@ export default function TeacherCompletionHubPage({
     if (activeSection === "mocks") {
       return all.filter(isMockHeader);
     }
-    // Listening & Reading practice modules (exclude challenges & standalone mocks)
+    // Listening & Reading Studio: strictly ONLY explicitly created Listening/Reading modules
     return all
       .filter((a) => !isChallengeHeader(a) && !isMockHeader(a))
       .filter((a) => {
-        const sub = detectLRSubSkill(a.title);
+        const sub = detectLRSubSkill(a);
         if (!sub) return false;
         if (lrFilter === "all") return true;
         return sub === lrFilter;
@@ -294,7 +291,7 @@ export default function TeacherCompletionHubPage({
           : [
               {
                 id: "main_prompt",
-                type: isChal ? "writing" : detectLRSubSkill(editTitle) || "writing",
+                type: isChal ? "writing" : detectLRSubSkill(editingHeader) || "writing",
                 subType: "text",
                 content: editInstructions.trim() || editTitle.trim(),
               },
@@ -347,30 +344,29 @@ export default function TeacherCompletionHubPage({
           : "Listening / Reading";
     if (!window.confirm(`"${header.title}" (${label}) ni butunlay o'chirmoqchimisiz?`)) return;
     setDeletingId(header.id);
-    try {
-      await deleteAssignment(header.id);
-      // Optimistically remove immediately so stale UI never lingers
+    const removeFromLocalState = () => {
       setGroupDetail((prev) =>
         prev
           ? {
               ...prev,
               assignments: (prev.assignments || []).filter((a) => a.id !== header.id),
+              students: (prev.students || []).map((st) => ({
+                ...st,
+                assignments: (st.assignments || []).filter((a) => a.assignment_id !== header.id),
+              })),
             }
           : prev
       );
+    };
+
+    try {
+      await deleteAssignment(header.id);
+      removeFromLocalState();
       toast.success(`${label} o'chirildi.`);
       if (selectedGroupId) loadDetail(selectedGroupId, true);
     } catch (err: any) {
       if (err?.response?.status === 404) {
-        // Already deleted on backend — clean up stale state silently without confusing 404 error
-        setGroupDetail((prev) =>
-          prev
-            ? {
-                ...prev,
-                assignments: (prev.assignments || []).filter((a) => a.id !== header.id),
-              }
-            : prev
-        );
+        removeFromLocalState();
         toast.success(`${label} o'chirildi.`);
         if (selectedGroupId) loadDetail(selectedGroupId, true);
       } else {
@@ -438,6 +434,8 @@ export default function TeacherCompletionHubPage({
         const lrSkill = taskCategory === "listening" ? "listening" : "reading";
         blocks.push({
           type: lrSkill === "listening" ? "listening_module" : "reading_module",
+          is_lr_module: true,
+          lr_skill: lrSkill,
           passage: newInstructions.trim() || "",
           questions: parsedQuestions,
           mock_timed: false,

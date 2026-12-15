@@ -154,6 +154,7 @@ export interface GroupAssignmentHeader {
   is_locked?: boolean;
   is_challenge?: boolean;
   is_mock?: boolean;
+  lr_module_type?: "listening" | "reading" | null;
   mock_timed?: boolean | null;
   mock_duration_minutes?: number | null;
 }
@@ -197,6 +198,7 @@ export interface StudentHistoryItem {
   is_locked?: boolean;
   is_challenge?: boolean;
   is_mock?: boolean;
+  lr_module_type?: "listening" | "reading" | null;
   is_writing_mock?: boolean;
   mock_task_type?: "task1" | "task2" | string | null;
   mock_timed?: boolean | null;
@@ -447,6 +449,7 @@ export interface AssignmentOut {
   prerequisite_id?: string | null;
   is_challenge?: boolean;
   is_mock?: boolean;
+  lr_module_type?: "listening" | "reading" | null;
   is_writing_mock?: boolean;
   mock_task_type?: "task1" | "task2" | string | null;
   mock_timed?: boolean | null;
@@ -488,6 +491,7 @@ export interface AssignmentForStudent {
   is_locked?: boolean;
   is_challenge?: boolean;
   is_mock?: boolean;
+  lr_module_type?: "listening" | "reading" | null;
   is_writing_mock?: boolean;
   mock_task_type?: "task1" | "task2" | string | null;
   mock_timed?: boolean | null;

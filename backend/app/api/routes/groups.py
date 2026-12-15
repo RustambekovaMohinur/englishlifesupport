@@ -759,6 +759,7 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
                 is_locked=bool(a.unlock_at and now_dt < as_utc(a.unlock_at)),
                 is_challenge=cat_meta["is_challenge"],
                 is_mock=cat_meta["is_mock"],
+                lr_module_type=cat_meta["lr_module_type"],
                 mock_timed=cat_meta["mock_timed"],
                 mock_duration_minutes=cat_meta["mock_duration_minutes"],
             )

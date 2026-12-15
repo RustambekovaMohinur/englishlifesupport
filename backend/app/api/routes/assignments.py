@@ -325,13 +325,15 @@ def _embed_html_in_description(description: str, html_text: str, filename: str) 
 
 def _extract_mock_meta(assignment: Assignment) -> dict:
     """
-    Extracts structured IELTS Mock and Writing Challenge metadata stored inside
-    assignment.description JSON (zero-migration safe) and/or from attached .html/.htm CDI files.
-    Strictly separates Challenge items, IELTS Mocks, and regular Assignments.
+    Extracts structured IELTS Mock, Writing Challenge, and Listening/Reading Studio metadata
+    stored explicitly inside assignment.description JSON (zero-migration safe).
+    Never guesses Challenge or Listening/Reading Studio membership from legacy title keywords
+    so old regular homework never clutters dedicated studios.
     """
     is_challenge = False
     is_mock = False
     is_writing_mock = False
+    lr_module_type: str | None = None
     task_type: str | None = None
     mock_timed: bool | None = None
     mock_duration_minutes: int | None = None
@@ -348,6 +350,10 @@ def _extract_mock_meta(assignment: Assignment) -> dict:
                 btype = str(blk.get("type") or "").lower().strip()
                 if btype == "writing_challenge" or blk.get("is_challenge") is True:
                     is_challenge = True
+                if btype == "listening_module" or (blk.get("is_lr_module") is True and str(blk.get("lr_skill") or "").lower() == "listening"):
+                    lr_module_type = "listening"
+                elif btype == "reading_module" or (blk.get("is_lr_module") is True and str(blk.get("lr_skill") or "").lower() == "reading"):
+                    lr_module_type = "reading"
                 if btype in ("ielts_writing_mock", "ielts_mock") or blk.get("is_writing_mock") is True or blk.get("is_mock") is True:
                     is_mock = True
                     if btype == "ielts_writing_mock" or blk.get("is_writing_mock") is True:
@@ -371,21 +377,19 @@ def _extract_mock_meta(assignment: Assignment) -> dict:
     title_lower = (getattr(assignment, "title", None) or "").lower()
     orig_name = (getattr(assignment, "file_original_name", None) or "").lower()
 
-    if not is_challenge and "challenge" in title_lower:
-        is_challenge = True
-
     if is_challenge:
-        # Strict separation: a Challenge item is never mixed into IELTS Mocks
+        # Strict separation: a Challenge item is never mixed into IELTS Mocks or LR Studio
+        is_mock = False
+        is_writing_mock = False
+        lr_module_type = None
+    elif lr_module_type is not None:
+        # Strict separation: an explicit Listening/Reading Studio module is not a Mock
         is_mock = False
         is_writing_mock = False
     else:
         if not is_mock and (orig_name.endswith(".html") or orig_name.endswith(".htm")):
             is_mock = True
             is_writing_mock = True
-        elif not is_mock and "mock" in title_lower:
-            is_mock = True
-            if any(k in title_lower for k in ("writing", "essay", "task 1", "task 2")):
-                is_writing_mock = True
 
     if is_mock and mock_timed is None:
         mock_timed = True
@@ -397,6 +401,7 @@ def _extract_mock_meta(assignment: Assignment) -> dict:
     return {
         "is_challenge": is_challenge,
         "is_mock": is_mock,
+        "lr_module_type": lr_module_type,
         "is_writing_mock": is_writing_mock,
         "mock_task_type": task_type,
         "mock_timed": mock_timed,
@@ -515,6 +520,7 @@ def _assignment_to_out(assignment: Assignment, group_name: str, sub_count: int, 
         is_locked=is_locked_calc,
         is_challenge=mock_meta["is_challenge"],
         is_mock=mock_meta["is_mock"],
+        lr_module_type=mock_meta["lr_module_type"],
         is_writing_mock=mock_meta["is_writing_mock"],
         mock_task_type=mock_meta["mock_task_type"],
         mock_timed=mock_meta["mock_timed"],
@@ -1194,6 +1200,7 @@ async def _build_student_assignments(
                 is_locked=is_locked,
                 is_challenge=mock_meta["is_challenge"],
                 is_mock=mock_meta["is_mock"],
+                lr_module_type=mock_meta["lr_module_type"],
                 is_writing_mock=mock_meta["is_writing_mock"],
                 mock_task_type=mock_meta["mock_task_type"],
                 mock_timed=mock_meta["mock_timed"],

@@ -241,6 +241,7 @@ class GroupAssignmentHeader(BaseModel):
     is_locked: bool = False
     is_challenge: bool = False
     is_mock: bool = False
+    lr_module_type: str | None = None
     mock_timed: bool | None = None
     mock_duration_minutes: int | None = None
 

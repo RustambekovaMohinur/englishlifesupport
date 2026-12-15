@@ -121,18 +121,19 @@ export default function StudentAssignmentsPage() {
 
   const displayedAssignments = useMemo(() => {
     const nowTime = Date.now();
-    // Strictly isolate active REGULAR assignments: exclude Challenges and standalone IELTS Mocks
+    // Strictly isolate active REGULAR assignments: exclude explicit Challenges, LR Studio modules, and standalone IELTS Mocks
     const activeOnly = assignments.filter((a) => {
       const dl = new Date(a.deadline).getTime();
       if (isNaN(dl) || dl < nowTime) return false;
-      const lowerTitle = (a.title || "").toLowerCase();
-      const isChallenge = a.is_challenge === true || lowerTitle.includes("challenge");
-      const isMock =
+      if (
+        a.is_challenge === true ||
+        Boolean(a.lr_module_type) ||
         a.is_mock === true ||
         a.is_writing_mock === true ||
-        /\.(html?)$/i.test(a.file_original_name || "") ||
-        lowerTitle.includes("mock");
-      if (isChallenge || isMock) return false;
+        /\.(html?)$/i.test(a.file_original_name || "")
+      ) {
+        return false;
+      }
       return true;
     });
 

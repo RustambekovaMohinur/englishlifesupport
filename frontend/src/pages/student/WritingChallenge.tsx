@@ -19,11 +19,7 @@ export default function StudentWritingChallengePage() {
 
   const writingTasks = useMemo(() => {
     return assignments
-      .filter((a) => {
-        if (a.is_challenge === true) return true;
-        const t = (a.title || "").toLowerCase();
-        return t.includes("challenge");
-      })
+      .filter((a) => a.is_challenge === true)
       .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
   }, [assignments]);
 

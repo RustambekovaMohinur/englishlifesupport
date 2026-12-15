@@ -19,15 +19,13 @@ import { AssignmentForStudent } from "@/types";
 type MockSkill = "all" | "writing" | "reading" | "listening" | "speaking";
 
 function isMockAssignment(a: AssignmentForStudent): boolean {
-  if (a.is_challenge === true || (a.title || "").toLowerCase().includes("challenge")) {
+  if (a.is_challenge === true || Boolean(a.lr_module_type)) {
     return false;
   }
-  const t = `${a.title} ${a.file_original_name || ""}`.toLowerCase();
   return Boolean(
-    a.is_mock ||
-      a.is_writing_mock ||
-      /\.(html?)$/i.test(a.file_original_name || "") ||
-      t.includes("mock")
+    a.is_mock === true ||
+      a.is_writing_mock === true ||
+      /\.(html?)$/i.test(a.file_original_name || "")
   );
 }
 

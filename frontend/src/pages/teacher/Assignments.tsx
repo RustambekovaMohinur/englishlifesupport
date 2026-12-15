@@ -404,8 +404,8 @@ export default function AssignmentsPage() {
 
   const filteredAssignments = useMemo(() => {
     return assignments.filter((a) => {
-      // Strictly isolate Writing Challenge items in the dedicated Challenge Hub
-      if (a.is_challenge === true || (a.title || "").toLowerCase().includes("challenge")) {
+      // Strictly isolate Writing Challenge & Listening/Reading Studio items in their dedicated pages
+      if (a.is_challenge === true || Boolean(a.lr_module_type)) {
         return false;
       }
       if (groupFilter && a.group_id !== groupFilter) return false;
