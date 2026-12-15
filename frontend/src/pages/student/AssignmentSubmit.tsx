@@ -1644,7 +1644,7 @@ export default function StudentAssignmentSubmitPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="p-3 bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-white dark:from-indigo-950/40 dark:via-purple-950/20 dark:to-zinc-900 rounded-xl border border-[#E5DEC9]/80 dark:border-indigo-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
+                    <div className="p-3 bg-[#F7F4EE] rounded-xl border border-[#E5DEC9] flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="text-xl shrink-0">🎙️</span>
                         <div className="min-w-0">
@@ -1865,25 +1865,25 @@ export default function StudentAssignmentSubmitPage() {
 
                       {/* Pinned Writing Topic or Quick-Spin Prompt Invitation */}
                       {selectedSpunPrompt ? (
-                        <div className="p-3 bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 dark:from-purple-950/30 dark:via-zinc-900 dark:to-purple-950/30 rounded-xl border border-[#E5DEC9] dark:border-purple-800 text-xs space-y-1">
+                        <div className="p-3 bg-[#FDF1E8] rounded-xl border border-[#E5DEC9] text-xs space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px] text-purple-800 dark:text-purple-300 font-mono">
+                            <span className="font-bold flex items-center gap-1.5 uppercase tracking-wide text-[11px] text-[#BF6326] font-mono">
                               <span>✍️</span> Selected Writing Topic:
                             </span>
                             <button
                               type="button"
                               onClick={() => setSelectedSpunPrompt(null)}
-                              className="text-[10px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 underline cursor-pointer"
+                              className="text-[10px] text-[#5A626A] hover:text-[#1F242B] underline cursor-pointer"
                             >
                               Clear
                             </button>
                           </div>
-                          <p className="font-semibold text-zinc-900 dark:text-white leading-relaxed">
+                          <p className="font-semibold text-[#1F242B] leading-relaxed">
                             "{selectedSpunPrompt}"
                           </p>
                         </div>
                       ) : (
-                        <div className="p-3 bg-gradient-to-r from-purple-50/80 via-indigo-50/60 to-white dark:from-purple-950/40 dark:via-indigo-950/20 dark:to-zinc-900 rounded-xl border border-[#E5DEC9]/80 dark:border-purple-800/60 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
+                        <div className="p-3 bg-[#F7F4EE] rounded-xl border border-[#E5DEC9] flex flex-wrap items-center justify-between gap-2 sm:gap-3 shadow-2xs">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="text-xl shrink-0">✍️</span>
                             <div className="min-w-0">

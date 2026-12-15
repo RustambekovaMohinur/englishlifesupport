@@ -1808,7 +1808,7 @@ function PublishBatchModal({ open, onClose, group, onSuccess }: PublishBatchModa
             type="button"
             onClick={handleConfirmPublish}
             disabled={isSubmitting}
-            className="btn-primary text-xs px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 flex items-center gap-1.5 shadow-sm"
+            className="btn-primary text-xs px-4 py-2 bg-[#D97736] hover:bg-[#BF6326] text-white flex items-center gap-1.5 shadow-sm"
           >
             {isSubmitting ? (
               <>

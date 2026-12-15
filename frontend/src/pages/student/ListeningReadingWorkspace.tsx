@@ -14,6 +14,8 @@ import {
   ZoomIn,
   ExternalLink,
   RotateCcw,
+  ArrowRight,
+  PlayCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -21,6 +23,7 @@ import {
   getSubmission,
   submitHomework,
   createStudentMistake,
+  listMyAssignments,
 } from "@/services/lmsService";
 import { AssignmentForStudent, SubmissionOut } from "@/types";
 import { AuthenticatedAudio, AuthenticatedImage, ImageLightbox } from "@/components/ui";
@@ -151,9 +154,11 @@ export default function StudentListeningReadingWorkspacePage() {
   });
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
 
-  // Mistake Bank saving state
+  // Mistake Bank saving state + Next task discovery
   const [savedMistakeIds, setSavedMistakeIds] = useState<Record<string, boolean>>({});
   const [savingMistakeId, setSavingMistakeId] = useState<string | null>(null);
+  const [savingAllMistakes, setSavingAllMistakes] = useState(false);
+  const [nextTask, setNextTask] = useState<AssignmentForStudent | null>(null);
 
   // Timer state (elapsed or countdown when timed exam)
   const [timerSeconds, setTimerSeconds] = useState<number>(0);
@@ -180,6 +185,56 @@ export default function StudentListeningReadingWorkspacePage() {
     () => (assignment ? parseLRDescription(assignment) : null),
     [assignment]
   );
+
+  // Discover next uncompleted Listening/Reading task for smooth post-submission guidance
+  useEffect(() => {
+    if (!assignment || !parsed) return;
+    listMyAssignments()
+      .then((all) => {
+        if (!Array.isArray(all)) return;
+        const candidates = all
+          .filter((a) => {
+            if (a.id === assignment.id || a.is_challenge) return false;
+            const done = Boolean(a.submission_status || a.submission_id);
+            const locked = Boolean(a.is_locked && !a.unlocked_by_teacher && !done);
+            if (done || locked) return false;
+            const t = (a.title || "").toLowerCase();
+            if (parsed.skill === "listening") {
+              return a.sequence_track === "listening" || t.includes("listen") || t.includes("audio");
+            }
+            return a.sequence_track === "reading" || t.includes("read") || t.includes("passage");
+          })
+          .sort((a, b) => (a.sequence_number ?? 999) - (b.sequence_number ?? 999));
+        setNextTask(candidates[0] || null);
+      })
+      .catch(() => {});
+  }, [assignment?.id, parsed?.skill, existingSub?.id]);
+
+  const handleSaveAllMissed = async () => {
+    if (!gradedResults || !parsed || !assignment || savingAllMistakes) return;
+    const missed = gradedResults.items.filter(
+      (it) => it.isCorrect === false && it.expected && !savedMistakeIds[it.q.id]
+    );
+    if (missed.length === 0) return;
+    setSavingAllMistakes(true);
+    try {
+      for (const it of missed) {
+        await createStudentMistake({
+          skill: parsed.skill,
+          topic: assignment.title,
+          mistake_text: `${it.q.prompt} — My answer: "${it.studentVal || "(blank)"}"`,
+          correction_text: it.expected,
+          explanation: `${parsed.skill === "listening" ? "Listening" : "Reading"} question from ${assignment.title}`,
+        });
+        setSavedMistakeIds((prev) => ({ ...prev, [it.q.id]: true }));
+      }
+      toast.success(`${missed.length} ta xato Mistake Bank ga saqlandi!`);
+    } catch {
+      toast.error("Ba'zi xatolarni saqlab bo'lmadi.");
+    } finally {
+      setSavingAllMistakes(false);
+    }
+  };
 
   const isSubmitted = Boolean(existingSub || assignment?.submission_id || assignment?.submission_status);
   const isTimedExam = Boolean(assignment?.is_mock && assignment?.mock_timed !== false);
@@ -641,6 +696,59 @@ export default function StudentListeningReadingWorkspacePage() {
             </div>
           )}
 
+          {/* Live Answered Progress & Question Navigator Pills */}
+          {parsed.questions.length > 0 && (
+            <div className="space-y-2.5">
+              {(() => {
+                const answeredCount = parsed.questions.filter((q) => Boolean((answersMap[q.id] || "").trim())).length;
+                const pct = Math.round((answeredCount / parsed.questions.length) * 100);
+                return !isSubmitted ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5A626A]">
+                      <span>Progress: {answeredCount} / {parsed.questions.length} answered</span>
+                      <span className="font-mono text-[#1F242B]">{pct}%</span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-[#EFEAE0] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#3F7A5E] transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null;
+              })()}
+
+              <div className="flex flex-wrap gap-1.5">
+                {parsed.questions.map((q, idx) => {
+                  const gradedItem = gradedResults?.items[idx];
+                  const isFilled = Boolean((answersMap[q.id] || "").trim());
+                  const pillClass = isSubmitted
+                    ? gradedItem?.isCorrect === true
+                      ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
+                      : gradedItem?.isCorrect === false
+                        ? "bg-rose-600 text-white border-rose-600"
+                        : "bg-[#EFEAE0] text-[#1F242B] border-[#E5DEC9]"
+                    : isFilled
+                      ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
+                      : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9] hover:border-[#D97736]";
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => {
+                        document.getElementById(`lr-q-${idx + 1}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }}
+                      className={`min-w-[34px] h-[34px] px-2 rounded-lg text-xs font-mono font-bold border transition ${pillClass}`}
+                      title={`Jump to Question ${idx + 1}`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Structured Questions List */}
           {parsed.questions.length > 0 ? (
             <div className="space-y-3">
@@ -652,6 +760,7 @@ export default function StudentListeningReadingWorkspacePage() {
                 return (
                   <div
                     key={q.id}
+                    id={`lr-q-${idx + 1}`}
                     className={`rounded-xl border p-3.5 space-y-2 ${
                       isRight
                         ? "border-[#C5DBCC] bg-[#EEF5F0]/50"
@@ -732,15 +841,62 @@ export default function StudentListeningReadingWorkspacePage() {
               <span>{submitting ? "Topshirilmoqda..." : "Javoblarni Topshirish"}</span>
             </button>
           ) : (
-            <div className="rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] p-3.5 text-xs font-semibold text-[#3F7A5E] flex items-center justify-between gap-2">
-              <span>Topshiriq muvaffaqiyatli yuborildi!</span>
-              <Link
-                to="/student/mistakes"
-                className="underline font-bold text-[#1F242B] inline-flex items-center gap-1"
-              >
-                <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
-                Mistake Bank
-              </Link>
+            <div className="rounded-2xl bg-[#EEF5F0] border border-[#C5DBCC] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs sm:text-sm font-bold text-[#3F7A5E]">
+                  Topshiriq muvaffaqiyatli yuborildi! Keyingi qadam:
+                </span>
+                {gradedResults && gradedResults.items.some((i) => i.isCorrect === false && i.expected && !savedMistakeIds[i.q.id]) && (
+                  <button
+                    type="button"
+                    disabled={savingAllMistakes}
+                    onClick={handleSaveAllMissed}
+                    className="min-h-[36px] px-3 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
+                    <span>{savingAllMistakes ? "Saqlanmoqda..." : "Barcha xatolarni Mistake Bank ga saqlash"}</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {assignment.has_explanation_video && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document.getElementById("lr-explanation-video")?.scrollIntoView({ behavior: "smooth", block: "center" })
+                    }
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1.5 hover:bg-[#F7F4EE]"
+                  >
+                    <PlayCircle className="w-4 h-4" />
+                    <span>Video Tahlilni Ko&apos;rish</span>
+                  </button>
+                )}
+                <Link
+                  to="/student/mistakes"
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5 hover:border-[#D97736]"
+                >
+                  <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
+                  <span>Mistake Bank</span>
+                </Link>
+                {nextTask ? (
+                  <Link
+                    to={`/student/listening-reading/${nextTask.id}`}
+                    className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <span>Keyingi: {nextTask.title.slice(0, 26)}{nextTask.title.length > 26 ? "…" : ""}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                ) : (
+                  <Link
+                    to="/student/results"
+                    className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <span>My Results</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -748,12 +904,14 @@ export default function StudentListeningReadingWorkspacePage() {
 
       {/* Post-Submission Explanation Video (Link OR Compressed Backblaze B2) */}
       {assignment.has_explanation_video && (
-        <ExplanationVideoCard
-          assignmentId={assignment.id}
-          videoName={assignment.explanation_video_name}
-          videoUrl={assignment.explanation_video_url}
-          unlocked={Boolean(isSubmitted || assignment.explanation_video_unlocked)}
-        />
+        <div id="lr-explanation-video">
+          <ExplanationVideoCard
+            assignmentId={assignment.id}
+            videoName={assignment.explanation_video_name}
+            videoUrl={assignment.explanation_video_url}
+            unlocked={Boolean(isSubmitted || assignment.explanation_video_unlocked)}
+          />
+        </div>
       )}
 
       {galleryImages.length > 0 && (

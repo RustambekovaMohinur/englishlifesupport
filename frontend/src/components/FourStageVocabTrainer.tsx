@@ -126,13 +126,57 @@ export function FourStageVocabTrainer({
     return chunks;
   }, [allWords]);
 
-  const [activeBlockIdx, setActiveBlockIdx] = useState(0);
-  const [completedBlocks, setCompletedBlocks] = useState<number[]>([]);
+  const vocabProgressKey = useMemo(
+    () => `lms_vocab_blocks_${(title || "deck").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 48)}_${allWords.length}`,
+    [title, allWords.length]
+  );
+
+  const [activeBlockIdx, setActiveBlockIdx] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem(vocabProgressKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.activeBlockIdx === "number" && parsed.activeBlockIdx >= 0) {
+          return parsed.activeBlockIdx;
+        }
+      }
+    } catch {}
+    return 0;
+  });
+  const [completedBlocks, setCompletedBlocks] = useState<number[]>(() => {
+    try {
+      const raw = localStorage.getItem(vocabProgressKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.completedBlocks)) return parsed.completedBlocks;
+      }
+    } catch {}
+    return [];
+  });
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem(vocabProgressKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const safeIdx =
+          typeof parsed?.activeBlockIdx === "number" && parsed.activeBlockIdx < Math.max(1, wordBlocks.length)
+            ? parsed.activeBlockIdx
+            : 0;
+        setActiveBlockIdx(safeIdx);
+        setCompletedBlocks(Array.isArray(parsed?.completedBlocks) ? parsed.completedBlocks : []);
+        return;
+      }
+    } catch {}
     setActiveBlockIdx(0);
     setCompletedBlocks([]);
-  }, [items]);
+  }, [vocabProgressKey, wordBlocks.length]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(vocabProgressKey, JSON.stringify({ activeBlockIdx, completedBlocks }));
+    } catch {}
+  }, [vocabProgressKey, activeBlockIdx, completedBlocks]);
 
   const words = wordBlocks[activeBlockIdx] || allWords;
 

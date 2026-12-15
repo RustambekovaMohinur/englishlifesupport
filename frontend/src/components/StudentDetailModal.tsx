@@ -318,7 +318,7 @@ export default function StudentDetailModal({
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {h.vocab_score !== null && h.vocab_score !== undefined && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-purple-100 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 font-mono">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9] font-mono">
                 📖 New Words: {h.vocab_score}% {h.vocab_attempt_count && h.vocab_attempt_count > 1 ? `(Attempt ${h.vocab_attempt_count})` : ""}
               </span>
             )}

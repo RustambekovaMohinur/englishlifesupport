@@ -368,19 +368,33 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
         className="hidden"
       />
 
-      {/* Row 1: Play/Pause + Touch-Friendly Scrub Bar */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      {/* Row 1: Play/Pause + -10s/+10s Quick Replay + Touch-Friendly Scrub Bar */}
+      <div className="flex items-center gap-2 min-w-0">
         <button
           type="button"
           onClick={togglePlay}
           aria-label={isPlaying ? "Pause audio" : "Play audio"}
-          className="w-9 h-9 rounded-full bg-[#D97736] hover:bg-[#BF6326] text-white flex items-center justify-center shrink-0 shadow-sm transition active:scale-95 cursor-pointer"
+          className="w-10 h-10 rounded-full bg-[#D97736] hover:bg-[#BF6326] text-white flex items-center justify-center shrink-0 shadow-sm transition active:scale-95 cursor-pointer"
         >
           {isPlaying ? (
             <span className="text-xs font-bold">❚❚</span>
           ) : (
             <span className="text-xs font-bold ml-0.5">▶</span>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!audioRef.current) return;
+            const next = Math.max(0, audioRef.current.currentTime - 10);
+            audioRef.current.currentTime = next;
+            setCurrentTime(next);
+          }}
+          title="Replay -10s"
+          className="px-2 py-1.5 rounded-lg bg-[#F7F4EE] hover:bg-[#EFEAE0] border border-[#E5DEC9] text-[10px] font-mono font-bold text-[#1F242B] shrink-0"
+        >
+          -10s
         </button>
 
         <div className="flex-1 min-w-0 flex items-center py-1">
@@ -396,6 +410,21 @@ export function AuthenticatedAudio({ url, className }: { url: string; className?
             className="w-full h-2 bg-[#EFEAE0] rounded-lg appearance-none cursor-pointer accent-[#D97736]"
           />
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!audioRef.current) return;
+            const maxT = effectiveDuration > 0 ? effectiveDuration : audioRef.current.currentTime + 10;
+            const next = Math.min(maxT, audioRef.current.currentTime + 10);
+            audioRef.current.currentTime = next;
+            setCurrentTime(next);
+          }}
+          title="Forward +10s"
+          className="px-2 py-1.5 rounded-lg bg-[#F7F4EE] hover:bg-[#EFEAE0] border border-[#E5DEC9] text-[10px] font-mono font-bold text-[#1F242B] shrink-0"
+        >
+          +10s
+        </button>
       </div>
 
       {/* Row 2: Timestamps + Speed Pills */}
