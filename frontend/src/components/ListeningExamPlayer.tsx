@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Headphones, Play, Clock, CheckCircle2, Lock, AlertCircle, Volume2, Loader2 } from "lucide-react";
-import { api } from "@/services/api";
+import { api, getAuthenticatedImageUrl } from "@/services/api";
 
 interface ListeningExamPlayerProps {
   assignmentId: string;
@@ -86,18 +86,39 @@ export function ListeningExamPlayer({
     const loadAudio = async () => {
       setLoadingAudio(true);
       setLoadError(null);
-      try {
-        const path = normalizeApiPath(audioUrl);
-        const res = await api.get(path, { responseType: "blob", timeout: 120000 });
-        if (!active) return;
-        const blob = res.data instanceof Blob ? res.data : new Blob([res.data], { type: "audio/mpeg" });
-        objectUrl = URL.createObjectURL(blob);
-        setBlobUrl(objectUrl);
-      } catch {
-        if (!active) return;
-        setLoadError("Audio faylni yuklab bo'lmadi. Qayta urinib ko'ring.");
-      } finally {
-        if (active) setLoadingAudio(false);
+      const path = normalizeApiPath(audioUrl);
+      const sep = path.includes("?") ? "&" : "?";
+      const streamPath = path.includes("redirect=") ? path : `${path}${sep}redirect=false`;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await api.get(streamPath, { responseType: "blob", timeout: 120000 });
+          if (!active) return;
+          const rawBlob = res.data instanceof Blob ? res.data : new Blob([res.data], { type: "audio/mpeg" });
+          const safeBlob =
+            !rawBlob.type || rawBlob.type === "application/octet-stream"
+              ? new Blob([rawBlob], { type: "audio/mpeg" })
+              : rawBlob;
+          objectUrl = URL.createObjectURL(safeBlob);
+          setBlobUrl(objectUrl);
+          if (active) setLoadingAudio(false);
+          return;
+        } catch {
+          if (attempt === 0) {
+            await new Promise((r) => window.setTimeout(r, 500));
+          }
+        }
+      }
+
+      // Final fallback: direct authenticated stream URL
+      if (active) {
+        const direct = getAuthenticatedImageUrl(audioUrl);
+        if (direct) {
+          setBlobUrl(direct);
+        } else {
+          setLoadError("Audio faylni yuklab bo'lmadi. Qayta urinib ko'ring.");
+        }
+        setLoadingAudio(false);
       }
     };
 

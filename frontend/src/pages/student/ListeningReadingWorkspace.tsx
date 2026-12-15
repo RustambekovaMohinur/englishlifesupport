@@ -1,0 +1,769 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  BookOpen,
+  Headphones,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  BookMarked,
+  Loader2,
+  Send,
+  Type,
+  ZoomIn,
+  ExternalLink,
+  RotateCcw,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import {
+  getAssignment,
+  getSubmission,
+  submitHomework,
+  createStudentMistake,
+} from "@/services/lmsService";
+import { AssignmentForStudent, SubmissionOut } from "@/types";
+import { AuthenticatedAudio, AuthenticatedImage, ImageLightbox } from "@/components/ui";
+import { ListeningExamPlayer } from "@/components/ListeningExamPlayer";
+import { ExplanationVideoCard } from "@/components/ExplanationVideoCard";
+import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
+
+interface StructuredQuestion {
+  id: string;
+  prompt: string;
+  answer?: string;
+}
+
+interface ParsedLRContent {
+  skill: "listening" | "reading";
+  passage: string;
+  instructions: string;
+  questions: StructuredQuestion[];
+  externalLink: string | null;
+}
+
+function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
+  const titleLower = (a.title || "").toLowerCase();
+  const fnameLower = (a.file_original_name || "").toLowerCase();
+  let skill: "listening" | "reading" =
+    a.sequence_track === "listening" ||
+    titleLower.includes("listen") ||
+    titleLower.includes("audio") ||
+    /\.(mp3|wav|m4a|ogg|aac)$/i.test(fnameLower)
+      ? "listening"
+      : "reading";
+
+  let passage = "";
+  let instructions = "";
+  let questions: StructuredQuestion[] = [];
+  let externalLink: string | null = null;
+
+  const raw = (a.description || "").trim();
+  if (raw.startsWith("[") || raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw);
+      const blocks = Array.isArray(parsed) ? parsed : [parsed];
+      const textParts: string[] = [];
+      for (const blk of blocks) {
+        if (!blk || typeof blk !== "object") continue;
+        const btype = String(blk.type || "").toLowerCase();
+        if (btype === "listening" || btype === "listening_module") skill = "listening";
+        if (btype === "reading" || btype === "reading_module") skill = "reading";
+        if (blk.passage && typeof blk.passage === "string") {
+          passage = blk.passage.trim();
+        }
+        if (blk.instructions && typeof blk.instructions === "string" && !instructions) {
+          instructions = blk.instructions.trim();
+        }
+        if (blk.subType === "link" && (blk.content || blk.bookLink)) {
+          externalLink = String(blk.content || blk.bookLink).trim();
+        } else if (blk.content && typeof blk.content === "string" && btype !== "ielts_writing_mock") {
+          textParts.push(blk.content.trim());
+        }
+        if (Array.isArray(blk.questions)) {
+          questions = blk.questions
+            .filter((q: any) => q && (q.prompt || q.question))
+            .map((q: any, idx: number) => ({
+              id: String(q.id || `q_${idx + 1}`),
+              prompt: String(q.prompt || q.question).trim(),
+              answer: q.answer ? String(q.answer).trim() : undefined,
+            }));
+        }
+      }
+      if (!passage && textParts.length > 0) {
+        passage = textParts.join("\n\n");
+      }
+    } catch {
+      passage = raw;
+    }
+  } else if (raw) {
+    passage = raw;
+  }
+
+  return { skill, passage, instructions, questions, externalLink };
+}
+
+function formatTimer(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+export default function StudentListeningReadingWorkspacePage() {
+  const { assignmentId } = useParams<{ assignmentId: string }>();
+  const navigate = useNavigate();
+
+  const [assignment, setAssignment] = useState<AssignmentForStudent | null>(null);
+  const [existingSub, setExistingSub] = useState<SubmissionOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Mobile pane toggle for Reading ("passage" | "questions")
+  const [mobilePane, setMobilePane] = useState<"passage" | "questions">("passage");
+  const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxIdx, setLightboxIdx] = useState(0);
+
+  // Answers state (persisted to localStorage automatically for crash safety)
+  const draftKey = `lms_lr_draft_${assignmentId || "unknown"}`;
+  const timerKey = `lms_lr_timer_${assignmentId || "unknown"}`;
+
+  const [answersMap, setAnswersMap] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.answersMap === "object") return parsed.answersMap;
+      }
+    } catch {}
+    return {};
+  });
+  const [freeResponse, setFreeResponse] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.freeResponse === "string") return parsed.freeResponse;
+      }
+    } catch {}
+    return "";
+  });
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+
+  // Mistake Bank saving state
+  const [savedMistakeIds, setSavedMistakeIds] = useState<Record<string, boolean>>({});
+  const [savingMistakeId, setSavingMistakeId] = useState<string | null>(null);
+
+  // Timer state (elapsed or countdown when timed exam)
+  const [timerSeconds, setTimerSeconds] = useState<number>(0);
+  const startedAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!assignmentId) return;
+    setLoading(true);
+    getAssignment(assignmentId)
+      .then(async (a: any) => {
+        setAssignment(a);
+        if (a?.submission_id) {
+          try {
+            const sub = await getSubmission(a.submission_id);
+            setExistingSub(sub);
+          } catch {}
+        }
+      })
+      .catch(() => toast.error("Topshiriqni yuklab bo'lmadi."))
+      .finally(() => setLoading(false));
+  }, [assignmentId]);
+
+  const parsed = useMemo(
+    () => (assignment ? parseLRDescription(assignment) : null),
+    [assignment]
+  );
+
+  const isSubmitted = Boolean(existingSub || assignment?.submission_id || assignment?.submission_status);
+  const isTimedExam = Boolean(assignment?.is_mock && assignment?.mock_timed !== false);
+  const totalExamSeconds = (assignment?.mock_duration_minutes || 30) * 60;
+
+  // Crash-proof timer persistence across reloads
+  useEffect(() => {
+    if (!assignment || isSubmitted) return;
+    let startTs = Date.now();
+    try {
+      const stored = localStorage.getItem(timerKey);
+      if (stored && Number.isFinite(Number(stored))) {
+        startTs = Number(stored);
+      } else {
+        localStorage.setItem(timerKey, String(startTs));
+      }
+    } catch {}
+    startedAtRef.current = startTs;
+
+    const tick = () => {
+      const elapsed = Math.max(0, Math.floor((Date.now() - startTs) / 1000));
+      setTimerSeconds(isTimedExam ? Math.max(0, totalExamSeconds - elapsed) : elapsed);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [assignment, isSubmitted, isTimedExam, totalExamSeconds, timerKey]);
+
+  // Crash-proof autosave to localStorage
+  useEffect(() => {
+    if (!assignmentId || isSubmitted) return;
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({ answersMap, freeResponse, updatedAt: Date.now() })
+        );
+        setLastSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      } catch {}
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [answersMap, freeResponse, assignmentId, draftKey, isSubmitted]);
+
+  // Evaluate structured answers when submitted
+  const gradedResults = useMemo(() => {
+    if (!parsed || parsed.questions.length === 0 || !isSubmitted) return null;
+    // Try extracting saved answers from existingSub.text_answer if answersMap is empty
+    const effectiveAnswers: Record<string, string> = { ...answersMap };
+    if (Object.keys(effectiveAnswers).length === 0 && existingSub?.text_answer) {
+      const lines = existingSub.text_answer.split("\n");
+      lines.forEach((ln, idx) => {
+        const m = ln.match(/^Q(\d+)[^:]*:\s*(.*)$/i);
+        if (m) {
+          const qObj = parsed.questions[Number(m[1]) - 1];
+          if (qObj) effectiveAnswers[qObj.id] = m[2].trim();
+        } else if (parsed.questions[idx] && !effectiveAnswers[parsed.questions[idx].id]) {
+          effectiveAnswers[parsed.questions[idx].id] = ln.trim();
+        }
+      });
+    }
+
+    const withKey = parsed.questions.filter((q) => Boolean(q.answer));
+    const items = parsed.questions.map((q, idx) => {
+      const studentVal = (effectiveAnswers[q.id] || "").trim();
+      const expected = (q.answer || "").trim();
+      const isCorrect = expected
+        ? studentVal.toLowerCase() === expected.toLowerCase()
+        : null;
+      return { index: idx + 1, q, studentVal, expected, isCorrect };
+    });
+    const correctCount = items.filter((i) => i.isCorrect === true).length;
+    return { items, totalWithKey: withKey.length, correctCount };
+  }, [parsed, isSubmitted, answersMap, existingSub]);
+
+  const handleSaveMistake = async (
+    key: string,
+    prompt: string,
+    wrongAnswer: string,
+    correctAnswer: string
+  ) => {
+    if (!parsed || !assignment || savingMistakeId) return;
+    setSavingMistakeId(key);
+    try {
+      await createStudentMistake({
+        skill: parsed.skill,
+        topic: assignment.title,
+        mistake_text: `${prompt} — My answer: "${wrongAnswer || "(blank)"}"`,
+        correction_text: correctAnswer,
+        explanation: `${parsed.skill === "listening" ? "Listening" : "Reading"} question from ${assignment.title}`,
+      });
+      setSavedMistakeIds((prev) => ({ ...prev, [key]: true }));
+      toast.success("Mistake Bank ga saqlandi!");
+    } catch {
+      toast.error("Mistake Bank ga saqlab bo'lmadi.");
+    } finally {
+      setSavingMistakeId(null);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!assignment || !parsed || submitting) return;
+    let compiledText = "";
+    if (parsed.questions.length > 0) {
+      const lines = parsed.questions.map((q, idx) => {
+        const val = (answersMap[q.id] || "").trim();
+        return `Q${idx + 1}. ${q.prompt}: ${val || "(no answer)"}`;
+      });
+      if (freeResponse.trim()) {
+        lines.push("", `Notes: ${freeResponse.trim()}`);
+      }
+      compiledText = lines.join("\n");
+    } else {
+      compiledText = freeResponse.trim();
+    }
+
+    if (!compiledText || compiledText.length < 2) {
+      toast.error("Iltimos, javoblaringizni kiriting.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const sub = await submitHomework(assignment.id, compiledText);
+      setExistingSub(sub);
+      setAssignment((prev) =>
+        prev
+          ? {
+              ...prev,
+              submission_id: sub.id,
+              submission_status: sub.status as any,
+              explanation_video_unlocked: prev.has_explanation_video,
+            }
+          : prev
+      );
+      try {
+        localStorage.removeItem(draftKey);
+        localStorage.removeItem(timerKey);
+      } catch {}
+      triggerSubmissionCelebration({
+        stars: 10,
+        title: `${parsed.skill === "listening" ? "Listening" : "Reading"} topshirildi!`,
+        subtitle: assignment.has_explanation_video
+          ? "Endi pastdagi Video Tahlilni ko'rishingiz mumkin."
+          : "Ajoyib natija! Javoblaringiz saqlandi.",
+      });
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail ?? "Topshirib bo'lmadi. Qayta urinib ko'ring.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-20 text-sm text-[#5A626A]">
+        <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
+        <span>Workspace yuklanmoqda...</span>
+      </div>
+    );
+  }
+
+  if (!assignment || !parsed) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-3">
+        <p className="text-sm font-bold text-[#1F242B]">Topshiriq topilmadi</p>
+        <Link
+          to="/student/listening-reading"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D97736] text-white text-xs font-bold"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Listening &amp; Reading ga qaytish
+        </Link>
+      </div>
+    );
+  }
+
+  const isAudioAttachment = Boolean(
+    assignment.file_url &&
+      (parsed.skill === "listening" ||
+        /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(assignment.file_original_name || ""))
+  );
+  const isImageAttachment = Boolean(
+    assignment.file_url &&
+      /\.(jpe?g|png|webp|gif|bmp)$/i.test(assignment.file_original_name || "")
+  );
+  const galleryImages: Array<{ url: string; name?: string }> = [
+    ...(isImageAttachment && assignment.file_url
+      ? [{ url: assignment.file_url, name: assignment.file_original_name || "Worksheet" }]
+      : []),
+    ...(assignment.images || []).map((im) => ({
+      url: `/api/v1/assignments/${assignment.id}/images/${im.id}`,
+      name: im.original_name,
+    })),
+  ];
+
+  const proseSizeClass =
+    fontSize === "sm"
+      ? "text-sm leading-relaxed"
+      : fontSize === "lg"
+        ? "text-lg leading-loose"
+        : "text-base leading-relaxed";
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-5 pb-10">
+      {/* Top Sticky Bar */}
+      <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate("/student/listening-reading")}
+            className="min-h-[40px] min-w-[40px] rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] flex items-center justify-center text-[#1F242B] shrink-0"
+            title="Orqaga"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9] uppercase">
+                {parsed.skill === "listening" ? (
+                  <Headphones className="w-3 h-3" />
+                ) : (
+                  <BookOpen className="w-3 h-3" />
+                )}
+                {parsed.skill}
+              </span>
+              {isSubmitted && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Topshirilgan
+                </span>
+              )}
+            </div>
+            <h1 className="text-base sm:text-xl font-bold text-[#1F242B] truncate mt-0.5">
+              {assignment.title}
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {!isSubmitted && (
+            <div
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold ${
+                isTimedExam
+                  ? "bg-[#FDF1E8] border-[#D97736]/40 text-[#BF6326]"
+                  : "bg-[#F7F4EE] border-[#E5DEC9] text-[#1F242B]"
+              }`}
+              title={isTimedExam ? "Locked Exam Timer" : "Practice Elapsed Time"}
+            >
+              <Clock className="w-3.5 h-3.5 text-[#D97736]" />
+              <span>{formatTimer(timerSeconds)}</span>
+            </div>
+          )}
+
+          {lastSavedAt && !isSubmitted && (
+            <span className="text-[11px] text-[#5A626A] hidden sm:inline">
+              Autosaved {lastSavedAt}
+            </span>
+          )}
+
+          <Link
+            to={`/student/assignments/${assignment.id}/submit`}
+            className="min-h-[38px] px-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-xs font-semibold text-[#1F242B] inline-flex items-center gap-1.5"
+            title="Rasm/Canvas yoki fayl yuklash oynasini ochish"
+          >
+            <span>Photo / Canvas Mode</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      {/* LISTENING AUDIO BAR (Always visible at top for Listening tasks) */}
+      {isAudioAttachment && assignment.file_url && (
+        <div>
+          {isTimedExam ? (
+            <ListeningExamPlayer
+              assignmentId={assignment.id}
+              audioUrl={assignment.file_url}
+              fileName={assignment.file_original_name}
+              isAlreadySubmitted={isSubmitted}
+            />
+          ) : (
+            <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Headphones className="w-4 h-4 text-[#D97736]" />
+                  <span className="text-xs sm:text-sm font-bold text-[#1F242B]">
+                    Listening Practice Audio
+                  </span>
+                </div>
+                <span className="text-[11px] font-semibold text-[#5A626A]">
+                  {assignment.file_original_name || "Audio track"}
+                </span>
+              </div>
+              <AuthenticatedAudio url={assignment.file_url} className="w-full" />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Mobile Passage / Questions Toggle for Reading */}
+      {parsed.skill === "reading" && (
+        <div className="grid grid-cols-2 gap-2 lg:hidden sticky top-2 z-20 bg-[#F7F4EE]/95 py-1">
+          <button
+            type="button"
+            onClick={() => setMobilePane("passage")}
+            className={`min-h-[44px] rounded-xl text-xs font-bold border transition ${
+              mobilePane === "passage"
+                ? "bg-[#D97736] text-white border-[#D97736]"
+                : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+            }`}
+          >
+            📖 Reading Passage
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane("questions")}
+            className={`min-h-[44px] rounded-xl text-xs font-bold border transition ${
+              mobilePane === "questions"
+                ? "bg-[#D97736] text-white border-[#D97736]"
+                : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+            }`}
+          >
+            ✍️ Questions ({parsed.questions.length || 1})
+          </button>
+        </div>
+      )}
+
+      {/* MAIN WORKSPACE: Split on Desktop, Focused Stack/Toggle on Mobile */}
+      <div
+        className={`grid grid-cols-1 ${
+          parsed.skill === "reading" ? "lg:grid-cols-12" : "lg:grid-cols-1"
+        } gap-5 items-start`}
+      >
+        {/* LEFT PANE: Reading Passage / Material / Images */}
+        {(parsed.skill === "reading" || parsed.passage || galleryImages.length > 0) && (
+          <div
+            className={`${
+              parsed.skill === "reading" ? "lg:col-span-7" : ""
+            } ${parsed.skill === "reading" && mobilePane !== "passage" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-4`}
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
+                {parsed.skill === "reading" ? "Reading Passage & Instructions" : "Task Instructions & Transcript Notes"}
+              </span>
+              <div className="flex items-center gap-1">
+                <Type className="w-3.5 h-3.5 text-[#5A626A] mr-1" />
+                {(["sm", "base", "lg"] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setFontSize(sz)}
+                    className={`min-h-[32px] px-2 rounded-lg text-[11px] font-bold border transition ${
+                      fontSize === sz
+                        ? "bg-[#D97736] text-white border-[#D97736]"
+                        : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+                    }`}
+                  >
+                    {sz === "sm" ? "A-" : sz === "base" ? "A" : "A+"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {parsed.instructions && parsed.instructions !== parsed.passage && (
+              <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-3.5 text-xs sm:text-sm text-[#1F242B]">
+                {parsed.instructions}
+              </div>
+            )}
+
+            {parsed.passage && (
+              <div className={`text-[#1F242B] whitespace-pre-wrap font-serif sm:font-sans ${proseSizeClass}`}>
+                {parsed.passage}
+              </div>
+            )}
+
+            {galleryImages.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <p className="text-xs font-bold text-[#5A626A] uppercase">
+                  Attached Worksheet Images ({galleryImages.length})
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {galleryImages.map((im, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => {
+                        setLightboxIdx(idx);
+                        setLightboxOpen(true);
+                      }}
+                      className="relative group rounded-xl overflow-hidden border border-[#E5DEC9] bg-[#F7F4EE] cursor-pointer aspect-[4/3]"
+                    >
+                      <AuthenticatedImage
+                        url={im.url}
+                        alt={im.name || `Page ${idx + 1}`}
+                        className="w-full h-full object-contain"
+                      />
+                      <div className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-[#1F242B]/75 text-white text-[11px] font-semibold inline-flex items-center gap-1">
+                        <ZoomIn className="w-3.5 h-3.5" />
+                        Zoom
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {parsed.externalLink && (
+              <a
+                href={parsed.externalLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D97736] hover:underline"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open Attached Resource Link
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* RIGHT PANE: Questions & Answer Sheet */}
+        <div
+          className={`${
+            parsed.skill === "reading" ? "lg:col-span-5 lg:sticky lg:top-4" : ""
+          } ${parsed.skill === "reading" && mobilePane !== "questions" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-4`}
+        >
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
+            <h2 className="text-sm sm:text-base font-bold text-[#1F242B]">
+              {parsed.questions.length > 0
+                ? `Questions (${parsed.questions.length})`
+                : "Your Answers"}
+            </h2>
+            {!isSubmitted && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAnswersMap({});
+                  setFreeResponse("");
+                }}
+                className="text-[11px] font-semibold text-[#5A626A] hover:text-[#1F242B] inline-flex items-center gap-1"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Clear
+              </button>
+            )}
+          </div>
+
+          {/* Auto-Graded Summary Banner after Submission */}
+          {isSubmitted && gradedResults && gradedResults.totalWithKey > 0 && (
+            <div className="rounded-xl border border-[#C5DBCC] bg-[#EEF5F0] p-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase text-[#3F7A5E]">Auto-Check Result</p>
+                <p className="text-lg font-bold text-[#1F242B]">
+                  {gradedResults.correctCount} / {gradedResults.totalWithKey} correct
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E]">
+                {Math.round((gradedResults.correctCount / gradedResults.totalWithKey) * 100)}%
+              </span>
+            </div>
+          )}
+
+          {/* Structured Questions List */}
+          {parsed.questions.length > 0 ? (
+            <div className="space-y-3">
+              {parsed.questions.map((q, idx) => {
+                const gradedItem = gradedResults?.items[idx];
+                const isWrong = gradedItem?.isCorrect === false;
+                const isRight = gradedItem?.isCorrect === true;
+
+                return (
+                  <div
+                    key={q.id}
+                    className={`rounded-xl border p-3.5 space-y-2 ${
+                      isRight
+                        ? "border-[#C5DBCC] bg-[#EEF5F0]/50"
+                        : isWrong
+                          ? "border-rose-300 bg-rose-50/50"
+                          : "border-[#E5DEC9] bg-[#F7F4EE]/60"
+                    }`}
+                  >
+                    <p className="text-xs sm:text-sm font-semibold text-[#1F242B] leading-snug">
+                      <span className="font-mono text-[#D97736] mr-1.5">Q{idx + 1}.</span>
+                      {q.prompt}
+                    </p>
+                    <input
+                      type="text"
+                      disabled={isSubmitted}
+                      value={isSubmitted && gradedItem ? gradedItem.studentVal : answersMap[q.id] || ""}
+                      onChange={(e) =>
+                        setAnswersMap((prev) => ({ ...prev, [q.id]: e.target.value }))
+                      }
+                      placeholder="Javobingizni yozing..."
+                      className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736] disabled:bg-[#F7F4EE]"
+                    />
+
+                    {isSubmitted && isRight && (
+                      <p className="text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        To&apos;g&apos;ri!
+                      </p>
+                    )}
+
+                    {isSubmitted && isWrong && gradedItem?.expected && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <p className="text-xs font-bold text-rose-700 inline-flex items-center gap-1">
+                          <XCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>To&apos;g&apos;ri javob: {gradedItem.expected}</span>
+                        </p>
+                        <button
+                          type="button"
+                          disabled={Boolean(savedMistakeIds[q.id]) || savingMistakeId === q.id}
+                          onClick={() =>
+                            handleSaveMistake(q.id, q.prompt, gradedItem.studentVal, gradedItem.expected)
+                          }
+                          className="min-h-[34px] px-2.5 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-[11px] font-bold text-[#1F242B] inline-flex items-center gap-1 disabled:opacity-60"
+                        >
+                          <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
+                          <span>{savedMistakeIds[q.id] ? "Saqlandi ✓" : "Save to Mistake Bank"}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-[#5A626A] block">
+                Javoblaringizni raqamlab yozing (masalan: 1. True, 2. False, 3. ...):
+              </label>
+              <textarea
+                rows={10}
+                disabled={isSubmitted}
+                value={isSubmitted && existingSub?.text_answer ? existingSub.text_answer : freeResponse}
+                onChange={(e) => setFreeResponse(e.target.value)}
+                placeholder={"1. ...\n2. ...\n3. ..."}
+                className="w-full p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736] leading-relaxed disabled:bg-[#F7F4EE]"
+              />
+            </div>
+          )}
+
+          {!isSubmitted ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleSubmit}
+              className="w-full min-h-[48px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition"
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>{submitting ? "Topshirilmoqda..." : "Javoblarni Topshirish"}</span>
+            </button>
+          ) : (
+            <div className="rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] p-3.5 text-xs font-semibold text-[#3F7A5E] flex items-center justify-between gap-2">
+              <span>Topshiriq muvaffaqiyatli yuborildi!</span>
+              <Link
+                to="/student/mistakes"
+                className="underline font-bold text-[#1F242B] inline-flex items-center gap-1"
+              >
+                <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
+                Mistake Bank
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Post-Submission Explanation Video (Link OR Compressed Backblaze B2) */}
+      {assignment.has_explanation_video && (
+        <ExplanationVideoCard
+          assignmentId={assignment.id}
+          videoName={assignment.explanation_video_name}
+          videoUrl={assignment.explanation_video_url}
+          unlocked={Boolean(isSubmitted || assignment.explanation_video_unlocked)}
+        />
+      )}
+
+      {galleryImages.length > 0 && (
+        <ImageLightbox
+          isOpen={lightboxOpen}
+          images={galleryImages}
+          initialIndex={lightboxIdx}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

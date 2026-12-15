@@ -47,6 +47,8 @@ const StudentMistakeBankPage = lazy(() => import("@/pages/student/MistakeBank"))
 const StudentFeedbackPage = lazy(() => import("@/pages/student/Feedback"));
 const StudentWritingChallengePage = lazy(() => import("@/pages/student/WritingChallenge"));
 const StudentMocksPage = lazy(() => import("@/pages/student/Mocks"));
+const StudentListeningReadingPage = lazy(() => import("@/pages/student/ListeningReading"));
+const StudentListeningReadingWorkspacePage = lazy(() => import("@/pages/student/ListeningReadingWorkspace"));
 const ParentPortalPage = lazy(() => import("@/pages/student/ParentPortal"));
 
 function RootRedirect() {
@@ -98,6 +100,8 @@ export default function App() {
             <Route path="/student" element={<StudentLayout />}>
               <Route index element={<StudentDashboardPage />} />
               <Route path="assignments" element={<StudentAssignmentsPage />} />
+              <Route path="listening-reading" element={<StudentListeningReadingPage />} />
+              <Route path="listening-reading/:assignmentId" element={<StudentListeningReadingWorkspacePage />} />
               <Route path="mocks" element={<StudentMocksPage />} />
               <Route path="past-deadlines" element={<StudentPastDeadlinesPage />} />
               <Route path="assignments/:assignmentId/submit" element={<StudentAssignmentSubmitPage />} />

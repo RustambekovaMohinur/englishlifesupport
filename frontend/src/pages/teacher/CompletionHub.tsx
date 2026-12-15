@@ -27,6 +27,8 @@ import {
   getAssignment,
   updateAssignmentInPlace,
   deleteAssignment,
+  setAssignmentExplanationVideoLink,
+  uploadAssignmentExplanationVideo,
 } from "@/services/lmsService";
 import { Group, GroupAssignmentHeader, GroupDetailOut } from "@/types";
 import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
@@ -34,7 +36,7 @@ import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
 type SkillKey = "all" | "writing" | "reading" | "listening" | "speaking";
 type StatusFilter = "all" | "completed" | "not_completed";
 type HubTab = "challenges" | "mocks" | "skills" | "create";
-type CreateMode = "challenge" | "mock";
+type CreateMode = "challenge" | "mock" | "lr_practice";
 
 const COMPLETED_STATUSES = new Set(["submitted", "graded", "late", "approved", "completed"]);
 
@@ -95,6 +97,9 @@ export default function TeacherCompletionHubPage() {
     return d.toISOString().slice(0, 16);
   });
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [lrQuestionsText, setLrQuestionsText] = useState("");
+  const [lrVideoLink, setLrVideoLink] = useState("");
+  const [lrVideoFile, setLrVideoFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
 
   // Edit & Delete state for Challenges / Mocks
@@ -362,11 +367,33 @@ export default function TeacherCompletionHubPage() {
         },
       ];
 
+      const parsedQuestions = lrQuestionsText
+        .split(/\r?\n/)
+        .map((ln) => ln.trim())
+        .filter(Boolean)
+        .map((ln, idx) => {
+          const [qPart, aPart] = ln.split("|").map((p) => p.trim());
+          return {
+            id: `q_${idx + 1}`,
+            prompt: qPart,
+            ...(aPart ? { answer: aPart } : {}),
+          };
+        })
+        .filter((q) => Boolean(q.prompt));
+
       if (createMode === "challenge") {
         blocks.push({
           type: "writing_challenge",
           is_challenge: true,
           instructions: newInstructions.trim() || finalTitle,
+        });
+      } else if (createMode === "lr_practice") {
+        const lrSkill = taskCategory === "listening" ? "listening" : "reading";
+        blocks.push({
+          type: lrSkill === "listening" ? "listening_module" : "reading_module",
+          passage: newInstructions.trim() || "",
+          questions: parsedQuestions,
+          mock_timed: false,
         });
       } else {
         blocks.push({
@@ -378,6 +405,7 @@ export default function TeacherCompletionHubPage() {
             ? Math.max(5, Math.min(180, Number(mockDurationMinutes) || 40))
             : null,
           instructions: newInstructions.trim() || finalTitle,
+          ...(parsedQuestions.length > 0 ? { questions: parsedQuestions } : {}),
         });
       }
 
@@ -388,17 +416,46 @@ export default function TeacherCompletionHubPage() {
         formData.append("file", attachedFile);
       }
 
-      await createAssignment(formData);
+      const created = await createAssignment(formData);
+
+      // Optional post-submission explanation video (link or compressed Backblaze B2 upload)
+      if (created?.id) {
+        if (lrVideoFile) {
+          try {
+            await uploadAssignmentExplanationVideo(created.id, lrVideoFile);
+          } catch {
+            toast.error("Topshiriq yaratildi, lekin video tahlil yuklanmadi.");
+          }
+        } else if (lrVideoLink.trim()) {
+          try {
+            await setAssignmentExplanationVideoLink(created.id, lrVideoLink.trim(), "Explanation Video");
+          } catch {
+            toast.error("Topshiriq yaratildi, lekin video havolasi saqlanmadi.");
+          }
+        }
+      }
+
       toast.success(
         createMode === "challenge"
           ? "Writing Challenge muvaffaqiyatli yaratildi!"
-          : "IELTS Mock muvaffaqiyatli yaratildi!"
+          : createMode === "lr_practice"
+            ? "Listening / Reading Practice muvaffaqiyatli yaratildi!"
+            : "IELTS Mock muvaffaqiyatli yaratildi!"
       );
       setNewTitle("");
       setNewInstructions("");
+      setLrQuestionsText("");
+      setLrVideoLink("");
+      setLrVideoFile(null);
       setAttachedFile(null);
       loadDetail(selectedGroupId);
-      switchTab(createMode === "challenge" ? "challenges" : "mocks");
+      switchTab(
+        createMode === "challenge"
+          ? "challenges"
+          : createMode === "lr_practice"
+            ? "skills"
+            : "mocks"
+      );
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "Yaratib bo'lmadi.");
     } finally {
@@ -722,8 +779,23 @@ export default function TeacherCompletionHubPage() {
             </button>
           </div>
 
-          {/* Strict Mode Toggle: Writing Challenge vs IELTS Mock */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* Strict Mode Toggle: Writing Challenge vs Listening/Reading Practice vs IELTS Mock */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCreateMode("lr_practice");
+                setTaskCategory("reading");
+              }}
+              className={`min-h-[48px] px-4 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
+                createMode === "lr_practice"
+                  ? "bg-[#D97736] text-white border-[#D97736]"
+                  : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+              }`}
+            >
+              <Headphones className="w-4 h-4 shrink-0" />
+              <span>Listening / Reading Practice</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -754,6 +826,31 @@ export default function TeacherCompletionHubPage() {
           </div>
 
           <form onSubmit={handleQuickCreate} className="space-y-4">
+            {createMode === "lr_practice" && (
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { key: "reading" as const, label: "Reading Passage & Questions", icon: BookOpen },
+                  { key: "listening" as const, label: "Listening Audio & Questions", icon: Headphones },
+                ].map((cat) => {
+                  const Icon = cat.icon;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => setTaskCategory(cat.key)}
+                      className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                        taskCategory === cat.key
+                          ? "bg-[#1F242B] text-white border-[#1F242B]"
+                          : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {createMode === "mock" && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
@@ -878,15 +975,67 @@ export default function TeacherCompletionHubPage() {
             )}
 
             <div>
-              <label className="label">Prompt / Instructions</label>
+              <label className="label">
+                {createMode === "lr_practice" && taskCategory === "reading"
+                  ? "Reading Passage Text"
+                  : "Prompt / Instructions"}
+              </label>
               <textarea
-                rows={4}
+                rows={createMode === "lr_practice" ? 6 : 4}
                 value={newInstructions}
                 onChange={(e) => setNewInstructions(e.target.value)}
-                placeholder="Write the question prompt or instructions here..."
+                placeholder={
+                  createMode === "lr_practice" && taskCategory === "reading"
+                    ? "Paste the full Reading passage here..."
+                    : "Write the question prompt or instructions here..."
+                }
                 className="w-full p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
               />
             </div>
+
+            {(createMode === "lr_practice" || (createMode === "mock" && (taskCategory === "reading" || taskCategory === "listening"))) && (
+              <>
+                <div>
+                  <label className="label">
+                    Interactive Questions &amp; Answer Key (optional — 1 per line: Question | Correct Answer)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={lrQuestionsText}
+                    onChange={(e) => setLrQuestionsText(e.target.value)}
+                    placeholder={"The main cause of the migration was ______. | economic opportunity\nTrue or False: The project started in 2015. | False"}
+                    className="w-full p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-xs sm:text-sm text-[#1F242B] font-mono focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
+                  <p className="text-xs font-bold text-[#1F242B]">
+                    Post-Submission Explanation Video (Optional — Unlocks ONLY after student submits)
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="url"
+                      value={lrVideoLink}
+                      onChange={(e) => setLrVideoLink(e.target.value)}
+                      placeholder="Paste Video Link (YouTube / Vimeo / Loom)..."
+                      className="input"
+                    />
+                    <label className="min-h-[44px] px-3.5 rounded-xl border border-dashed border-[#E5DEC9] bg-[#FFFFFF] hover:bg-[#EFEAE0] flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#1F242B] truncate">
+                      <FileUp className="w-4 h-4 text-[#D97736] shrink-0" />
+                      <span className="truncate">
+                        {lrVideoFile ? lrVideoFile.name : "Or Upload Video (Compressed to B2)"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={(e) => setLrVideoFile(e.target.files?.[0] || null)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div>
               <label className="label">Attach Test File (HTML, Audio MP3/M4A, PDF, or Worksheet Image)</label>
@@ -911,7 +1060,11 @@ export default function TeacherCompletionHubPage() {
               >
                 {creating && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>
-                  {createMode === "challenge" ? "Publish Challenge" : "Publish IELTS Mock"}
+                  {createMode === "challenge"
+                    ? "Publish Challenge"
+                    : createMode === "lr_practice"
+                      ? "Publish Listening / Reading Module"
+                      : "Publish IELTS Mock"}
                 </span>
               </button>
             </div>
