@@ -86,7 +86,9 @@ export function InteractiveWorksheetCanvas({
       setLoadError(null);
       try {
         const path = normalizeApiPath(imageUrl);
-        const res = await api.get(path, { responseType: "blob", timeout: 60000 });
+        const sep = path.includes("?") ? "&" : "?";
+        const streamPath = path.includes("redirect=") ? path : `${path}${sep}redirect=false`;
+        const res = await api.get(streamPath, { responseType: "blob", timeout: 60000 });
         if (!active) return;
         const blob = res.data instanceof Blob ? res.data : new Blob([res.data]);
         objUrl = URL.createObjectURL(blob);
@@ -102,17 +104,17 @@ export function InteractiveWorksheetCanvas({
             canvas.height = Math.max(300, Math.round(img.naturalHeight * scale));
           }
           setLoading(false);
-          redrawAll([]);
+          requestAnimationFrame(() => redrawAll([]));
         };
         img.onerror = () => {
           if (!active) return;
-          setLoadError("Worksheet rasmini ochib bo'lmadi.");
+          setLoadError("Could not open worksheet image.");
           setLoading(false);
         };
         img.src = objUrl;
       } catch {
         if (!active) return;
-        setLoadError("Worksheet yuklanmadi.");
+        setLoadError("Could not load worksheet image. Please try again.");
         setLoading(false);
       }
     };
@@ -266,14 +268,14 @@ export function InteractiveWorksheetCanvas({
     canvas.toBlob(
       (blob) => {
         if (!blob) {
-          toast.error("Worksheet rasmini eksport qilib bo'lmadi.");
+          toast.error("Could not export annotated worksheet.");
           return;
         }
         const safeBase = (imageName || "worksheet").replace(/\.[^.]+$/, "");
         const file = new File([blob], `${safeBase}_completed.png`, { type: "image/png" });
         onAttachCanvasImage(file);
         setAttachedOnce(true);
-        toast.success("Chizilgan worksheet topshiriqqa biriktirildi!");
+        toast.success("Annotated worksheet attached to your submission!");
       },
       "image/png",
       0.92
@@ -288,7 +290,7 @@ export function InteractiveWorksheetCanvas({
             Interactive Worksheet Canvas
           </h4>
           <p className="text-xs text-[#5A626A]">
-            Varaqni yuklab olmasdan ustiga to'g'ridan-to'g'ri yozing, belgilang va topshiring.
+            Draw, highlight, or add text directly on the worksheet and attach it to your submission.
           </p>
         </div>
         <button
@@ -298,7 +300,7 @@ export function InteractiveWorksheetCanvas({
           className="min-h-[44px] px-4 py-2 rounded-xl bg-[#D97736] hover:bg-[#BF6326] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
         >
           <CheckCircle2 className="w-4 h-4" />
-          {attachedOnce ? "Yangi versiyani biriktirish" : "Tayyor varaqni biriktirish"}
+          {attachedOnce ? "Update Attached Sheet" : "Save & Attach Sheet"}
         </button>
       </div>
 
@@ -427,7 +429,7 @@ export function InteractiveWorksheetCanvas({
                 handleCommitText();
               }
             }}
-            placeholder="Javobingizni yozing va 'Qo'shish' bosing..."
+            placeholder="Type your note and click Add..."
             className="flex-1 min-w-[180px] min-h-[44px] px-3 rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
           />
           <button
@@ -435,7 +437,7 @@ export function InteractiveWorksheetCanvas({
             onClick={handleCommitText}
             className="min-h-[44px] px-4 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold"
           >
-            Qo'shish
+            Add
           </button>
           <button
             type="button"
@@ -445,37 +447,41 @@ export function InteractiveWorksheetCanvas({
             }}
             className="min-h-[44px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-semibold text-[#1F242B]"
           >
-            Bekor
+            Cancel
           </button>
         </div>
       )}
 
-      {/* Canvas Viewport */}
-      {loading ? (
+      {/* Canvas Viewport — keep <canvas> mounted so img.onload always draws into a valid ref */}
+      {loading && (
         <div className="flex items-center justify-center gap-2 py-12 rounded-xl bg-[#F7F4EE] text-sm text-[#5A626A]">
           <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-          <span>Worksheet yuklanmoqda...</span>
+          <span>Loading worksheet...</span>
         </div>
-      ) : loadError ? (
+      )}
+      {loadError && !loading && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-700">
           {loadError}
         </div>
-      ) : (
-        <div className="w-full max-h-[65vh] overflow-auto rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-2">
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            style={{
-              width: `${Math.round(100 * zoom)}%`,
-              touchAction: tool === "pan" ? "auto" : "none",
-            }}
-            className="block rounded-lg bg-white shadow-sm cursor-crosshair max-w-none"
-          />
-        </div>
       )}
+      <div
+        className={`w-full max-h-[65vh] overflow-auto rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-2 ${
+          loading || loadError ? "hidden" : "block"
+        }`}
+      >
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          style={{
+            width: `${Math.round(100 * zoom)}%`,
+            touchAction: tool === "pan" ? "auto" : "none",
+          }}
+          className="block rounded-lg bg-white shadow-sm cursor-crosshair max-w-none"
+        />
+      </div>
     </div>
   );
 }

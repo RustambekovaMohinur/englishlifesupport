@@ -126,7 +126,7 @@ export default function TeacherCompletionHubPage({
           setSelectedGroupId(active[0].id);
         }
       })
-      .catch(() => toast.error("Guruhlarni yuklab bo'lmadi."))
+      .catch(() => toast.error("Failed to load groups."))
       .finally(() => setLoadingGroups(false));
   }, []);
 
@@ -136,7 +136,7 @@ export default function TeacherCompletionHubPage({
     const fetcher = fresh ? getGroupDetailFresh(gid) : getGroupDetail(gid);
     fetcher
       .then(setGroupDetail)
-      .catch(() => toast.error("Guruh ma'lumotlarini yuklab bo'lmadi."))
+      .catch(() => toast.error("Failed to load group details."))
       .finally(() => setLoadingDetail(false));
   };
 
@@ -239,7 +239,7 @@ export default function TeacherCompletionHubPage({
       }
     } catch (err: any) {
       if (err?.response?.status === 404) {
-        toast.error("Bu topshiriq allaqachon o'chirilgan. Ro'yxat yangilanmoqda...");
+        toast.error("This task was already deleted. Refreshing list...");
         setEditingHeader(null);
         if (selectedGroupId) loadDetail(selectedGroupId, true);
       }
@@ -251,7 +251,7 @@ export default function TeacherCompletionHubPage({
   const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault();
     if (!editingHeader || !editTitle.trim() || !editDeadline) {
-      toast.error("Nom va deadline kiriting.");
+      toast.error("Please enter a title and deadline.");
       return;
     }
     setSavingEdit(true);
@@ -319,16 +319,16 @@ export default function TeacherCompletionHubPage({
       formData.append("status", editingHeader.status || "published");
 
       await updateAssignmentInPlace(editingHeader.id, formData);
-      toast.success("O'zgarishlar saqlandi!");
+      toast.success("Changes saved!");
       setEditingHeader(null);
       if (selectedGroupId) loadDetail(selectedGroupId, true);
     } catch (err: any) {
       if (err?.response?.status === 404) {
-        toast.error("Bu topshiriq topilmadi (o'chirilgan). Ro'yxat yangilandi.");
+        toast.error("This task was not found (already deleted). List refreshed.");
         setEditingHeader(null);
         if (selectedGroupId) loadDetail(selectedGroupId, true);
       } else {
-        toast.error(err?.response?.data?.detail ?? "Saqlab bo'lmadi.");
+        toast.error(err?.response?.data?.detail ?? "Failed to save changes.");
       }
     } finally {
       setSavingEdit(false);
@@ -342,7 +342,7 @@ export default function TeacherCompletionHubPage({
         : activeSection === "mocks"
           ? "IELTS Mock"
           : "Listening / Reading";
-    if (!window.confirm(`"${header.title}" (${label}) ni butunlay o'chirmoqchimisiz?`)) return;
+    if (!window.confirm(`Permanently delete "${header.title}" (${label})?`)) return;
     setDeletingId(header.id);
     const removeFromLocalState = () => {
       setGroupDetail((prev) =>
@@ -362,15 +362,15 @@ export default function TeacherCompletionHubPage({
     try {
       await deleteAssignment(header.id);
       removeFromLocalState();
-      toast.success(`${label} o'chirildi.`);
+      toast.success(`${label} deleted.`);
       if (selectedGroupId) loadDetail(selectedGroupId, true);
     } catch (err: any) {
       if (err?.response?.status === 404) {
         removeFromLocalState();
-        toast.success(`${label} o'chirildi.`);
+        toast.success(`${label} deleted.`);
         if (selectedGroupId) loadDetail(selectedGroupId, true);
       } else {
-        toast.error(err?.response?.data?.detail ?? "O'chirib bo'lmadi.");
+        toast.error(err?.response?.data?.detail ?? "Failed to delete item.");
       }
     } finally {
       setDeletingId(null);
@@ -380,7 +380,7 @@ export default function TeacherCompletionHubPage({
   const handleQuickCreate = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedGroupId || !newTitle.trim()) {
-      toast.error("Guruh va topshiriq nomini kiriting.");
+      toast.error("Please select a group and enter a title.");
       return;
     }
     setCreating(true);
@@ -468,23 +468,23 @@ export default function TeacherCompletionHubPage({
           try {
             await uploadAssignmentExplanationVideo(created.id, lrVideoFile);
           } catch {
-            toast.error("Topshiriq yaratildi, lekin video tahlil yuklanmadi.");
+            toast.error("Task created, but explanation video upload failed.");
           }
         } else if (lrVideoLink.trim()) {
           try {
             await setAssignmentExplanationVideoLink(created.id, lrVideoLink.trim(), "Explanation Video");
           } catch {
-            toast.error("Topshiriq yaratildi, lekin video havolasi saqlanmadi.");
+            toast.error("Task created, but explanation video link failed to save.");
           }
         }
       }
 
       toast.success(
         activeSection === "challenges"
-          ? "Writing Challenge yaratildi!"
+          ? "Writing Challenge created!"
           : activeSection === "mocks"
-            ? "IELTS Mock yaratildi!"
-            : "Listening / Reading moduli yaratildi!"
+            ? "IELTS Mock created!"
+            : "Listening / Reading module created!"
       );
       setNewTitle("");
       setNewInstructions("");
@@ -495,7 +495,7 @@ export default function TeacherCompletionHubPage({
       setShowCreateForm(false);
       loadDetail(selectedGroupId, true);
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail ?? "Yaratib bo'lmadi.");
+      toast.error(err?.response?.data?.detail ?? "Failed to create item.");
     } finally {
       setCreating(false);
     }
@@ -505,33 +505,33 @@ export default function TeacherCompletionHubPage({
     challenges: {
       title: "30-Day Writing Challenges",
       subtitle:
-        "Faqat Writing Challenge topshiriqlari, natijalari va Qilgan / Qilmagan nazorati — oddiy uy vazifalari bu yerga aralashtirilmaydi.",
+        "Dedicated exclusively to Writing Challenge prompts, student results, and completion tracking — completely separate from regular homework.",
       addLabel: "Add Writing Challenge",
-      emptyTitle: "Bu guruhda hali Writing Challenge boshlanmagan.",
-      emptyDesc: "Birinchi Challenge topshirig'ini qo'shing — u faqat o'quvchilarning Writing Challenge bo'limida ko'rinadi.",
-      listTitle: "Faol Writing Challenge topshiriqlari",
+      emptyTitle: "No Writing Challenge tasks in this group yet.",
+      emptyDesc: "Publish your first Challenge prompt — it will appear exclusively in the students' Writing Challenge section.",
+      listTitle: "Active Writing Challenge Tasks",
       countLabel: "Challenge Tasks",
       Icon: Trophy,
     },
     mocks: {
       title: "IELTS Mock Exams",
       subtitle:
-        "Taymerli (qulflangan) yoki taymersiz IELTS Mock imtihonlarini yarating, tahrirlang va kim bajarganini kuzating.",
+        "Create and manage timed (locked) or untimed IELTS Mock exams and track student completion.",
       addLabel: "Add IELTS Mock",
-      emptyTitle: "Bu guruhda hali IELTS Mock joylanmagan.",
-      emptyDesc: "Yangi IELTS Mock (Writing, Reading, Listening, Speaking yoki HTML CDI Mock) qo'shing.",
-      listTitle: "Faol IELTS Mock imtihonlari",
+      emptyTitle: "No IELTS Mocks published for this group yet.",
+      emptyDesc: "Add a new IELTS Mock (Writing, Reading, Listening, Speaking, or HTML CDI Mock).",
+      listTitle: "Active IELTS Mock Exams",
       countLabel: "IELTS Mocks",
       Icon: ShieldCheck,
     },
     "listening-reading": {
       title: "Listening & Reading Studio",
       subtitle:
-        "O'quvchilarning Listening & Reading bo'limi uchun audio, matn, avtomatik tekshiriladigan savollar va video tahlillarni boshqaring.",
+        "Manage audio tracks, reading passages, worksheets, interactive questions, and post-submission explanation videos.",
       addLabel: "Add Listening / Reading",
-      emptyTitle: "Bu guruhda hali Listening yoki Reading moduli yo'q.",
-      emptyDesc: "Reading matn yoki Listening audio qo'shing — o'quvchilar uni 100% ilova ichida bajaradi.",
-      listTitle: "Faol Listening & Reading modullari",
+      emptyTitle: "No Listening or Reading modules in this group yet.",
+      emptyDesc: "Add a Reading passage, worksheet, or Listening audio — students complete it 100% in-app.",
+      listTitle: "Active Listening & Reading Modules",
       countLabel: "Listening & Reading Tasks",
       Icon: Headphones,
     },
@@ -952,7 +952,7 @@ export default function TeacherCompletionHubPage({
             statusFilter === "completed" ? "border-[#3F7A5E] ring-2 ring-[#3F7A5E]/25" : "border-[#C5DBCC]"
           }`}
         >
-          <p className="text-xs font-semibold text-[#3F7A5E] uppercase">Qilgan (Completed)</p>
+          <p className="text-xs font-semibold text-[#3F7A5E] uppercase">Completed</p>
           <p className="text-2xl font-bold text-[#3F7A5E] mt-1">{completedStudentsCount}</p>
         </button>
         <button
@@ -962,7 +962,7 @@ export default function TeacherCompletionHubPage({
             statusFilter === "not_completed" ? "border-[#D97736] ring-2 ring-[#D97736]/25" : "border-[#E5DEC9]"
           }`}
         >
-          <p className="text-xs font-semibold text-[#BF6326] uppercase">Qilmagan (Not Completed)</p>
+          <p className="text-xs font-semibold text-[#BF6326] uppercase">Not Completed</p>
           <p className="text-2xl font-bold text-[#BF6326] mt-1">{missingStudentsCount}</p>
         </button>
       </div>
@@ -970,7 +970,7 @@ export default function TeacherCompletionHubPage({
       {loadingDetail ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#5A626A]">
           <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-          <span>Yuklanmoqda...</span>
+          <span>Loading...</span>
         </div>
       ) : sectionAssignments.length === 0 ? (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-3">
@@ -1007,7 +1007,7 @@ export default function TeacherCompletionHubPage({
                   </div>
                   {row.missingTitles.length > 0 && (
                     <p className="text-xs text-[#5A626A] truncate max-w-xl">
-                      Qilmagan: {row.missingTitles.join(" · ")}
+                      Missing: {row.missingTitles.join(" · ")}
                     </p>
                   )}
                 </div>
@@ -1016,12 +1016,12 @@ export default function TeacherCompletionHubPage({
                   {row.isFullyCompleted ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Qilgan (Completed)
+                      Completed
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9]">
                       <XCircle className="w-3.5 h-3.5" />
-                      Qilmagan ({row.missingTitles.length} ta qoldi)
+                      Not Completed ({row.missingTitles.length} left)
                     </span>
                   )}
                 </div>
@@ -1056,7 +1056,7 @@ export default function TeacherCompletionHubPage({
               {loadingEdit ? (
                 <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#5A626A]">
                   <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
-                  <span>Yuklanmoqda...</span>
+                  <span>Loading...</span>
                 </div>
               ) : (
                 <>

@@ -27,7 +27,7 @@ export default function TeacherFeedbacksPage() {
       setItems(Array.isArray(list) ? list : []);
       if (st) setStats(st);
     } catch {
-      toast.error("Student feedbacklarini yuklab bo'lmadi.");
+      toast.error("Failed to load student feedbacks.");
     } finally {
       setLoading(false);
     }
@@ -44,10 +44,10 @@ export default function TeacherFeedbacksPage() {
     try {
       await addFeedbackReply(feedbackId, msg);
       setReplyDrafts((prev) => ({ ...prev, [feedbackId]: "" }));
-      toast.success("Javob yuborildi!");
+      toast.success("Reply sent!");
       await load();
     } catch {
-      toast.error("Javob yuborib bo'lmadi.");
+      toast.error("Failed to send reply.");
     } finally {
       setSendingId(null);
     }
@@ -60,7 +60,7 @@ export default function TeacherFeedbacksPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-[#1F242B]">Student Feedbacks</h1>
           <p className="text-xs sm:text-sm text-[#5A626A] mt-0.5">
-            O&apos;quvchilarning platforma, darslar va mashqlar haqidagi barcha baho va fikrlari.
+            All student ratings and reviews about lessons, exercises, and the platform.
           </p>
         </div>
 
@@ -69,7 +69,7 @@ export default function TeacherFeedbacksPage() {
             <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FDF1E8] border border-[#E5DEC9] text-sm font-bold text-[#1F242B]">
               <Star className="w-4 h-4 fill-[#D97736] text-[#D97736]" />
               <span>{Number(stats.average_rating || 0).toFixed(1)} / 5.0</span>
-              <span className="text-xs font-medium text-[#5A626A]">({(stats as any).total_reviews ?? items.length} ta)</span>
+              <span className="text-xs font-medium text-[#5A626A]">({(stats as any).total_reviews ?? items.length} reviews)</span>
             </div>
           )}
           <button
@@ -117,11 +117,11 @@ export default function TeacherFeedbacksPage() {
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#5A626A]">
           <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-          <span>Yuklanmoqda...</span>
+          <span>Loading feedbacks...</span>
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center text-sm text-[#5A626A]">
-          Hozircha fikrlar mavjud emas.
+          No student feedback yet.
         </div>
       ) : (
         <div className="space-y-3">
@@ -162,7 +162,7 @@ export default function TeacherFeedbacksPage() {
                   onChange={(e) =>
                     setReplyDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
                   }
-                  placeholder="O'quvchiga javob yozing..."
+                  placeholder="Write a reply to the student..."
                   className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs text-[#1F242B]"
                 />
                 <button
@@ -172,7 +172,7 @@ export default function TeacherFeedbacksPage() {
                   className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Javob</span>
+                  <span>Reply</span>
                 </button>
               </div>
             </div>

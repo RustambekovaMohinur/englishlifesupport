@@ -13,7 +13,7 @@ export default function StudentWritingChallengePage() {
   useEffect(() => {
     listMyAssignments()
       .then((list) => setAssignments(Array.isArray(list) ? list : []))
-      .catch(() => toast.error("Writing Challenge yuklanmadi."))
+      .catch(() => toast.error("Failed to load Writing Challenge tasks."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -41,18 +41,18 @@ export default function StudentWritingChallengePage() {
                 1-Month Writing Challenge
               </h1>
               <p className="text-xs sm:text-sm text-[#5A626A]">
-                30 kunlik muntazam IELTS Writing mashqi — har bir topshiriqdan so&apos;ng Gemini AI tahlili.
+                30 days of consistent IELTS Writing practice with instant Gemini AI feedback after every submission.
               </p>
             </div>
           </div>
           <span className="px-3.5 py-1.5 rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E]">
-            {completedCount} / {totalGoal} kun bajarildi
+            {completedCount} / {totalGoal} days completed
           </span>
         </div>
 
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs font-semibold text-[#5A626A]">
-            <span>Oylik progress</span>
+            <span>Monthly progress</span>
             <span className="text-[#1F242B] font-mono">{pct}%</span>
           </div>
           <div className="w-full h-2.5 rounded-full bg-[#EFEAE0] overflow-hidden">
@@ -68,15 +68,15 @@ export default function StudentWritingChallengePage() {
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#5A626A]">
           <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-          <span>Yuklanmoqda...</span>
+          <span>Loading challenge tasks...</span>
         </div>
       ) : writingTasks.length === 0 ? (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-2">
           <p className="text-sm font-bold text-[#1F242B]">
-            Hozircha Writing Challenge topshiriqlari qo&apos;shilmagan
+            No Writing Challenge tasks yet
           </p>
           <p className="text-xs text-[#5A626A]">
-            O&apos;qituvchingiz Writing Mock yoki kunlik Writing topshiriqlarini joylagach, ular shu yerda 30 kunlik jadval sifatida ko&apos;rinadi.
+            Once your teacher publishes daily Writing Challenge prompts, they will appear here as your 30-day schedule.
           </p>
         </div>
       ) : (
@@ -101,15 +101,15 @@ export default function StudentWritingChallengePage() {
                     {done ? (
                       <span className="inline-flex items-center gap-1 text-[#3F7A5E]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Topshirilgan
+                        Submitted
                       </span>
                     ) : locked ? (
                       <span className="inline-flex items-center gap-1 text-[#5A626A]">
                         <Lock className="w-3.5 h-3.5" />
-                        Qulflangan
+                        Locked
                       </span>
                     ) : (
-                      <span className="text-[#D97736]">Ochiq</span>
+                      <span className="text-[#D97736]">Open</span>
                     )}
                   </div>
 
@@ -125,7 +125,7 @@ export default function StudentWritingChallengePage() {
 
                 {locked ? (
                   <div className="min-h-[40px] px-3 rounded-xl bg-[#EFEAE0] text-[#5A626A] text-xs font-semibold flex items-center justify-center">
-                    Oldingi kunni yakunlang
+                    Complete the previous day first
                   </div>
                 ) : (
                   <Link
@@ -136,7 +136,7 @@ export default function StudentWritingChallengePage() {
                         : "bg-[#D97736] hover:bg-[#BF6326] text-white"
                     }`}
                   >
-                    <span>{done ? "Natija & AI Tahlil" : "Yozishni boshlash"}</span>
+                    <span>{done ? "View Results & AI Feedback" : "Start Writing"}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 )}

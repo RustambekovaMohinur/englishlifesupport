@@ -28,7 +28,7 @@ export default function StudentResultsPage() {
         <div>
           <h1 className="text-2xl font-bold text-[#1F242B]">My Results &amp; Achievements</h1>
           <p className="text-sm text-[#5A626A]">
-            Baholar, o&apos;qituvchi fikrlari va barcha erishgan yutuqlaringiz.
+            Grades, teacher feedback, and all of your unlocked achievements.
           </p>
         </div>
         {gamify && (
@@ -59,7 +59,7 @@ export default function StudentResultsPage() {
 
         {achievements.length === 0 ? (
           <p className="text-xs sm:text-sm text-[#5A626A]">
-            Topshiriqlarni o&apos;z vaqtida bajaring, lug&apos;at va xatolar mashqini yakunlang — yutuqlaringiz shu yerda ochiladi.
+            Submit assignments on time and complete vocabulary and mistake practice to unlock your achievements here.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

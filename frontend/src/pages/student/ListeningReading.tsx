@@ -34,7 +34,7 @@ export default function StudentListeningReadingPage() {
     setLoading(true);
     listMyAssignments()
       .then((list) => setAssignments(Array.isArray(list) ? list : []))
-      .catch(() => toast.error("Listening & Reading topshiriqlari yuklanmadi."))
+      .catch(() => toast.error("Could not load Listening & Reading modules."))
       .finally(() => setLoading(false));
   };
 
@@ -78,7 +78,7 @@ export default function StudentListeningReadingPage() {
                 Listening &amp; Reading
               </h1>
               <p className="text-xs sm:text-sm text-[#5A626A]">
-                100% ilova ichida audio ijro, qulay matn o&apos;qish, avtomatik saqlash va topshirishdan so&apos;ng video tahlil.
+                In-app audio playback, comfortable reading passages, automatic draft saving, and post-submission video explanations.
               </p>
             </div>
           </div>
@@ -137,15 +137,15 @@ export default function StudentListeningReadingPage() {
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#5A626A]">
           <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-          <span>Yuklanmoqda...</span>
+          <span>Loading modules...</span>
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-2">
           <p className="text-sm font-bold text-[#1F242B]">
-            Hozircha Listening yoki Reading topshiriqlari qo&apos;shilmagan
+            No Listening or Reading modules assigned yet
           </p>
           <p className="text-xs text-[#5A626A] max-w-md mx-auto">
-            O&apos;qituvchingiz Listening audio yoki Reading matnli topshiriq joylagach, ular ketma-ket tartibda shu yerda ko&apos;rinadi.
+            Once your teacher publishes a Listening or Reading module for your group, it will appear here ready to open in-app.
           </p>
         </div>
       ) : (
@@ -153,7 +153,6 @@ export default function StudentListeningReadingPage() {
           {items.map(({ assignment: a, skill }) => {
             const done = Boolean(a.submission_status || a.submission_id);
             const locked = Boolean(a.is_locked && !a.unlocked_by_teacher && !done);
-            const isExamTimed = Boolean(a.is_mock && a.mock_timed !== false);
             const Icon = skill === "listening" ? Headphones : BookOpen;
 
             return (
@@ -176,26 +175,22 @@ export default function StudentListeningReadingPage() {
                         {a.sequence_number ? ` #${a.sequence_number}` : ""}
                       </span>
                       <span className="px-2.5 py-1 rounded-full bg-[#F7F4EE] border border-[#E5DEC9] text-[#5A626A]">
-                        {isExamTimed
-                          ? `Timed · ${a.mock_duration_minutes || 30}m`
-                          : a.is_mock
-                            ? "Untimed Mock"
-                            : "Practice"}
+                        Practice
                       </span>
                     </div>
 
                     {done ? (
                       <span className="inline-flex items-center gap-1 text-[#3F7A5E]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Topshirilgan
+                        Submitted
                       </span>
                     ) : locked ? (
                       <span className="inline-flex items-center gap-1 text-[#5A626A]">
                         <Lock className="w-3.5 h-3.5" />
-                        Qulflangan
+                        Locked
                       </span>
                     ) : (
-                      <span className="text-[#D97736]">Ochiq</span>
+                      <span className="text-[#D97736]">Open</span>
                     )}
                   </div>
 
@@ -211,7 +206,7 @@ export default function StudentListeningReadingPage() {
                     {a.has_explanation_video && (
                       <span className="inline-flex items-center gap-1 font-semibold text-[#3F7A5E]">
                         <PlayCircle className="w-3.5 h-3.5" />
-                        {done ? "Video tahlil ochiq" : "Topshirgach video tahlil"}
+                        {done ? "Video explanation unlocked" : "Video explanation after submit"}
                       </span>
                     )}
                   </div>
@@ -220,7 +215,7 @@ export default function StudentListeningReadingPage() {
                 {locked ? (
                   <div className="min-h-[44px] px-4 rounded-xl bg-[#EFEAE0] text-[#5A626A] text-xs font-semibold flex items-center justify-center gap-1.5 text-center">
                     <Lock className="w-3.5 h-3.5 shrink-0" />
-                    <span>{a.lock_reason || "Oldingi bosqichni yakunlang"}</span>
+                    <span>{a.lock_reason || "Complete the previous module to unlock"}</span>
                   </div>
                 ) : (
                   <Link
@@ -233,10 +228,10 @@ export default function StudentListeningReadingPage() {
                   >
                     <span>
                       {done
-                        ? "Natija & Video Tahlil"
+                        ? "Review & Explanation Video"
                         : skill === "listening"
-                          ? "Listening ni Boshlash"
-                          : "Reading ni Boshlash"}
+                          ? "Start Listening"
+                          : "Start Reading"}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>

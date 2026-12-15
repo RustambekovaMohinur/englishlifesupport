@@ -116,7 +116,7 @@ export function ListeningExamPlayer({
         if (direct) {
           setBlobUrl(direct);
         } else {
-          setLoadError("Audio faylni yuklab bo'lmadi. Qayta urinib ko'ring.");
+          setLoadError("Failed to load audio file. Please retry.");
         }
         setLoadingAudio(false);
       }
@@ -169,7 +169,7 @@ export function ListeningExamPlayer({
       });
     } catch {
       isPlayingActiveRef.current = false;
-      setAntiSeekNotice("Brauzer audio ijrosini blokladi. Tugmani qayta bosing.");
+      setAntiSeekNotice("Browser blocked audio playback. Click the button again.");
     }
   };
 
@@ -206,7 +206,7 @@ export function ListeningExamPlayer({
     if (!audio || !isPlayingActiveRef.current) return;
     if (Math.abs(audio.currentTime - lastAllowedTimeRef.current) > 1.2) {
       audio.currentTime = lastAllowedTimeRef.current;
-      setAntiSeekNotice("IELTS Listening rejimida oldinga yoki orqaga o'tkazib bo'lmaydi.");
+      setAntiSeekNotice("Seeking forward or backward is disabled in IELTS Listening mode.");
       window.setTimeout(() => setAntiSeekNotice(null), 3000);
     }
   };
@@ -218,7 +218,7 @@ export function ListeningExamPlayer({
     audio.play().catch(() => {
       // ignore if browser forces pause when tab hidden
     });
-    setAntiSeekNotice("IELTS Listening rejimida pauza qilish taqiqlangan.");
+    setAntiSeekNotice("Pausing is disabled during IELTS Listening exam mode.");
     window.setTimeout(() => setAntiSeekNotice(null), 2500);
   };
 
@@ -264,17 +264,17 @@ export function ListeningExamPlayer({
                 {isCompleted ? (
                   <>
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#3F7A5E]" />
-                    Audio tugadi
+                    Audio Finished
                   </>
                 ) : isPlaying ? (
                   <>
                     <Volume2 className="w-3.5 h-3.5 text-[#D97736] animate-pulse" />
-                    Imtihon jarayonida
+                    In Progress
                   </>
                 ) : (
                   <>
                     <Lock className="w-3.5 h-3.5 text-[#D97736]" />
-                    Boshlashga tayyor
+                    Ready to Start
                   </>
                 )}
               </span>
@@ -308,7 +308,7 @@ export function ListeningExamPlayer({
           }}
           onError={() => {
             isPlayingActiveRef.current = false;
-            setLoadError("Audio ijro etishda xatolik yuz berdi. Qayta yuklash tugmasini bosing.");
+            setLoadError("Audio playback error. Please click Retry.");
           }}
           onTimeUpdate={handleTimeUpdate}
           onSeeking={handleSeeking}
@@ -322,7 +322,7 @@ export function ListeningExamPlayer({
       {loadingAudio ? (
         <div className="flex items-center justify-center gap-2 py-5 rounded-xl bg-[#F7F4EE] text-sm text-[#5A626A]">
           <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
-          <span>Listening audio yuklanmoqda...</span>
+          <span>Loading listening audio...</span>
         </div>
       ) : loadError ? (
         <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-700">
@@ -335,27 +335,27 @@ export function ListeningExamPlayer({
             onClick={() => setRetryTick((n) => n + 1)}
             className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 transition"
           >
-            Qayta yuklash
+            Retry
           </button>
         </div>
       ) : isCompleted ? (
         <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-4 space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#1F242B]">
             <CheckCircle2 className="w-4 h-4 text-[#3F7A5E] shrink-0" />
-            <span>Listening audio to'liq tinglandi (1 marta ijro qoidasi).</span>
+            <span>Listening audio completed (single-play exam rule).</span>
           </div>
           <p className="text-xs text-[#5A626A]">
             {isAlreadySubmitted
-              ? "Javoblaringiz topshirilgan."
-              : "Endi javoblaringizni tekshirib, pastdagi tugma orqali topshiring."}
+              ? "Your answers have been submitted."
+              : "Review your answers and submit using the button below."}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {/* Rules banner */}
           <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-3.5 text-xs text-[#5A626A] leading-relaxed">
-            <strong className="text-[#1F242B]">Haqiqiy IELTS qoidasi:</strong>{" "}
-            Boshlaganingizdan so'ng audio to'xtovsiz <strong>1.0x</strong> tezlikda ijro etiladi. Pauza, orqaga qaytarish yoki oldinga o'tkazish o'chirilgan.
+            <strong className="text-[#1F242B]">Official IELTS Rule:</strong>{" "}
+            Once started, the audio plays continuously at <strong>1.0x</strong> speed. Pausing, rewinding, and skipping forward are disabled.
           </div>
 
           {/* Non-interactive locked progress bar */}
@@ -386,7 +386,7 @@ export function ListeningExamPlayer({
               className="w-full min-h-[44px] px-5 py-3 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               <Play className="w-4 h-4 fill-current" />
-              {needsResumeAfterRefresh ? "Listeningni davom ettirish" : "Start Listening Exam"}
+              {needsResumeAfterRefresh ? "Resume Listening Exam" : "Start Listening Exam"}
             </button>
           )}
         </div>

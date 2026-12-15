@@ -16,6 +16,8 @@ import {
   RotateCcw,
   ArrowRight,
   PlayCircle,
+  PenTool,
+  FileText,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -25,10 +27,12 @@ import {
   createStudentMistake,
   listMyAssignments,
 } from "@/services/lmsService";
+import { api, fetchAuthenticatedBlobUrl } from "@/services/api";
 import { AssignmentForStudent, SubmissionOut } from "@/types";
 import { AuthenticatedAudio, AuthenticatedImage, ImageLightbox } from "@/components/ui";
 import { ListeningExamPlayer } from "@/components/ListeningExamPlayer";
 import { ExplanationVideoCard } from "@/components/ExplanationVideoCard";
+import { InteractiveWorksheetCanvas } from "@/components/InteractiveWorksheetCanvas";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 
 interface StructuredQuestion {
@@ -45,10 +49,17 @@ interface ParsedLRContent {
   externalLink: string | null;
 }
 
+function normalizeApiPath(rawUrl: string): string {
+  if (!rawUrl) return rawUrl;
+  if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) return rawUrl;
+  return rawUrl.replace(/^\/api\/v1\//, "/").replace(/^\/api\//, "/");
+}
+
 function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
   const titleLower = (a.title || "").toLowerCase();
   const fnameLower = (a.file_original_name || "").toLowerCase();
   let skill: "listening" | "reading" =
+    a.lr_module_type === "listening" ||
     a.sequence_track === "listening" ||
     titleLower.includes("listen") ||
     titleLower.includes("audio") ||
@@ -72,7 +83,7 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
         const btype = String(blk.type || "").toLowerCase();
         if (btype === "listening" || btype === "listening_module") skill = "listening";
         if (btype === "reading" || btype === "reading_module") skill = "reading";
-        if (blk.passage && typeof blk.passage === "string") {
+        if (blk.passage && typeof blk.passage === "string" && blk.passage.trim()) {
           passage = blk.passage.trim();
         }
         if (blk.instructions && typeof blk.instructions === "string" && !instructions) {
@@ -103,6 +114,15 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
     passage = raw;
   }
 
+  // Avoid displaying a redundant title echo as passage text when teacher uploaded a file instead
+  const cleanTitle = (a.title || "").trim().toLowerCase();
+  if (passage.trim().toLowerCase() === cleanTitle) {
+    passage = "";
+  }
+  if (instructions.trim().toLowerCase() === cleanTitle) {
+    instructions = "";
+  }
+
   return { skill, passage, instructions, questions, externalLink };
 }
 
@@ -127,6 +147,14 @@ export default function StudentListeningReadingWorkspacePage() {
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState(0);
+
+  // Inline HTML / PDF / Worksheet Canvas state
+  const [htmlPassageContent, setHtmlPassageContent] = useState<string | null>(null);
+  const [loadingHtml, setLoadingHtml] = useState(false);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [loadingPdf, setLoadingPdf] = useState(false);
+  const [activeCanvasIdx, setActiveCanvasIdx] = useState<number | null>(null);
+  const [annotatedFiles, setAnnotatedFiles] = useState<File[]>([]);
 
   // Answers state (persisted to localStorage automatically for crash safety)
   const draftKey = `lms_lr_draft_${assignmentId || "unknown"}`;
@@ -177,7 +205,7 @@ export default function StudentListeningReadingWorkspacePage() {
           } catch {}
         }
       })
-      .catch(() => toast.error("Topshiriqni yuklab bo'lmadi."))
+      .catch(() => toast.error("Could not load this assignment."))
       .finally(() => setLoading(false));
   }, [assignmentId]);
 
@@ -185,6 +213,90 @@ export default function StudentListeningReadingWorkspacePage() {
     () => (assignment ? parseLRDescription(assignment) : null),
     [assignment]
   );
+
+  const isHtmlAttachment = Boolean(
+    assignment?.file_url && /\.(html?)$/i.test(assignment.file_original_name || assignment.file_url || "")
+  );
+  const isPdfAttachment = Boolean(
+    assignment?.file_url && /\.pdf(\?.*)?$/i.test(assignment.file_original_name || assignment.file_url || "")
+  );
+  const isAudioAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      !isPdfAttachment &&
+      (parsed?.skill === "listening" ||
+        /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(assignment.file_original_name || ""))
+  );
+  const isImageAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      !isPdfAttachment &&
+      !isAudioAttachment &&
+      /\.(jpe?g|jfif|png|webp|gif|bmp|heic|heif|avif)(\?.*)?$/i.test(
+        assignment.file_original_name || assignment.file_url || ""
+      )
+  );
+
+  // Load attached HTML passage directly inside the Reading pane (never a Writing Task 1 box!)
+  useEffect(() => {
+    if (!assignment?.file_url || !isHtmlAttachment) {
+      setHtmlPassageContent(null);
+      return;
+    }
+    let active = true;
+    setLoadingHtml(true);
+    const path = normalizeApiPath(assignment.file_url);
+    api
+      .get<string>(path, { responseType: "text" as any, timeout: 45000 })
+      .then((res) => {
+        if (!active) return;
+        const text = typeof res.data === "string" ? res.data : "";
+        setHtmlPassageContent(text || null);
+      })
+      .catch(() => {
+        if (active) setHtmlPassageContent(null);
+      })
+      .finally(() => {
+        if (active) setLoadingHtml(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [assignment?.file_url, isHtmlAttachment]);
+
+  // Load attached PDF inline via authenticated blob URL
+  useEffect(() => {
+    if (!assignment?.file_url || !isPdfAttachment) {
+      setPdfBlobUrl(null);
+      return;
+    }
+    let active = true;
+    let objUrl: string | null = null;
+    setLoadingPdf(true);
+    fetchAuthenticatedBlobUrl(assignment.file_url)
+      .then((url) => {
+        if (!active) {
+          if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+          return;
+        }
+        objUrl = url;
+        setPdfBlobUrl(url);
+      })
+      .catch(() => {
+        if (active) setPdfBlobUrl(null);
+      })
+      .finally(() => {
+        if (active) setLoadingPdf(false);
+      });
+    return () => {
+      active = false;
+      if (objUrl && objUrl.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(objUrl);
+        } catch {}
+      }
+    };
+  }, [assignment?.file_url, isPdfAttachment]);
 
   // Discover next uncompleted Listening/Reading task for smooth post-submission guidance
   useEffect(() => {
@@ -194,47 +306,17 @@ export default function StudentListeningReadingWorkspacePage() {
         if (!Array.isArray(all)) return;
         const candidates = all
           .filter((a) => {
-            if (a.id === assignment.id || a.is_challenge) return false;
+            if (a.id === assignment.id || a.is_challenge || a.is_mock) return false;
             const done = Boolean(a.submission_status || a.submission_id);
             const locked = Boolean(a.is_locked && !a.unlocked_by_teacher && !done);
             if (done || locked) return false;
-            const t = (a.title || "").toLowerCase();
-            if (parsed.skill === "listening") {
-              return a.sequence_track === "listening" || t.includes("listen") || t.includes("audio");
-            }
-            return a.sequence_track === "reading" || t.includes("read") || t.includes("passage");
+            return a.lr_module_type === parsed.skill;
           })
           .sort((a, b) => (a.sequence_number ?? 999) - (b.sequence_number ?? 999));
         setNextTask(candidates[0] || null);
       })
       .catch(() => {});
   }, [assignment?.id, parsed?.skill, existingSub?.id]);
-
-  const handleSaveAllMissed = async () => {
-    if (!gradedResults || !parsed || !assignment || savingAllMistakes) return;
-    const missed = gradedResults.items.filter(
-      (it) => it.isCorrect === false && it.expected && !savedMistakeIds[it.q.id]
-    );
-    if (missed.length === 0) return;
-    setSavingAllMistakes(true);
-    try {
-      for (const it of missed) {
-        await createStudentMistake({
-          skill: parsed.skill,
-          topic: assignment.title,
-          mistake_text: `${it.q.prompt} — My answer: "${it.studentVal || "(blank)"}"`,
-          correction_text: it.expected,
-          explanation: `${parsed.skill === "listening" ? "Listening" : "Reading"} question from ${assignment.title}`,
-        });
-        setSavedMistakeIds((prev) => ({ ...prev, [it.q.id]: true }));
-      }
-      toast.success(`${missed.length} ta xato Mistake Bank ga saqlandi!`);
-    } catch {
-      toast.error("Ba'zi xatolarni saqlab bo'lmadi.");
-    } finally {
-      setSavingAllMistakes(false);
-    }
-  };
 
   const isSubmitted = Boolean(existingSub || assignment?.submission_id || assignment?.submission_status);
   const isTimedExam = Boolean(assignment?.is_mock && assignment?.mock_timed !== false);
@@ -281,7 +363,6 @@ export default function StudentListeningReadingWorkspacePage() {
   // Evaluate structured answers when submitted
   const gradedResults = useMemo(() => {
     if (!parsed || parsed.questions.length === 0 || !isSubmitted) return null;
-    // Try extracting saved answers from existingSub.text_answer if answersMap is empty
     const effectiveAnswers: Record<string, string> = { ...answersMap };
     if (Object.keys(effectiveAnswers).length === 0 && existingSub?.text_answer) {
       const lines = existingSub.text_answer.split("\n");
@@ -326,11 +407,37 @@ export default function StudentListeningReadingWorkspacePage() {
         explanation: `${parsed.skill === "listening" ? "Listening" : "Reading"} question from ${assignment.title}`,
       });
       setSavedMistakeIds((prev) => ({ ...prev, [key]: true }));
-      toast.success("Mistake Bank ga saqlandi!");
+      toast.success("Saved to Mistake Bank!");
     } catch {
-      toast.error("Mistake Bank ga saqlab bo'lmadi.");
+      toast.error("Could not save to Mistake Bank.");
     } finally {
       setSavingMistakeId(null);
+    }
+  };
+
+  const handleSaveAllMissed = async () => {
+    if (!gradedResults || !parsed || !assignment || savingAllMistakes) return;
+    const missed = gradedResults.items.filter(
+      (it) => it.isCorrect === false && it.expected && !savedMistakeIds[it.q.id]
+    );
+    if (missed.length === 0) return;
+    setSavingAllMistakes(true);
+    try {
+      for (const it of missed) {
+        await createStudentMistake({
+          skill: parsed.skill,
+          topic: assignment.title,
+          mistake_text: `${it.q.prompt} — My answer: "${it.studentVal || "(blank)"}"`,
+          correction_text: it.expected,
+          explanation: `${parsed.skill === "listening" ? "Listening" : "Reading"} question from ${assignment.title}`,
+        });
+        setSavedMistakeIds((prev) => ({ ...prev, [it.q.id]: true }));
+      }
+      toast.success(`Saved ${missed.length} missed answers to Mistake Bank!`);
+    } catch {
+      toast.error("Could not save all mistakes.");
+    } finally {
+      setSavingAllMistakes(false);
     }
   };
 
@@ -350,14 +457,19 @@ export default function StudentListeningReadingWorkspacePage() {
       compiledText = freeResponse.trim();
     }
 
-    if (!compiledText || compiledText.length < 2) {
-      toast.error("Iltimos, javoblaringizni kiriting.");
+    if (!compiledText && annotatedFiles.length === 0) {
+      toast.error("Please enter your answers or attach an annotated worksheet before submitting.");
       return;
     }
 
     setSubmitting(true);
     try {
-      const sub = await submitHomework(assignment.id, compiledText);
+      const sub = await submitHomework(
+        assignment.id,
+        compiledText || "Completed annotated worksheet",
+        null,
+        annotatedFiles.length > 0 ? annotatedFiles : undefined
+      );
       setExistingSub(sub);
       setAssignment((prev) =>
         prev
@@ -375,13 +487,13 @@ export default function StudentListeningReadingWorkspacePage() {
       } catch {}
       triggerSubmissionCelebration({
         stars: 10,
-        title: `${parsed.skill === "listening" ? "Listening" : "Reading"} topshirildi!`,
+        title: `${parsed.skill === "listening" ? "Listening" : "Reading"} Submitted!`,
         subtitle: assignment.has_explanation_video
-          ? "Endi pastdagi Video Tahlilni ko'rishingiz mumkin."
-          : "Ajoyib natija! Javoblaringiz saqlandi.",
+          ? "Your Explanation Video is now unlocked below."
+          : "Great work! Your answers have been saved.",
       });
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail ?? "Topshirib bo'lmadi. Qayta urinib ko'ring.");
+      toast.error(err?.response?.data?.detail ?? "Could not submit. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -391,7 +503,7 @@ export default function StudentListeningReadingWorkspacePage() {
     return (
       <div className="flex items-center justify-center gap-2 py-20 text-sm text-[#5A626A]">
         <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-        <span>Workspace yuklanmoqda...</span>
+        <span>Loading workspace...</span>
       </div>
     );
   }
@@ -399,27 +511,18 @@ export default function StudentListeningReadingWorkspacePage() {
   if (!assignment || !parsed) {
     return (
       <div className="max-w-3xl mx-auto rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-3">
-        <p className="text-sm font-bold text-[#1F242B]">Topshiriq topilmadi</p>
+        <p className="text-sm font-bold text-[#1F242B]">Task not found</p>
         <Link
           to="/student/listening-reading"
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D97736] text-white text-xs font-bold"
         >
           <ArrowLeft className="w-4 h-4" />
-          Listening &amp; Reading ga qaytish
+          Back to Listening &amp; Reading
         </Link>
       </div>
     );
   }
 
-  const isAudioAttachment = Boolean(
-    assignment.file_url &&
-      (parsed.skill === "listening" ||
-        /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(assignment.file_original_name || ""))
-  );
-  const isImageAttachment = Boolean(
-    assignment.file_url &&
-      /\.(jpe?g|png|webp|gif|bmp)$/i.test(assignment.file_original_name || "")
-  );
   const galleryImages: Array<{ url: string; name?: string }> = [
     ...(isImageAttachment && assignment.file_url
       ? [{ url: assignment.file_url, name: assignment.file_original_name || "Worksheet" }]
@@ -437,6 +540,16 @@ export default function StudentListeningReadingWorkspacePage() {
         ? "text-lg leading-loose"
         : "text-base leading-relaxed";
 
+  const hasPassageMaterial = Boolean(
+    parsed.skill === "reading" ||
+      parsed.passage ||
+      parsed.instructions ||
+      isHtmlAttachment ||
+      isPdfAttachment ||
+      galleryImages.length > 0 ||
+      parsed.externalLink
+  );
+
   return (
     <div className="max-w-6xl mx-auto space-y-5 pb-10">
       {/* Top Sticky Bar */}
@@ -446,7 +559,7 @@ export default function StudentListeningReadingWorkspacePage() {
             type="button"
             onClick={() => navigate("/student/listening-reading")}
             className="min-h-[40px] min-w-[40px] rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] flex items-center justify-center text-[#1F242B] shrink-0"
-            title="Orqaga"
+            title="Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -463,7 +576,7 @@ export default function StudentListeningReadingWorkspacePage() {
               {isSubmitted && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
                   <CheckCircle2 className="w-3 h-3" />
-                  Topshirilgan
+                  Submitted
                 </span>
               )}
             </div>
@@ -493,19 +606,10 @@ export default function StudentListeningReadingWorkspacePage() {
               Autosaved {lastSavedAt}
             </span>
           )}
-
-          <Link
-            to={`/student/assignments/${assignment.id}/submit`}
-            className="min-h-[38px] px-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-xs font-semibold text-[#1F242B] inline-flex items-center gap-1.5"
-            title="Rasm/Canvas yoki fayl yuklash oynasini ochish"
-          >
-            <span>Photo / Canvas Mode</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
         </div>
       </div>
 
-      {/* LISTENING AUDIO BAR (Always visible at top for Listening tasks) */}
+      {/* LISTENING AUDIO BAR */}
       {isAudioAttachment && assignment.file_url && (
         <div>
           {isTimedExam ? (
@@ -546,7 +650,7 @@ export default function StudentListeningReadingWorkspacePage() {
                 : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
             }`}
           >
-            📖 Reading Passage
+            Reading Passage
           </button>
           <button
             type="button"
@@ -557,19 +661,19 @@ export default function StudentListeningReadingWorkspacePage() {
                 : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
             }`}
           >
-            ✍️ Questions ({parsed.questions.length || 1})
+            Questions ({parsed.questions.length || 1})
           </button>
         </div>
       )}
 
-      {/* MAIN WORKSPACE: Split on Desktop, Focused Stack/Toggle on Mobile */}
+      {/* MAIN WORKSPACE */}
       <div
         className={`grid grid-cols-1 ${
           parsed.skill === "reading" ? "lg:grid-cols-12" : "lg:grid-cols-1"
         } gap-5 items-start`}
       >
-        {/* LEFT PANE: Reading Passage / Material / Images */}
-        {(parsed.skill === "reading" || parsed.passage || galleryImages.length > 0) && (
+        {/* LEFT PANE: Reading Passage / Attached HTML / PDF / Worksheet Images */}
+        {hasPassageMaterial && (
           <div
             className={`${
               parsed.skill === "reading" ? "lg:col-span-7" : ""
@@ -577,25 +681,27 @@ export default function StudentListeningReadingWorkspacePage() {
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
               <span className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
-                {parsed.skill === "reading" ? "Reading Passage & Instructions" : "Task Instructions & Transcript Notes"}
+                {parsed.skill === "reading" ? "Reading Passage & Material" : "Task Material & Instructions"}
               </span>
-              <div className="flex items-center gap-1">
-                <Type className="w-3.5 h-3.5 text-[#5A626A] mr-1" />
-                {(["sm", "base", "lg"] as const).map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => setFontSize(sz)}
-                    className={`min-h-[32px] px-2 rounded-lg text-[11px] font-bold border transition ${
-                      fontSize === sz
-                        ? "bg-[#D97736] text-white border-[#D97736]"
-                        : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
-                    }`}
-                  >
-                    {sz === "sm" ? "A-" : sz === "base" ? "A" : "A+"}
-                  </button>
-                ))}
-              </div>
+              {parsed.passage && (
+                <div className="flex items-center gap-1">
+                  <Type className="w-3.5 h-3.5 text-[#5A626A] mr-1" />
+                  {(["sm", "base", "lg"] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setFontSize(sz)}
+                      className={`min-h-[32px] px-2 rounded-lg text-[11px] font-bold border transition ${
+                        fontSize === sz
+                          ? "bg-[#D97736] text-white border-[#D97736]"
+                          : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+                      }`}
+                    >
+                      {sz === "sm" ? "A-" : sz === "base" ? "A" : "A+"}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {parsed.instructions && parsed.instructions !== parsed.passage && (
@@ -610,33 +716,134 @@ export default function StudentListeningReadingWorkspacePage() {
               </div>
             )}
 
-            {galleryImages.length > 0 && (
-              <div className="space-y-2 pt-2">
-                <p className="text-xs font-bold text-[#5A626A] uppercase">
-                  Attached Worksheet Images ({galleryImages.length})
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {galleryImages.map((im, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setLightboxIdx(idx);
-                        setLightboxOpen(true);
-                      }}
-                      className="relative group rounded-xl overflow-hidden border border-[#E5DEC9] bg-[#F7F4EE] cursor-pointer aspect-[4/3]"
-                    >
-                      <AuthenticatedImage
-                        url={im.url}
-                        alt={im.name || `Page ${idx + 1}`}
-                        className="w-full h-full object-contain"
-                      />
-                      <div className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-[#1F242B]/75 text-white text-[11px] font-semibold inline-flex items-center gap-1">
-                        <ZoomIn className="w-3.5 h-3.5" />
-                        Zoom
-                      </div>
-                    </div>
-                  ))}
+            {/* Attached HTML Reading Material (rendered cleanly without Writing Task 1 box) */}
+            {isHtmlAttachment && (
+              <div className="space-y-2">
+                {loadingHtml ? (
+                  <div className="flex items-center justify-center gap-2 py-10 rounded-xl bg-[#F7F4EE] text-xs text-[#5A626A]">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
+                    <span>Loading reading passage...</span>
+                  </div>
+                ) : htmlPassageContent ? (
+                  <iframe
+                    srcDoc={htmlPassageContent}
+                    title={assignment.file_original_name || "Reading Passage"}
+                    sandbox="allow-scripts allow-same-origin allow-forms"
+                    className="w-full h-[65vh] min-h-[420px] rounded-xl border border-[#E5DEC9] bg-white"
+                  />
+                ) : (
+                  <div className="p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
+                    Could not load attached HTML passage.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Attached PDF Reading Material */}
+            {isPdfAttachment && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#5A626A]">
+                  <FileText className="w-4 h-4 text-[#D97736]" />
+                  <span>{assignment.file_original_name || "Reading PDF"}</span>
                 </div>
+                {loadingPdf ? (
+                  <div className="flex items-center justify-center gap-2 py-10 rounded-xl bg-[#F7F4EE] text-xs text-[#5A626A]">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
+                    <span>Loading PDF document...</span>
+                  </div>
+                ) : pdfBlobUrl ? (
+                  <iframe
+                    src={pdfBlobUrl}
+                    title={assignment.file_original_name || "PDF Document"}
+                    className="w-full h-[65vh] min-h-[420px] rounded-xl border border-[#E5DEC9] bg-white"
+                  />
+                ) : (
+                  <div className="p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
+                    Could not preview PDF document.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Attached Worksheet Images + Direct In-App Draw/Annotate Canvas */}
+            {galleryImages.length > 0 && (
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-xs font-bold text-[#5A626A] uppercase">
+                    Worksheet Images ({galleryImages.length})
+                  </p>
+                  {!isSubmitted && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveCanvasIdx((prev) => (prev === null ? 0 : null))
+                      }
+                      className={`min-h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition ${
+                        activeCanvasIdx !== null
+                          ? "bg-[#D97736] text-white border-[#D97736]"
+                          : "bg-[#FDF1E8] text-[#BF6326] border-[#E5DEC9] hover:border-[#D97736]"
+                      }`}
+                    >
+                      <PenTool className="w-3.5 h-3.5" />
+                      <span>
+                        {activeCanvasIdx !== null ? "Hide Drawing Canvas" : "Draw / Annotate on Worksheet"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {activeCanvasIdx !== null && galleryImages[activeCanvasIdx] ? (
+                  <div className="space-y-2">
+                    {galleryImages.length > 1 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {galleryImages.map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setActiveCanvasIdx(idx)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold border ${
+                              activeCanvasIdx === idx
+                                ? "bg-[#D97736] text-white border-[#D97736]"
+                                : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+                            }`}
+                          >
+                            Page {idx + 1}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <InteractiveWorksheetCanvas
+                      imageUrl={galleryImages[activeCanvasIdx].url}
+                      imageName={galleryImages[activeCanvasIdx].name}
+                      onAttachCanvasImage={(file) => {
+                        setAnnotatedFiles((prev) => [...prev, file]);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {galleryImages.map((im, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => {
+                          setLightboxIdx(idx);
+                          setLightboxOpen(true);
+                        }}
+                        className="relative group rounded-xl overflow-hidden border border-[#E5DEC9] bg-[#F7F4EE] cursor-pointer aspect-[4/3]"
+                      >
+                        <AuthenticatedImage
+                          url={im.url}
+                          alt={im.name || `Page ${idx + 1}`}
+                          className="w-full h-full object-contain"
+                        />
+                        <div className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-[#1F242B]/75 text-white text-[11px] font-semibold inline-flex items-center gap-1">
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          Zoom
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -680,6 +887,19 @@ export default function StudentListeningReadingWorkspacePage() {
               </button>
             )}
           </div>
+
+          {annotatedFiles.length > 0 && !isSubmitted && (
+            <div className="rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] px-3.5 py-2.5 text-xs font-semibold text-[#3F7A5E] flex items-center justify-between gap-2">
+              <span>{annotatedFiles.length} annotated worksheet sheet(s) ready to submit</span>
+              <button
+                type="button"
+                onClick={() => setAnnotatedFiles([])}
+                className="underline text-[#1F242B]"
+              >
+                Clear
+              </button>
+            </div>
+          )}
 
           {/* Auto-Graded Summary Banner after Submission */}
           {isSubmitted && gradedResults && gradedResults.totalWithKey > 0 && (
@@ -780,14 +1000,14 @@ export default function StudentListeningReadingWorkspacePage() {
                       onChange={(e) =>
                         setAnswersMap((prev) => ({ ...prev, [q.id]: e.target.value }))
                       }
-                      placeholder="Javobingizni yozing..."
+                      placeholder="Type your answer..."
                       className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736] disabled:bg-[#F7F4EE]"
                     />
 
                     {isSubmitted && isRight && (
                       <p className="text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        To&apos;g&apos;ri!
+                        Correct!
                       </p>
                     )}
 
@@ -795,7 +1015,7 @@ export default function StudentListeningReadingWorkspacePage() {
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <p className="text-xs font-bold text-rose-700 inline-flex items-center gap-1">
                           <XCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>To&apos;g&apos;ri javob: {gradedItem.expected}</span>
+                          <span>Correct answer: {gradedItem.expected}</span>
                         </p>
                         <button
                           type="button"
@@ -806,7 +1026,7 @@ export default function StudentListeningReadingWorkspacePage() {
                           className="min-h-[34px] px-2.5 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-[11px] font-bold text-[#1F242B] inline-flex items-center gap-1 disabled:opacity-60"
                         >
                           <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
-                          <span>{savedMistakeIds[q.id] ? "Saqlandi ✓" : "Save to Mistake Bank"}</span>
+                          <span>{savedMistakeIds[q.id] ? "Saved ✓" : "Save to Mistake Bank"}</span>
                         </button>
                       </div>
                     )}
@@ -817,7 +1037,7 @@ export default function StudentListeningReadingWorkspacePage() {
           ) : (
             <div className="space-y-2">
               <label className="text-xs font-semibold text-[#5A626A] block">
-                Javoblaringizni raqamlab yozing (masalan: 1. True, 2. False, 3. ...):
+                Enter your numbered answers below (e.g., 1. True, 2. False, 3. ...):
               </label>
               <textarea
                 rows={10}
@@ -838,13 +1058,13 @@ export default function StudentListeningReadingWorkspacePage() {
               className="w-full min-h-[48px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{submitting ? "Topshirilmoqda..." : "Javoblarni Topshirish"}</span>
+              <span>{submitting ? "Submitting..." : "Submit Answers"}</span>
             </button>
           ) : (
             <div className="rounded-2xl bg-[#EEF5F0] border border-[#C5DBCC] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs sm:text-sm font-bold text-[#3F7A5E]">
-                  Topshiriq muvaffaqiyatli yuborildi! Keyingi qadam:
+                  Submitted successfully! Next steps:
                 </span>
                 {gradedResults && gradedResults.items.some((i) => i.isCorrect === false && i.expected && !savedMistakeIds[i.q.id]) && (
                   <button
@@ -854,7 +1074,7 @@ export default function StudentListeningReadingWorkspacePage() {
                     className="min-h-[36px] px-3 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5 disabled:opacity-60"
                   >
                     <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
-                    <span>{savingAllMistakes ? "Saqlanmoqda..." : "Barcha xatolarni Mistake Bank ga saqlash"}</span>
+                    <span>{savingAllMistakes ? "Saving..." : "Save All Missed to Mistake Bank"}</span>
                   </button>
                 )}
               </div>
@@ -869,7 +1089,7 @@ export default function StudentListeningReadingWorkspacePage() {
                     className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1.5 hover:bg-[#F7F4EE]"
                   >
                     <PlayCircle className="w-4 h-4" />
-                    <span>Video Tahlilni Ko&apos;rish</span>
+                    <span>Watch Explanation Video</span>
                   </button>
                 )}
                 <Link
@@ -884,7 +1104,7 @@ export default function StudentListeningReadingWorkspacePage() {
                     to={`/student/listening-reading/${nextTask.id}`}
                     className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
                   >
-                    <span>Keyingi: {nextTask.title.slice(0, 26)}{nextTask.title.length > 26 ? "…" : ""}</span>
+                    <span>Next: {nextTask.title.slice(0, 26)}{nextTask.title.length > 26 ? "…" : ""}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 ) : (
@@ -902,7 +1122,7 @@ export default function StudentListeningReadingWorkspacePage() {
         </div>
       </div>
 
-      {/* Post-Submission Explanation Video (Link OR Compressed Backblaze B2) */}
+      {/* Post-Submission Explanation Video */}
       {assignment.has_explanation_video && (
         <div id="lr-explanation-video">
           <ExplanationVideoCard

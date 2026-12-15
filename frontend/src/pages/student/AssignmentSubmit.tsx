@@ -857,15 +857,46 @@ export default function StudentAssignmentSubmitPage() {
   const isGraded = assignment.submission_status === "graded";
   const isPastDeadline = isElapsedDeadline;
   const isAudioFile = assignment.file_original_name && /\.(mp3|wav|ogg|webm|m4a)$/i.test(assignment.file_original_name);
+  const isReadingOrListeningTask = Boolean(
+    assignment.lr_module_type === "reading" ||
+      assignment.lr_module_type === "listening" ||
+      assignment.sequence_track === "reading" ||
+      assignment.sequence_track === "listening" ||
+      /\breading\b|\bpassage\b|\blistening\b/i.test(assignment.title || "")
+  );
   const isHtmlTaskFile = Boolean(
-    assignment.file_url &&
+    !isReadingOrListeningTask &&
+      assignment.file_url &&
       (/\.(html?)$/i.test(assignment.file_original_name || "") ||
         /\.(html?)(\?.*)?$/i.test(assignment.file_url))
   );
 
-  const galleryImages = (assignment.images || []).map((img) => ({
-    url: `/api/assignments/${assignment.id}/images/${img.id}`,
-    name: img.original_name,
+  const isImageFileUrl = Boolean(
+    assignment.file_url &&
+      (/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(assignment.file_original_name || "") ||
+        /\.(png|jpe?g|webp|gif|bmp|avif)(\?.*)?$/i.test(assignment.file_url))
+  );
+
+  const worksheetImages = [
+    ...(assignment.images || []).map((img) => ({
+      id: img.id,
+      url: `/api/assignments/${assignment.id}/images/${img.id}`,
+      name: img.original_name,
+    })),
+    ...(isImageFileUrl && assignment.file_url
+      ? [
+          {
+            id: "primary-file-image",
+            url: assignment.file_url,
+            name: assignment.file_original_name || "Worksheet Image",
+          },
+        ]
+      : []),
+  ];
+
+  const galleryImages = worksheetImages.map((img) => ({
+    url: img.url,
+    name: img.name,
   }));
 
   // Count items attached across all tabs
@@ -1213,12 +1244,12 @@ export default function StudentAssignmentSubmitPage() {
           )}
 
           {/* Teacher Attached Images Gallery + Interactive Worksheet Canvas */}
-          {assignment.images && assignment.images.length > 0 && (
+          {worksheetImages.length > 0 && (
             <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#1F242B] flex items-center gap-1.5">
                   <ImageIcon className="w-3.5 h-3.5 text-[#D97736]" />
-                  Attached Images & Worksheets ({assignment.images.length})
+                  Attached Images &amp; Worksheets ({worksheetImages.length})
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -1227,12 +1258,12 @@ export default function StudentAssignmentSubmitPage() {
                     className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <PenTool className="w-3.5 h-3.5" />
-                    {activeWorksheetIdx === null ? "Worksheet ustida chizish" : "Canvasni yopish"}
+                    {activeWorksheetIdx === null ? "Draw on Worksheet" : "Close Canvas"}
                   </button>
                 </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {assignment.images.map((img, idx) => (
+                {worksheetImages.map((img, idx) => (
                   <div
                     key={img.id}
                     onClick={() => {
@@ -1248,15 +1279,15 @@ export default function StudentAssignmentSubmitPage() {
                     }`}
                   >
                     <AuthenticatedImage
-                      url={`/api/assignments/${assignment.id}/images/${img.id}`}
-                      alt={img.original_name}
+                      url={img.url}
+                      alt={img.name}
                       className="h-full w-full object-cover transition-transform group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <span className="text-xs font-semibold text-white bg-black/70 px-2.5 py-1 rounded-lg flex items-center gap-1">
                         {activeWorksheetIdx !== null ? (
                           <>
-                            <PenTool className="w-3.5 h-3.5" /> Chizish
+                            <PenTool className="w-3.5 h-3.5" /> Draw
                           </>
                         ) : (
                           <>
@@ -1269,11 +1300,11 @@ export default function StudentAssignmentSubmitPage() {
                 ))}
               </div>
 
-              {activeWorksheetIdx !== null && assignment.images[activeWorksheetIdx] && (
+              {activeWorksheetIdx !== null && worksheetImages[activeWorksheetIdx] && (
                 <div className="pt-2">
                   <InteractiveWorksheetCanvas
-                    imageUrl={`/api/assignments/${assignment.id}/images/${assignment.images[activeWorksheetIdx].id}`}
-                    imageName={assignment.images[activeWorksheetIdx].original_name}
+                    imageUrl={worksheetImages[activeWorksheetIdx].url}
+                    imageName={worksheetImages[activeWorksheetIdx].name}
                     onAttachCanvasImage={(file) => {
                       setSubmissionImages((prev) => [...prev, file]);
                       setActiveTab("files");

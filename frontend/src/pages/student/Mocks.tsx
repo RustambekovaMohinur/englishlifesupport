@@ -44,7 +44,7 @@ export default function StudentMocksPage() {
   useEffect(() => {
     listMyAssignments()
       .then((list) => setAssignments(Array.isArray(list) ? list : []))
-      .catch(() => toast.error("IELTS Mocks yuklanmadi."))
+      .catch(() => toast.error("Failed to load IELTS Mocks."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -69,12 +69,12 @@ export default function StudentMocksPage() {
                 IELTS Mock Exams
               </h1>
               <p className="text-xs sm:text-sm text-[#5A626A]">
-                100% ilova ichida, qulflangan taymer va real imtihon muhitida topshiriladigan Mock testlar.
+                100% in-app mock exams with locked timers and authentic IELTS exam conditions.
               </p>
             </div>
           </div>
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#EFEAE0] text-[#1F242B]">
-            {mocks.length} ta Mock
+            {mocks.length} {mocks.length === 1 ? "Mock" : "Mocks"}
           </span>
         </div>
 
@@ -100,13 +100,13 @@ export default function StudentMocksPage() {
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#5A626A]">
           <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-          <span>Mock testlar yuklanmoqda...</span>
+          <span>Loading mock exams...</span>
         </div>
       ) : mocks.length === 0 ? (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-2">
-          <p className="text-sm font-bold text-[#1F242B]">Hozircha Mock testlar mavjud emas</p>
+          <p className="text-sm font-bold text-[#1F242B]">No IELTS Mock exams yet</p>
           <p className="text-xs text-[#5A626A]">
-            O&apos;qituvchingiz IELTS Writing, Reading yoki Listening Mock joylagach, ular shu bo&apos;limda ko&apos;rinadi.
+            Once your teacher publishes an IELTS Writing, Reading, or Listening mock, it will appear here.
           </p>
         </div>
       ) : (
@@ -133,15 +133,15 @@ export default function StudentMocksPage() {
                     {done ? (
                       <span className="inline-flex items-center gap-1 text-[#3F7A5E]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Topshirilgan
+                        Submitted
                       </span>
                     ) : locked ? (
                       <span className="inline-flex items-center gap-1 text-[#5A626A]">
                         <Lock className="w-3.5 h-3.5" />
-                        Qulflangan
+                        Locked
                       </span>
                     ) : (
-                      <span className="text-[#D97736]">Imtihonga tayyor</span>
+                      <span className="text-[#D97736]">Ready</span>
                     )}
                   </div>
 
@@ -163,7 +163,7 @@ export default function StudentMocksPage() {
                 {locked ? (
                   <div className="min-h-[44px] px-4 rounded-xl bg-[#EFEAE0] text-[#5A626A] text-xs font-semibold flex items-center justify-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>{mock.lock_reason || "Oldingi testni yakunlang"}</span>
+                    <span>{mock.lock_reason || "Complete the previous mock first"}</span>
                   </div>
                 ) : (
                   <Link
@@ -174,7 +174,7 @@ export default function StudentMocksPage() {
                         : "bg-[#D97736] hover:bg-[#BF6326] text-white"
                     }`}
                   >
-                    <span>{done ? "Natija va Video Tahlil" : "Mock Imtihonni Boshlash"}</span>
+                    <span>{done ? "View Results & Explanation" : "Start Mock Exam"}</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 )}
