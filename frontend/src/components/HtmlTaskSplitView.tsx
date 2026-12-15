@@ -16,7 +16,7 @@ import {
   Eye,
   Type,
 } from "lucide-react";
-import { api } from "@/services/api";
+import { api, getAuthenticatedImageUrl } from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
 import { Spinner } from "@/components/ui";
 
@@ -508,44 +508,70 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
       setLoading(true);
       setError(null);
     }
-    try {
-      const path = normalizeApiPath(fileUrl);
-      const res = await api.get<string>(path, {
-        responseType: "text",
-        timeout: 15000,
-        transformResponse: [(data: string) => data],
-      });
-      const content = typeof res.data === "string" ? res.data : String(res.data ?? "");
-      const trimmed = content.trim();
-      if (!trimmed || trimmed.startsWith("English Life LMS Attachment")) {
-        if (embeddedFallbackHtml) {
-          setRawHtml(embeddedFallbackHtml);
-        } else {
-          setError(
-            "The HTML task content could not be retrieved from storage. Please ask your teacher to re-upload the .html file once so it is saved permanently."
-          );
-          setRawHtml(null);
+
+    const path = normalizeApiPath(fileUrl);
+    let lastErr: any = null;
+
+    // Attempt 1 & 2: Authenticated Axios request with generous timeout for cold starts / mobile 4G
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await api.get<string>(path, {
+          responseType: "text",
+          timeout: 35000,
+          transformResponse: [(data: string) => data],
+        });
+        const content = typeof res.data === "string" ? res.data : String(res.data ?? "");
+        const trimmed = content.trim();
+        if (trimmed && !trimmed.startsWith("English Life LMS Attachment")) {
+          setRawHtml(content);
+          setError(null);
+          setLoading(false);
+          return;
         }
-      } else {
-        setRawHtml(content);
+        break;
+      } catch (err: any) {
+        lastErr = err;
+        if (attempt === 0) {
+          await new Promise((r) => window.setTimeout(r, 700));
+        }
       }
-    } catch (err: any) {
-      if (embeddedFallbackHtml) {
-        setRawHtml(embeddedFallbackHtml);
-        setError(null);
-      } else {
-        const rawDetail = err?.response?.data?.detail;
-        const cleanDetail =
-          typeof rawDetail === "string"
-            ? rawDetail
-            : typeof rawDetail?.message === "string"
-              ? rawDetail.message
-              : "Could not load the HTML task file. Please try again.";
-        setError(cleanDetail);
-      }
-    } finally {
-      setLoading(false);
     }
+
+    // Attempt 3: Direct authenticated fetch fallback (bypasses axios transform edge cases)
+    try {
+      const directUrl = getAuthenticatedImageUrl(fileUrl);
+      if (directUrl) {
+        const resp = await fetch(directUrl, { credentials: "omit" });
+        if (resp.ok) {
+          const text = await resp.text();
+          const trimmed = text.trim();
+          if (trimmed && !trimmed.startsWith("English Life LMS Attachment")) {
+            setRawHtml(text);
+            setError(null);
+            setLoading(false);
+            return;
+          }
+        }
+      }
+    } catch (fetchErr) {
+      lastErr = lastErr || fetchErr;
+    }
+
+    if (embeddedFallbackHtml) {
+      setRawHtml(embeddedFallbackHtml);
+      setError(null);
+    } else {
+      const rawDetail = lastErr?.response?.data?.detail;
+      const cleanDetail =
+        typeof rawDetail === "string"
+          ? rawDetail
+          : typeof rawDetail?.message === "string"
+            ? rawDetail.message
+            : "Could not load the HTML task file. Please tap Retry or refresh the page.";
+      setError(cleanDetail);
+      setRawHtml(null);
+    }
+    setLoading(false);
   }, [fileUrl, embeddedFallbackHtml]);
 
   useEffect(() => {

@@ -18,6 +18,8 @@ import {
   PlayCircle,
   PenTool,
   FileText,
+  RefreshCw,
+  StickyNote,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -27,7 +29,7 @@ import {
   createStudentMistake,
   listMyAssignments,
 } from "@/services/lmsService";
-import { api, fetchAuthenticatedBlobUrl } from "@/services/api";
+import { api, fetchAuthenticatedBlobUrl, getAuthenticatedImageUrl } from "@/services/api";
 import { AssignmentForStudent, SubmissionOut } from "@/types";
 import { AuthenticatedAudio, AuthenticatedImage, ImageLightbox } from "@/components/ui";
 import { ListeningExamPlayer } from "@/components/ListeningExamPlayer";
@@ -151,12 +153,14 @@ export default function StudentListeningReadingWorkspacePage() {
   // Inline HTML / PDF / Worksheet Canvas state
   const [htmlPassageContent, setHtmlPassageContent] = useState<string | null>(null);
   const [loadingHtml, setLoadingHtml] = useState(false);
+  const [htmlRetryTick, setHtmlRetryTick] = useState(0);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [loadingPdf, setLoadingPdf] = useState(false);
+  const [pdfRetryTick, setPdfRetryTick] = useState(0);
   const [activeCanvasIdx, setActiveCanvasIdx] = useState<number | null>(null);
   const [annotatedFiles, setAnnotatedFiles] = useState<File[]>([]);
 
-  // Answers state (persisted to localStorage automatically for crash safety)
+  // Answers & Proofs state (persisted to localStorage automatically for crash safety)
   const draftKey = `lms_lr_draft_${assignmentId || "unknown"}`;
   const timerKey = `lms_lr_timer_${assignmentId || "unknown"}`;
 
@@ -176,6 +180,16 @@ export default function StudentListeningReadingWorkspacePage() {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (typeof parsed?.freeResponse === "string") return parsed.freeResponse;
+      }
+    } catch {}
+    return "";
+  });
+  const [proofNotes, setProofNotes] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.proofNotes === "string") return parsed.proofNotes;
       }
     } catch {}
     return "";
@@ -237,34 +251,86 @@ export default function StudentListeningReadingWorkspacePage() {
       )
   );
 
-  // Load attached HTML passage directly inside the Reading pane (never a Writing Task 1 box!)
+  const embeddedHtmlFallback = useMemo(() => {
+    const raw = (assignment?.description || "").trim();
+    if (!raw.startsWith("[") && !raw.startsWith("{")) return null;
+    try {
+      const p = JSON.parse(raw);
+      const blocks = Array.isArray(p) ? p : [p];
+      for (const blk of blocks) {
+        if (blk && typeof blk === "object" && typeof blk.html_content === "string") {
+          const val = blk.html_content.trim();
+          if (val && !val.startsWith("English Life LMS Attachment")) {
+            return blk.html_content;
+          }
+        }
+      }
+    } catch {}
+    return null;
+  }, [assignment?.description]);
+
+  // Load attached HTML passage directly inside the Reading pane with retry + fallback (never a Writing Task 1 box!)
   useEffect(() => {
     if (!assignment?.file_url || !isHtmlAttachment) {
-      setHtmlPassageContent(null);
+      setHtmlPassageContent(embeddedHtmlFallback);
       return;
     }
     let active = true;
-    setLoadingHtml(true);
-    const path = normalizeApiPath(assignment.file_url);
-    api
-      .get<string>(path, { responseType: "text" as any, timeout: 45000 })
-      .then((res) => {
-        if (!active) return;
-        const text = typeof res.data === "string" ? res.data : "";
-        setHtmlPassageContent(text || null);
-      })
-      .catch(() => {
-        if (active) setHtmlPassageContent(null);
-      })
-      .finally(() => {
-        if (active) setLoadingHtml(false);
-      });
+    if (embeddedHtmlFallback) {
+      setHtmlPassageContent(embeddedHtmlFallback);
+      setLoadingHtml(false);
+    } else {
+      setLoadingHtml(true);
+    }
+
+    const loadHtml = async () => {
+      const path = normalizeApiPath(assignment.file_url!);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await api.get<string>(path, {
+            responseType: "text" as any,
+            timeout: 35000,
+            transformResponse: [(d: string) => d],
+          });
+          if (!active) return;
+          const text = typeof res.data === "string" ? res.data : "";
+          if (text.trim() && !text.trim().startsWith("English Life LMS Attachment")) {
+            setHtmlPassageContent(text);
+            setLoadingHtml(false);
+            return;
+          }
+          break;
+        } catch {
+          if (attempt === 0) await new Promise((r) => window.setTimeout(r, 650));
+        }
+      }
+      try {
+        const directUrl = getAuthenticatedImageUrl(assignment.file_url!);
+        if (directUrl) {
+          const resp = await fetch(directUrl);
+          if (resp.ok) {
+            const text = await resp.text();
+            if (active && text.trim() && !text.trim().startsWith("English Life LMS Attachment")) {
+              setHtmlPassageContent(text);
+              setLoadingHtml(false);
+              return;
+            }
+          }
+        }
+      } catch {}
+      if (active) {
+        if (!embeddedHtmlFallback) setHtmlPassageContent(null);
+        setLoadingHtml(false);
+      }
+    };
+
+    loadHtml();
     return () => {
       active = false;
     };
-  }, [assignment?.file_url, isHtmlAttachment]);
+  }, [assignment?.file_url, isHtmlAttachment, embeddedHtmlFallback, htmlRetryTick]);
 
-  // Load attached PDF inline via authenticated blob URL
+  // Load attached PDF inline via authenticated blob URL with automatic retry
   useEffect(() => {
     if (!assignment?.file_url || !isPdfAttachment) {
       setPdfBlobUrl(null);
@@ -273,21 +339,30 @@ export default function StudentListeningReadingWorkspacePage() {
     let active = true;
     let objUrl: string | null = null;
     setLoadingPdf(true);
-    fetchAuthenticatedBlobUrl(assignment.file_url)
-      .then((url) => {
-        if (!active) {
-          if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+
+    const loadPdf = async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const url = await fetchAuthenticatedBlobUrl(assignment.file_url!);
+          if (!active) {
+            if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+            return;
+          }
+          objUrl = url;
+          setPdfBlobUrl(url);
+          setLoadingPdf(false);
           return;
+        } catch {
+          if (attempt === 0) await new Promise((r) => window.setTimeout(r, 650));
         }
-        objUrl = url;
-        setPdfBlobUrl(url);
-      })
-      .catch(() => {
-        if (active) setPdfBlobUrl(null);
-      })
-      .finally(() => {
-        if (active) setLoadingPdf(false);
-      });
+      }
+      if (active) {
+        setPdfBlobUrl(getAuthenticatedImageUrl(assignment.file_url!));
+        setLoadingPdf(false);
+      }
+    };
+
+    loadPdf();
     return () => {
       active = false;
       if (objUrl && objUrl.startsWith("blob:")) {
@@ -296,7 +371,7 @@ export default function StudentListeningReadingWorkspacePage() {
         } catch {}
       }
     };
-  }, [assignment?.file_url, isPdfAttachment]);
+  }, [assignment?.file_url, isPdfAttachment, pdfRetryTick]);
 
   // Discover next uncompleted Listening/Reading task for smooth post-submission guidance
   useEffect(() => {
@@ -352,13 +427,13 @@ export default function StudentListeningReadingWorkspacePage() {
       try {
         localStorage.setItem(
           draftKey,
-          JSON.stringify({ answersMap, freeResponse, updatedAt: Date.now() })
+          JSON.stringify({ answersMap, freeResponse, proofNotes, updatedAt: Date.now() })
         );
         setLastSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       } catch {}
     }, 350);
     return () => window.clearTimeout(t);
-  }, [answersMap, freeResponse, assignmentId, draftKey, isSubmitted]);
+  }, [answersMap, freeResponse, proofNotes, assignmentId, draftKey, isSubmitted]);
 
   // Evaluate structured answers when submitted
   const gradedResults = useMemo(() => {
@@ -450,11 +525,17 @@ export default function StudentListeningReadingWorkspacePage() {
         return `Q${idx + 1}. ${q.prompt}: ${val || "(no answer)"}`;
       });
       if (freeResponse.trim()) {
-        lines.push("", `Notes: ${freeResponse.trim()}`);
+        lines.push("", `Additional Notes: ${freeResponse.trim()}`);
+      }
+      if (proofNotes.trim()) {
+        lines.push("", "--- Proofs & Evidence Notes ---", proofNotes.trim());
       }
       compiledText = lines.join("\n");
     } else {
-      compiledText = freeResponse.trim();
+      const parts: string[] = [];
+      if (freeResponse.trim()) parts.push(freeResponse.trim());
+      if (proofNotes.trim()) parts.push(`--- Proofs & Evidence Notes ---\n${proofNotes.trim()}`);
+      compiledText = parts.join("\n\n");
     }
 
     if (!compiledText && annotatedFiles.length === 0) {
@@ -638,8 +719,8 @@ export default function StudentListeningReadingWorkspacePage() {
         </div>
       )}
 
-      {/* Mobile Passage / Questions Toggle for Reading */}
-      {parsed.skill === "reading" && (
+      {/* Mobile Material & Proofs / Answer Sheet Toggle */}
+      {hasPassageMaterial && (
         <div className="grid grid-cols-2 gap-2 lg:hidden sticky top-2 z-20 bg-[#F7F4EE]/95 py-1">
           <button
             type="button"
@@ -650,7 +731,7 @@ export default function StudentListeningReadingWorkspacePage() {
                 : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
             }`}
           >
-            Reading Passage
+            Material &amp; Proofs
           </button>
           <button
             type="button"
@@ -661,27 +742,27 @@ export default function StudentListeningReadingWorkspacePage() {
                 : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
             }`}
           >
-            Questions ({parsed.questions.length || 1})
+            Answer Sheet {parsed.questions.length > 0 ? `(${parsed.questions.length})` : ""}
           </button>
         </div>
       )}
 
-      {/* MAIN WORKSPACE */}
+      {/* MAIN SPLIT-SCREEN WORKSPACE (Left: Material & Proofs | Right: Dedicated Answer Sheet) */}
       <div
         className={`grid grid-cols-1 ${
-          parsed.skill === "reading" ? "lg:grid-cols-12" : "lg:grid-cols-1"
+          hasPassageMaterial ? "lg:grid-cols-12" : "lg:grid-cols-1"
         } gap-5 items-start`}
       >
-        {/* LEFT PANE: Reading Passage / Attached HTML / PDF / Worksheet Images */}
+        {/* LEFT PANE: Reading Passage / Attached HTML / PDF / Worksheet Images + Proofs */}
         {hasPassageMaterial && (
           <div
             className={`${
-              parsed.skill === "reading" ? "lg:col-span-7" : ""
-            } ${parsed.skill === "reading" && mobilePane !== "passage" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-4`}
+              hasPassageMaterial ? "lg:col-span-7" : ""
+            } ${hasPassageMaterial && mobilePane !== "passage" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
           >
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9] flex-wrap">
               <span className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
-                {parsed.skill === "reading" ? "Reading Passage & Material" : "Task Material & Instructions"}
+                {parsed.skill === "reading" ? "Reading Material & Proofs" : "Task Material & Proofs"}
               </span>
               {parsed.passage && (
                 <div className="flex items-center gap-1">
@@ -732,8 +813,16 @@ export default function StudentListeningReadingWorkspacePage() {
                     className="w-full h-[65vh] min-h-[420px] rounded-xl border border-[#E5DEC9] bg-white"
                   />
                 ) : (
-                  <div className="p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
-                    Could not load attached HTML passage.
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
+                    <span>Could not load attached HTML material.</span>
+                    <button
+                      type="button"
+                      onClick={() => setHtmlRetryTick((n) => n + 1)}
+                      className="min-h-[36px] px-3 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white font-bold inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Retry
+                    </button>
                   </div>
                 )}
               </div>
@@ -758,8 +847,16 @@ export default function StudentListeningReadingWorkspacePage() {
                     className="w-full h-[65vh] min-h-[420px] rounded-xl border border-[#E5DEC9] bg-white"
                   />
                 ) : (
-                  <div className="p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
-                    Could not preview PDF document.
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
+                    <span>Could not preview PDF document.</span>
+                    <button
+                      type="button"
+                      onClick={() => setPdfRetryTick((n) => n + 1)}
+                      className="min-h-[36px] px-3 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white font-bold inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Retry
+                    </button>
                   </div>
                 )}
               </div>
@@ -858,20 +955,48 @@ export default function StudentListeningReadingWorkspacePage() {
                 Open Attached Resource Link
               </a>
             )}
+
+            {/* Proofs & Evidence Notes Pad (separate from final Answer Sheet, autosaved & submitted) */}
+            {!isSubmitted && (
+              <div className="pt-3 border-t border-[#E5DEC9] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
+                    <StickyNote className="w-3.5 h-3.5 text-[#D97736]" />
+                    Proofs &amp; Evidence Notes (Optional)
+                  </label>
+                  {proofNotes.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setProofNotes("")}
+                      className="text-[11px] font-semibold text-[#5A626A] hover:text-[#1F242B]"
+                    >
+                      Clear Proofs
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  rows={3}
+                  value={proofNotes}
+                  onChange={(e) => setProofNotes(e.target.value)}
+                  placeholder="Write line numbers, keyword proofs, or paraphrases here (e.g. 'Q1: Para B, line 4 — rising costs') while keeping your final answers in the Answer Sheet..."
+                  className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+                />
+              </div>
+            )}
           </div>
         )}
 
-        {/* RIGHT PANE: Questions & Answer Sheet */}
+        {/* RIGHT PANE: Dedicated Separate Answer Sheet */}
         <div
           className={`${
-            parsed.skill === "reading" ? "lg:col-span-5 lg:sticky lg:top-4" : ""
-          } ${parsed.skill === "reading" && mobilePane !== "questions" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-4`}
+            hasPassageMaterial ? "lg:col-span-5 lg:sticky lg:top-4" : ""
+          } ${hasPassageMaterial && mobilePane !== "questions" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
         >
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
             <h2 className="text-sm sm:text-base font-bold text-[#1F242B]">
               {parsed.questions.length > 0
-                ? `Questions (${parsed.questions.length})`
-                : "Your Answers"}
+                ? `Answer Sheet (${parsed.questions.length} Questions)`
+                : "Answer Sheet"}
             </h2>
             {!isSubmitted && (
               <button
