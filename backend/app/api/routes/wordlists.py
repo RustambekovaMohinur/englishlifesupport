@@ -1649,13 +1649,22 @@ class SentenceCheckRequest(_BaseModel):
     sentence: str
 
 
+class SentenceIssueItem(_BaseModel):
+    wrong: str
+    fix: str
+    reason: str
+
+
 class SentenceCheckResponse(_BaseModel):
     is_correct: bool
     used_target_word: bool
     score: int
+    error_type: str = "none"  # "none" | "grammar" | "word" | "both"
     feedback: str
     grammar_notes: str
     spelling_notes: str
+    grammar_issues: list[SentenceIssueItem] = []
+    word_issues: list[SentenceIssueItem] = []
     improved_sentence: str
     mistake_summary: str | None = None
 
@@ -1791,18 +1800,20 @@ async def ai_check_sentence(
             f'Target vocabulary word: "{target}"\n'
             f'Meaning/definition: "{payload.definition or ""}" (Uzbek: "{payload.uzbek_meaning or ""}")\n'
             f'Student sentence: "{sentence}"\n\n'
-            "Evaluate the student's sentence for:\n"
-            "1. Correct & natural usage of the target word (including inflections/forms).\n"
-            "2. Grammar accuracy (tense, articles, prepositions, subject-verb agreement).\n"
-            "3. Spelling accuracy (especially the target word itself for Writing exams).\n"
+            "Evaluate the student's sentence and CLEARLY separate:\n"
+            "- GRAMMAR ERRORS (verb tense, subject-verb agreement, articles, prepositions, sentence structure, punctuation)\n"
+            "- WORD ERRORS (wrong word choice, misspelling of target word, wrong part of speech/collocation, unnatural meaning/usage)\n"
             "Return STRICT JSON only:\n"
             "{\n"
             '  "is_correct": true/false,\n'
             '  "used_target_word": true/false,\n'
             '  "score": 0-100,\n'
+            '  "error_type": "none" | "grammar" | "word" | "both",\n'
             '  "feedback": "1-2 concise encouraging sentences",\n'
-            '  "grammar_notes": "concise grammar feedback or No grammar issues.",\n'
-            '  "spelling_notes": "concise spelling feedback or All spelling is accurate.",\n'
+            '  "grammar_notes": "concise grammar summary or No grammar errors.",\n'
+            '  "spelling_notes": "concise word choice/spelling summary or Target word used & spelled accurately.",\n'
+            '  "grammar_issues": [{"wrong": "...", "fix": "...", "reason": "..."}],\n'
+            '  "word_issues": [{"wrong": "...", "fix": "...", "reason": "..."}],\n'
             '  "improved_sentence": "polished natural version of the student sentence",\n'
             '  "mistake_summary": "short 1-line summary of the main error if is_correct is false, else null"\n'
             "}"
@@ -1811,8 +1822,8 @@ async def ai_check_sentence(
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
-                "temperature": 0.25,
-                "maxOutputTokens": 450,
+                "temperature": 0.2,
+                "maxOutputTokens": 600,
                 "responseMimeType": "application/json",
             },
         }
@@ -1835,13 +1846,43 @@ async def ai_check_sentence(
                 ).strip()
                 raw = _re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=_re.IGNORECASE | _re.DOTALL).strip()
                 parsed = json.loads(raw)
+
+                def _parse_issues(raw_list) -> list[SentenceIssueItem]:
+                    out: list[SentenceIssueItem] = []
+                    for it in (raw_list or []):
+                        if isinstance(it, dict) and (it.get("wrong") or it.get("fix") or it.get("reason")):
+                            out.append(
+                                SentenceIssueItem(
+                                    wrong=str(it.get("wrong") or "").strip(),
+                                    fix=str(it.get("fix") or "").strip(),
+                                    reason=str(it.get("reason") or "").strip(),
+                                )
+                            )
+                    return out[:5]
+
+                g_issues = _parse_issues(parsed.get("grammar_issues"))
+                w_issues = _parse_issues(parsed.get("word_issues"))
+                raw_etype = str(parsed.get("error_type") or "").lower().strip()
+                if raw_etype not in ("none", "grammar", "word", "both"):
+                    if g_issues and w_issues:
+                        raw_etype = "both"
+                    elif g_issues:
+                        raw_etype = "grammar"
+                    elif w_issues:
+                        raw_etype = "word"
+                    else:
+                        raw_etype = "none" if parsed.get("is_correct") else ("word" if not used_word else "grammar")
+
                 return SentenceCheckResponse(
                     is_correct=bool(parsed.get("is_correct", False)),
                     used_target_word=bool(parsed.get("used_target_word", used_word)),
                     score=max(0, min(100, int(parsed.get("score", 75)))),
-                    feedback=str(parsed.get("feedback") or "Good effort! Review the improved version below."),
-                    grammar_notes=str(parsed.get("grammar_notes") or "No major grammar issues detected."),
-                    spelling_notes=str(parsed.get("spelling_notes") or "Spelling looks good."),
+                    error_type=raw_etype,
+                    feedback=str(parsed.get("feedback") or "Good effort! Review the breakdown below."),
+                    grammar_notes=str(parsed.get("grammar_notes") or "No grammar errors detected."),
+                    spelling_notes=str(parsed.get("spelling_notes") or "Target word used & spelled accurately."),
+                    grammar_issues=g_issues,
+                    word_issues=w_issues,
                     improved_sentence=str(parsed.get("improved_sentence") or sentence),
                     mistake_summary=str(parsed["mistake_summary"]) if parsed.get("mistake_summary") else None,
                 )
@@ -1853,23 +1894,50 @@ async def ai_check_sentence(
     has_cap = sentence[0].isupper()
     has_end = sentence[-1] in ".!?"
     word_count = len(sentence.split())
-    ok = used_word and word_count >= 5 and has_cap and has_end
+    g_issues_fb: list[SentenceIssueItem] = []
+    w_issues_fb: list[SentenceIssueItem] = []
+    if not used_word:
+        w_issues_fb.append(
+            SentenceIssueItem(
+                wrong="(missing or misspelled target word)",
+                fix=target,
+                reason=f'Include the exact target word "{target}" naturally in your sentence.',
+            )
+        )
+    if word_count < 5:
+        g_issues_fb.append(
+            SentenceIssueItem(
+                wrong=sentence,
+                fix=f"Expand into a full subject + verb sentence using {target}.",
+                reason="Sentence is too short to form a complete grammatical clause.",
+            )
+        )
+    if not has_cap or not has_end:
+        g_issues_fb.append(
+            SentenceIssueItem(
+                wrong=sentence,
+                fix=sentence[0].upper() + sentence[1:] + ("" if has_end else "."),
+                reason="Start with a capital letter and end with proper punctuation.",
+            )
+        )
+
+    ok = len(g_issues_fb) == 0 and len(w_issues_fb) == 0
+    etype = "both" if (g_issues_fb and w_issues_fb) else ("grammar" if g_issues_fb else ("word" if w_issues_fb else "none"))
     improved = sentence[0].upper() + sentence[1:] + ("" if has_end else ".")
     return SentenceCheckResponse(
         is_correct=ok,
         used_target_word=used_word,
         score=88 if ok else 55,
+        error_type=etype,
         feedback=(
-            f'Well done! Your sentence uses "{target}" clearly.'
+            f'Well done! Your sentence uses "{target}" naturally with accurate grammar.'
             if ok
-            else (
-                f'Make sure to include "{target}" naturally in a complete sentence.'
-                if not used_word
-                else "Check capitalization, ending punctuation, and sentence completeness."
-            )
+            else "Review the specific Grammar and Word feedback below to fix your sentence."
         ),
-        grammar_notes="Use a complete subject + verb structure." if word_count < 5 else "Sentence structure looks complete.",
-        spelling_notes=f'Check the exact spelling of "{target}".' if not used_word else "Target word spelling matches.",
+        grammar_notes="No grammar errors detected." if not g_issues_fb else g_issues_fb[0].reason,
+        spelling_notes="Target word used & spelled accurately." if not w_issues_fb else w_issues_fb[0].reason,
+        grammar_issues=g_issues_fb,
+        word_issues=w_issues_fb,
         improved_sentence=improved,
-        mistake_summary=None if ok else f'Usage/structure check for "{target}"',
+        mistake_summary=None if ok else f'{etype.title()} error with "{target}"',
     )

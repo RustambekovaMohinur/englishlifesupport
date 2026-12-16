@@ -42,6 +42,7 @@ import StudentDetailModal from "@/components/StudentDetailModal";
 import DuplicateCompareModal from "@/components/DuplicateCompareModal";
 import { AISpeakingExaminerCard } from "@/components/AISpeakingExaminerCard";
 import { getAuthenticatedImageUrl } from "@/services/api";
+import { InAppFileViewerModal } from "@/components/InAppFileViewerModal";
 
 const PAGE_SIZE = 15;
 
@@ -294,6 +295,7 @@ function GradeModal({
   const [feedback, setFeedback] = useState("");
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [inAppViewerFile, setInAppViewerFile] = useState<{ url: string; name?: string | null } | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isEvaluatingAI, setIsEvaluatingAI] = useState(false);
@@ -1170,17 +1172,31 @@ function GradeModal({
             <p className="text-xs font-semibold uppercase text-zinc-700 dark:text-zinc-300 tracking-wider">
               📎 Attached Homework Document
             </p>
-            <div className="flex items-center justify-between bg-white dark:bg-zinc-800 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-zinc-800 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
               <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">
                 {currentSub.file_original_name || "Attached Homework File"}
               </span>
-              <FileDownloadButton
-                url={currentSub.file_url}
-                filename={currentSub.file_original_name}
-                className="btn-secondary text-xs py-1 px-3"
-              >
-                📥 Download
-              </FileDownloadButton>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInAppViewerFile({
+                      url: currentSub.file_url!,
+                      name: currentSub.file_original_name || "Attached Homework File",
+                    })
+                  }
+                  className="min-h-[34px] px-3 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold transition"
+                >
+                  View in App
+                </button>
+                <FileDownloadButton
+                  url={currentSub.file_url}
+                  filename={currentSub.file_original_name}
+                  className="btn-secondary text-xs py-1 px-3"
+                >
+                  Download
+                </FileDownloadButton>
+              </div>
             </div>
           </div>
         )}
@@ -1388,6 +1404,13 @@ function GradeModal({
         }))}
         initialIndex={lightboxIndex}
         onClose={() => setLightboxOpen(false)}
+      />
+
+      <InAppFileViewerModal
+        isOpen={Boolean(inAppViewerFile)}
+        url={inAppViewerFile?.url || null}
+        fileName={inAppViewerFile?.name}
+        onClose={() => setInAppViewerFile(null)}
       />
     </Modal>
   );

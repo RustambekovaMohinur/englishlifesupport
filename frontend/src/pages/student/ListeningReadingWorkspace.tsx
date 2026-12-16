@@ -35,6 +35,10 @@ import { AuthenticatedAudio, AuthenticatedImage, ImageLightbox } from "@/compone
 import { ListeningExamPlayer } from "@/components/ListeningExamPlayer";
 import { ExplanationVideoCard } from "@/components/ExplanationVideoCard";
 import { InteractiveWorksheetCanvas } from "@/components/InteractiveWorksheetCanvas";
+import {
+  MaterialProofOverlayCanvas,
+  MaterialProofOverlayHandle,
+} from "@/components/MaterialProofOverlayCanvas";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 
 interface StructuredQuestion {
@@ -159,6 +163,8 @@ export default function StudentListeningReadingWorkspacePage() {
   const [pdfRetryTick, setPdfRetryTick] = useState(0);
   const [activeCanvasIdx, setActiveCanvasIdx] = useState<number | null>(null);
   const [annotatedFiles, setAnnotatedFiles] = useState<File[]>([]);
+  const [proofDrawActive, setProofDrawActive] = useState(false);
+  const proofOverlayRef = useRef<MaterialProofOverlayHandle | null>(null);
 
   // Answers & Proofs state (persisted to localStorage automatically for crash safety)
   const draftKey = `lms_lr_draft_${assignmentId || "unknown"}`;
@@ -538,8 +544,17 @@ export default function StudentListeningReadingWorkspacePage() {
       compiledText = parts.join("\n\n");
     }
 
-    if (!compiledText && annotatedFiles.length === 0) {
-      toast.error("Please enter your answers or attach an annotated worksheet before submitting.");
+    // Auto-capture any proof markings drawn directly on the Reading/Listening material surface
+    const finalAnnotatedFiles = [...annotatedFiles];
+    try {
+      const overlayFile = await proofOverlayRef.current?.exportProofFile(assignment.title);
+      if (overlayFile) {
+        finalAnnotatedFiles.push(overlayFile);
+      }
+    } catch {}
+
+    if (!compiledText && finalAnnotatedFiles.length === 0) {
+      toast.error("Please enter your answers or mark proofs before submitting.");
       return;
     }
 
@@ -547,9 +562,9 @@ export default function StudentListeningReadingWorkspacePage() {
     try {
       const sub = await submitHomework(
         assignment.id,
-        compiledText || "Completed annotated worksheet",
+        compiledText || "Completed annotated worksheet & proof markings",
         null,
-        annotatedFiles.length > 0 ? annotatedFiles : undefined
+        finalAnnotatedFiles.length > 0 ? finalAnnotatedFiles : undefined
       );
       setExistingSub(sub);
       setAssignment((prev) =>
@@ -952,26 +967,50 @@ export default function StudentListeningReadingWorkspacePage() {
               <span className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
                 {parsed.skill === "reading" ? "Reading Material & Proofs" : "Task Material & Proofs"}
               </span>
-              {parsed.passage && (
-                <div className="flex items-center gap-1">
-                  <Type className="w-3.5 h-3.5 text-[#5A626A] mr-1" />
-                  {(["sm", "base", "lg"] as const).map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => setFontSize(sz)}
-                      className={`min-h-[32px] px-2 rounded-lg text-[11px] font-bold border transition ${
-                        fontSize === sz
-                          ? "bg-[#D97736] text-white border-[#D97736]"
-                          : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
-                      }`}
-                    >
-                      {sz === "sm" ? "A-" : sz === "base" ? "A" : "A+"}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                {!isSubmitted && (
+                  <button
+                    type="button"
+                    onClick={() => setProofDrawActive((v) => !v)}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition ${
+                      proofDrawActive
+                        ? "bg-[#D97736] text-white border-[#D97736]"
+                        : "bg-[#FDF1E8] text-[#BF6326] border-[#E5DEC9] hover:border-[#D97736]"
+                    }`}
+                  >
+                    <PenTool className="w-3.5 h-3.5" />
+                    <span>{proofDrawActive ? "Done Marking" : "Mark Proofs"}</span>
+                  </button>
+                )}
+                {parsed.passage && (
+                  <div className="flex items-center gap-1">
+                    <Type className="w-3.5 h-3.5 text-[#5A626A] mr-1" />
+                    {(["sm", "base", "lg"] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => setFontSize(sz)}
+                        className={`min-h-[32px] px-2 rounded-lg text-[11px] font-bold border transition ${
+                          fontSize === sz
+                            ? "bg-[#D97736] text-white border-[#D97736]"
+                            : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+                        }`}
+                      >
+                        {sz === "sm" ? "A-" : sz === "base" ? "A" : "A+"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
+
+            <div className="relative space-y-4">
+              <MaterialProofOverlayCanvas
+                ref={proofOverlayRef}
+                storageKey={`lms_lr_proof_overlay_${assignment.id}`}
+                active={proofDrawActive}
+                passageText={parsed.passage || parsed.instructions}
+              />
 
             {parsed.instructions && parsed.instructions !== parsed.passage && (
               <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-3.5 text-xs sm:text-sm text-[#1F242B]">
@@ -1143,6 +1182,7 @@ export default function StudentListeningReadingWorkspacePage() {
                 Open Attached Resource Link
               </a>
             )}
+            </div>
 
             {/* Proofs & Evidence Notes Pad (separate from final Answer Sheet, autosaved & submitted) */}
             {!isSubmitted && (

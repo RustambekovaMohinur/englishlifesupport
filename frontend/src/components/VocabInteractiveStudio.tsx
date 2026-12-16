@@ -825,18 +825,32 @@ export function VocabInteractiveStudio({
               }`}
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span
-                  className={`text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 ${
-                    sentenceResult.is_correct ? "text-[#3F7A5E]" : "text-[#BF6326]"
-                  }`}
-                >
-                  {sentenceResult.is_correct ? (
-                    <CheckCircle2 className="w-4 h-4" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4" />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 ${
+                      sentenceResult.is_correct ? "text-[#3F7A5E]" : "text-[#BF6326]"
+                    }`}
+                  >
+                    {sentenceResult.is_correct ? (
+                      <CheckCircle2 className="w-4 h-4" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4" />
+                    )}
+                    {sentenceResult.is_correct ? "Natural & Accurate!" : "Needs Fix"}
+                  </span>
+
+                  {/* Explicit Error Type Diagnosis Badges: Grammar Error vs Word Error */}
+                  {!sentenceResult.is_correct && (sentenceResult.error_type === "grammar" || sentenceResult.error_type === "both") && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                      Grammar Error
+                    </span>
                   )}
-                  {sentenceResult.is_correct ? "Natural & Accurate!" : "Needs Improvement"}
-                </span>
+                  {!sentenceResult.is_correct && (sentenceResult.error_type === "word" || sentenceResult.error_type === "both") && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FDF1E8] text-[#BF6326] border border-[#D97736]/40">
+                      Word Error
+                    </span>
+                  )}
+                </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#F7F4EE] border border-[#E5DEC9] text-xs font-mono font-bold text-[#1F242B]">
                   {sentenceResult.score}%
                 </span>
@@ -844,14 +858,70 @@ export function VocabInteractiveStudio({
 
               <p className="text-xs sm:text-sm text-[#1F242B] leading-relaxed">{sentenceResult.feedback}</p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className="rounded-lg bg-[#F7F4EE] border border-[#E5DEC9] p-2.5">
-                  <span className="block text-[10px] font-bold uppercase text-[#5A626A] mb-0.5">Grammar</span>
-                  <span className="text-[#1F242B]">{sentenceResult.grammar_notes}</span>
+              {/* Dedicated Grammar Error vs Word Error Breakdown Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div
+                  className={`rounded-xl border p-3 space-y-2 ${
+                    sentenceResult.grammar_issues && sentenceResult.grammar_issues.length > 0
+                      ? "bg-rose-50/60 border-rose-200"
+                      : "bg-[#F7F4EE] border-[#E5DEC9]"
+                  }`}
+                >
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                    Grammar Check
+                  </span>
+                  {sentenceResult.grammar_issues && sentenceResult.grammar_issues.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {sentenceResult.grammar_issues.map((iss, i) => (
+                        <div key={i} className="rounded-lg bg-[#FFFFFF] border border-rose-200/80 p-2 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {iss.wrong && (
+                              <span className="line-through text-rose-700 font-semibold">{iss.wrong}</span>
+                            )}
+                            {iss.wrong && iss.fix && <span className="text-[#5A626A]">→</span>}
+                            {iss.fix && (
+                              <span className="text-[#3F7A5E] font-bold">{iss.fix}</span>
+                            )}
+                          </div>
+                          {iss.reason && <p className="text-[11px] text-[#5A626A]">{iss.reason}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[#1F242B]">{sentenceResult.grammar_notes}</p>
+                  )}
                 </div>
-                <div className="rounded-lg bg-[#F7F4EE] border border-[#E5DEC9] p-2.5">
-                  <span className="block text-[10px] font-bold uppercase text-[#5A626A] mb-0.5">Spelling</span>
-                  <span className="text-[#1F242B]">{sentenceResult.spelling_notes}</span>
+
+                <div
+                  className={`rounded-xl border p-3 space-y-2 ${
+                    sentenceResult.word_issues && sentenceResult.word_issues.length > 0
+                      ? "bg-[#FDF1E8] border-[#D97736]/40"
+                      : "bg-[#F7F4EE] border-[#E5DEC9]"
+                  }`}
+                >
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#BF6326]">
+                    Word Choice &amp; Spelling Check
+                  </span>
+                  {sentenceResult.word_issues && sentenceResult.word_issues.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {sentenceResult.word_issues.map((iss, i) => (
+                        <div key={i} className="rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] p-2 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {iss.wrong && (
+                              <span className="line-through text-[#BF6326] font-semibold">{iss.wrong}</span>
+                            )}
+                            {iss.wrong && iss.fix && <span className="text-[#5A626A]">→</span>}
+                            {iss.fix && (
+                              <span className="text-[#3F7A5E] font-bold">{iss.fix}</span>
+                            )}
+                          </div>
+                          {iss.reason && <p className="text-[11px] text-[#5A626A]">{iss.reason}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[#1F242B]">{sentenceResult.spelling_notes}</p>
+                  )}
                 </div>
               </div>
 

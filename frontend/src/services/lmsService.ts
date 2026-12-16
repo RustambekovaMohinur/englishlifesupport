@@ -1095,13 +1095,22 @@ export const checkVocabPronunciation = (body: {
   attempt_number?: number;
 }) => api.post<PronunciationCheckResponse>("/wordlists/ai-pronunciation-check", body).then((r) => r.data);
 
+export interface SentenceIssueItem {
+  wrong: string;
+  fix: string;
+  reason: string;
+}
+
 export interface SentenceCheckResponse {
   is_correct: boolean;
   used_target_word: boolean;
   score: number;
+  error_type: "none" | "grammar" | "word" | "both" | string;
   feedback: string;
   grammar_notes: string;
   spelling_notes: string;
+  grammar_issues: SentenceIssueItem[];
+  word_issues: SentenceIssueItem[];
   improved_sentence: string;
   mistake_summary?: string | null;
 }
