@@ -1,17 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FileCode2,
-  Maximize2,
-  Minimize2,
   PenLine,
   RefreshCw,
   AlertCircle,
   BookOpen,
   CheckCircle2,
   Clock,
-  Pause,
-  Play,
-  RotateCcw,
   GripVertical,
   Eye,
   Type,
@@ -459,8 +454,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
   const [timerRunning, setTimerRunning] = useState(true);
   const [contrast, setContrast] = useState<CdiContrast>("white");
   const [textSize, setTextSize] = useState<CdiTextSize>("standard");
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [mobilePane, setMobilePane] = useState<"split" | "prompt" | "editor">("split");
+  const [mobilePane, setMobilePane] = useState<"split" | "prompt" | "editor">("prompt");
 
   // Draggable Center Splitter (25%–75% on desktop)
   const [leftPercent, setLeftPercent] = useState(50);
@@ -646,33 +640,27 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
     textSize === "xl" ? "text-[18px]" : textSize === "large" ? "text-[16px]" : "text-[14px]";
 
   return (
-    <div
-      className={
-        isExpanded
-          ? "fixed inset-0 z-50 bg-zinc-950/95 flex flex-col p-2 sm:p-3"
-          : "rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#131B2E] shadow-md overflow-hidden flex flex-col"
-      }
-    >
-      <div className="flex flex-col flex-1 min-h-0 rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-        {/* AUTHENTIC CDI TOP CONTROL BAR */}
-        <div className="px-3 sm:px-4 py-2.5 bg-slate-900 text-slate-100 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+    <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] shadow-sm overflow-hidden flex flex-col">
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-[#FFFFFF]">
+        {/* CLEAN WARM-LIGHT IELTS CDI TOP CONTROL BAR */}
+        <div className="px-3 sm:px-4 py-2.5 bg-[#EFEAE0] text-[#1F242B] border-b border-[#E5DEC9] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {/* Left: CDI Exam Badge + Task Mode */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold tracking-wider uppercase shrink-0">
+            <div className="px-2 py-0.5 rounded-md bg-[#D97736] text-white text-[10px] font-extrabold tracking-wider uppercase shrink-0">
               IELTS CDI
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-white truncate">
+                <span className="text-xs font-bold text-[#1F242B] truncate">
                   {taskMode === "task2" ? "Writing Task 2" : "Writing Task 1"}
                 </span>
-                <span className="hidden sm:inline-flex text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-slate-200">
+                <span className="hidden sm:inline-flex text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#FFFFFF] border border-[#E5DEC9] text-[#5A626A]">
                   {taskMode === "task2" ? "40m Locked Exam" : "20m Locked Exam"}
                 </span>
               </div>
               {fileName && (
-                <p className="text-[10px] text-slate-400 truncate max-w-[180px] sm:max-w-[260px] flex items-center gap-1">
-                  <FileCode2 className="w-3 h-3 shrink-0" />
+                <p className="text-[10px] text-[#5A626A] truncate max-w-[180px] sm:max-w-[260px] flex items-center gap-1">
+                  <FileCode2 className="w-3 h-3 shrink-0 text-[#D97736]" />
                   <span className="truncate">{fileName}</span>
                 </p>
               )}
@@ -684,32 +672,32 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
             <div
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg border font-mono text-xs sm:text-sm font-bold transition ${
                 isUnderFiveMinutes
-                  ? "bg-rose-950/90 border-rose-500 text-rose-300 animate-pulse"
-                  : "bg-slate-800 border-slate-700 text-emerald-300"
+                  ? "bg-rose-50 border-rose-300 text-rose-700 animate-pulse"
+                  : "bg-[#FFFFFF] border-[#E5DEC9] text-[#3F7A5E]"
               }`}
               title="Locked IELTS Exam Timer"
             >
-              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <Clock className="w-3.5 h-3.5 shrink-0 text-[#D97736]" />
               <span>{formatTimer(secondsLeft)}</span>
               <span className="text-[10px] uppercase tracking-wider opacity-75 ml-1">Locked</span>
             </div>
           </div>
 
-          {/* Right: Contrast Theme + Text Size + Expand + Mobile Switch */}
+          {/* Right: Contrast Theme + Text Size + Mobile Switch (Zero clutter / No Expand button) */}
           <div className="flex flex-wrap items-center gap-1.5">
             {/* Contrast Switcher */}
             <div
-              className="inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1"
+              className="inline-flex items-center gap-1 bg-[#FFFFFF] border border-[#E5DEC9] rounded-lg px-1.5 py-1"
               title="CDI Contrast Theme"
             >
-              <Eye className="w-3 h-3 text-slate-400 hidden sm:inline" />
+              <Eye className="w-3 h-3 text-[#5A626A] hidden sm:inline" />
               <button
                 type="button"
                 onClick={() => setContrast("white")}
                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
                   contrast === "white"
-                    ? "bg-white text-zinc-900 shadow-2xs"
-                    : "text-slate-300 hover:text-white"
+                    ? "bg-[#D97736] text-white"
+                    : "text-[#5A626A] hover:text-[#1F242B]"
                 }`}
                 title="Black on White"
               >
@@ -720,8 +708,8 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                 onClick={() => setContrast("yellow-black")}
                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
                   contrast === "yellow-black"
-                    ? "bg-yellow-400 text-zinc-950 shadow-2xs"
-                    : "text-slate-300 hover:text-yellow-300"
+                    ? "bg-[#1F242B] text-yellow-300"
+                    : "text-[#5A626A] hover:text-[#1F242B]"
                 }`}
                 title="Yellow on Black"
               >
@@ -732,21 +720,21 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                 onClick={() => setContrast("blue-white")}
                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
                   contrast === "blue-white"
-                    ? "bg-sky-200 text-blue-950 shadow-2xs"
-                    : "text-slate-300 hover:text-sky-200"
+                    ? "bg-[#EFEAE0] text-[#1F242B]"
+                    : "text-[#5A626A] hover:text-[#1F242B]"
                 }`}
-                title="Blue on White"
+                title="Soft Contrast"
               >
-                Bl/W
+                Soft
               </button>
             </div>
 
             {/* Text Size Switcher */}
             <div
-              className="inline-flex items-center gap-0.5 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1"
+              className="inline-flex items-center gap-0.5 bg-[#FFFFFF] border border-[#E5DEC9] rounded-lg px-1.5 py-1"
               title="CDI Text Size"
             >
-              <Type className="w-3 h-3 text-slate-400 hidden sm:inline mr-0.5" />
+              <Type className="w-3 h-3 text-[#5A626A] hidden sm:inline mr-0.5" />
               {(
                 [
                   { id: "standard", label: "Std" },
@@ -760,8 +748,8 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                   onClick={() => setTextSize(sz.id)}
                   className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
                     textSize === sz.id
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-[#D97736] text-white"
+                      : "text-[#5A626A] hover:text-[#1F242B]"
                   }`}
                 >
                   {sz.label}
@@ -770,57 +758,45 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
             </div>
 
             {/* Mobile Pane Switcher */}
-            <div className="flex lg:hidden items-center rounded-lg bg-slate-800 border border-slate-700 p-0.5 text-[10px] font-bold">
+            <div className="flex lg:hidden items-center rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] p-0.5 text-[10px] font-bold">
               {(["prompt", "editor", "split"] as const).map((pane) => (
                 <button
                   key={pane}
                   type="button"
                   onClick={() => setMobilePane(pane)}
                   className={`px-2 py-0.5 rounded transition ${
-                    mobilePane === pane ? "bg-indigo-600 text-white" : "text-slate-300"
+                    mobilePane === pane ? "bg-[#D97736] text-white" : "text-[#5A626A]"
                   }`}
                 >
                   {pane === "prompt" ? "Task" : pane === "editor" ? "Write" : "Both"}
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsExpanded((prev) => !prev)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition"
-              title={isExpanded ? "Exit full screen" : "Expand CDI workspace"}
-            >
-              {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              <span className="hidden md:inline">{isExpanded ? "Exit" : "Expand"}</span>
-            </button>
           </div>
         </div>
 
         {/* TWO-PANE SPLIT-SCREEN BODY WITH DRAGGABLE CENTER SPLITTER */}
         <div
           ref={splitContainerRef}
-          className={`flex flex-col lg:flex-row relative select-none ${
-            isExpanded ? "flex-1 min-h-0" : "min-h-[580px] lg:h-[680px]"
-          }`}
+          className="flex flex-col lg:flex-row relative select-none min-h-[580px] lg:h-[680px]"
         >
           {/* LEFT PANE: HTML Question, Chart / SVG / Table */}
           <div
             style={{ flexBasis: `${leftPercent}%` }}
-            className={`flex flex-col min-h-[340px] lg:min-h-0 lg:shrink-0 lg:grow-0 border-b lg:border-b-0 border-zinc-200 dark:border-zinc-800 ${
+            className={`flex flex-col min-h-[340px] lg:min-h-0 lg:shrink-0 lg:grow-0 border-b lg:border-b-0 border-[#E5DEC9] ${
               mobilePane === "editor" ? "hidden lg:flex" : "flex"
             }`}
           >
-            <div className="px-3.5 py-2 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-indigo-500" />
+            <div className="px-3.5 py-2 bg-[#F7F4EE] border-b border-[#E5DEC9] flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#1F242B] flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-[#D97736]" />
                 Question &amp; Visual Prompt
               </span>
               <button
                 type="button"
                 onClick={fetchHtml}
                 disabled={loading}
-                className="text-[11px] text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 inline-flex items-center gap-1 transition"
+                className="text-[11px] text-[#5A626A] hover:text-[#D97736] inline-flex items-center gap-1 transition"
                 title="Reload task content"
               >
                 <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
@@ -833,20 +809,20 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
               {isDraggingSplit && <div className="absolute inset-0 z-20 cursor-col-resize" />}
 
               {loading ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-zinc-500 bg-white dark:bg-zinc-900">
-                  <Spinner className="w-5 h-5 text-indigo-600" />
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-[#5A626A] bg-[#FFFFFF]">
+                  <Spinner className="w-5 h-5 text-[#D97736]" />
                   <span>Loading CDI task prompt &amp; visual...</span>
                 </div>
               ) : error ? (
-                <div className="p-6 flex flex-col items-center justify-center text-center gap-2.5 h-full bg-rose-50/40 dark:bg-rose-950/20">
-                  <AlertCircle className="w-6 h-6 text-rose-500" />
-                  <p className="text-xs text-rose-700 dark:text-rose-300 max-w-sm">{error}</p>
+                <div className="p-6 flex flex-col items-center justify-center text-center gap-2.5 h-full bg-[#FDF1E8]">
+                  <AlertCircle className="w-6 h-6 text-[#D97736]" />
+                  <p className="text-xs text-[#1F242B] max-w-sm">{error}</p>
                   <button
                     type="button"
                     onClick={fetchHtml}
-                    className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-semibold transition"
                   >
-                    Try Again
+                    Retry
                   </button>
                 </div>
               ) : (
@@ -880,10 +856,10 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
             }}
             onDoubleClick={() => setLeftPercent(50)}
             title="Drag to resize panes (double-click to reset 50/50)"
-            className={`hidden lg:flex w-2.5 shrink-0 cursor-col-resize items-center justify-center border-x border-zinc-200 dark:border-zinc-800 transition-colors ${
+            className={`hidden lg:flex w-2.5 shrink-0 cursor-col-resize items-center justify-center border-x border-[#E5DEC9] transition-colors ${
               isDraggingSplit
-                ? "bg-indigo-500 text-white"
-                : "bg-zinc-100 hover:bg-indigo-100 dark:bg-zinc-900 dark:hover:bg-indigo-950/60 text-zinc-400 hover:text-indigo-600"
+                ? "bg-[#D97736] text-white"
+                : "bg-[#EFEAE0] hover:bg-[#FDF1E8] text-[#5A626A] hover:text-[#D97736]"
             }`}
           >
             <GripVertical className="w-3.5 h-3.5" />
@@ -896,12 +872,12 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
               mobilePane === "prompt" ? "hidden lg:flex" : "flex"
             }`}
           >
-            <div className="px-3.5 py-2 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
-                <PenLine className="w-3.5 h-3.5 text-violet-500" />
+            <div className="px-3.5 py-2 bg-[#F7F4EE] border-b border-[#E5DEC9] flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#1F242B] flex items-center gap-1.5">
+                <PenLine className="w-3.5 h-3.5 text-[#D97736]" />
                 Candidate Response Sheet
               </span>
-              <span className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
+              <span className="text-[10px] font-semibold text-[#5A626A]">
                 Free Writing · No Screen Lock
               </span>
             </div>
@@ -923,7 +899,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                     ? "Write your Task 2 essay here (aim for at least 250 words)..."
                     : "Write your Task 1 response here (aim for at least 150 words)..."
                 }
-                className={`flex-1 w-full min-h-[280px] rounded-xl border p-4 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition disabled:opacity-60 font-sans ${editorThemeClasses} ${editorFontSizeClass}`}
+                className={`flex-1 w-full min-h-[280px] rounded-xl border p-4 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-[#D97736]/40 focus:border-[#D97736] transition disabled:opacity-60 font-sans ${editorThemeClasses} ${editorFontSizeClass}`}
               />
             </div>
 

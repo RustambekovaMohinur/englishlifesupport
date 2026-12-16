@@ -302,20 +302,25 @@ def _embed_html_in_description(description: str, html_text: str, filename: str) 
         blocks = [{"type": "writing", "content": raw_desc}]
 
     updated = False
+    # Attach html_content to the existing module block (Challenge, Reading/Listening, or Mock)
+    # so we NEVER inject a conflicting ielts_writing_mock block into a Challenge or Reading module.
     for blk in blocks:
-        if blk.get("type") == "ielts_writing_mock" or blk.get("is_writing_mock") is True:
+        btype = str(blk.get("type") or "").lower().strip()
+        if (
+            btype in ("writing_challenge", "reading_module", "listening_module", "ielts_writing_mock", "ielts_mock", "html_attachment")
+            or blk.get("is_challenge") is True
+            or blk.get("is_lr_module") is True
+            or blk.get("is_writing_mock") is True
+            or blk.get("is_mock") is True
+        ):
             blk["html_content"] = html_text
             blk["html_filename"] = filename
             updated = True
             break
 
     if not updated:
-        lower = filename.lower()
-        tt = "task2" if ("task 2" in lower or "task_2" in lower or "task2" in lower or "essay" in lower) else "task1"
         blocks.append({
-            "type": "ielts_writing_mock",
-            "is_writing_mock": True,
-            "task_type": tt,
+            "type": "html_attachment",
             "html_filename": filename,
             "html_content": html_text,
         })

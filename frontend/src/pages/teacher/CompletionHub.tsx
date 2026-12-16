@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
@@ -75,6 +75,7 @@ export default function TeacherCompletionHubPage({
   const [groupDetail, setGroupDetail] = useState<GroupDetailOut | null>(null);
   const [loadingGroups, setLoadingGroups] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const detailRequestIdRef = useRef(0);
 
   const [lrFilter, setLrFilter] = useState<LRFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -130,19 +131,31 @@ export default function TeacherCompletionHubPage({
       .finally(() => setLoadingGroups(false));
   }, []);
 
-  const loadDetail = (gid: string, fresh = false) => {
+  const loadDetail = (gid: string, fresh = true) => {
     if (!gid) return;
+    const reqId = ++detailRequestIdRef.current;
     setLoadingDetail(true);
     const fetcher = fresh ? getGroupDetailFresh(gid) : getGroupDetail(gid);
     fetcher
-      .then(setGroupDetail)
-      .catch(() => toast.error("Failed to load group details."))
-      .finally(() => setLoadingDetail(false));
+      .then((detail) => {
+        if (detailRequestIdRef.current !== reqId) return;
+        setGroupDetail(detail);
+      })
+      .catch(() => {
+        if (detailRequestIdRef.current !== reqId) return;
+        toast.error("Failed to load group details.");
+      })
+      .finally(() => {
+        if (detailRequestIdRef.current === reqId) {
+          setLoadingDetail(false);
+        }
+      });
   };
 
   useEffect(() => {
     if (selectedGroupId) {
-      loadDetail(selectedGroupId, false);
+      setGroupDetail(null);
+      loadDetail(selectedGroupId, true);
     }
   }, [selectedGroupId]);
 
@@ -167,17 +180,26 @@ export default function TeacherCompletionHubPage({
 
   const studentRows = useMemo(() => {
     if (!groupDetail?.students) return [];
-    const targetIds = new Set(sectionAssignments.map((a) => a.id));
     return groupDetail.students
       .map((st) => {
-        const relevant = (st.assignments || []).filter((a) => targetIds.has(a.assignment_id));
-        const completed = relevant.filter(
-          (a) => a.status && COMPLETED_STATUSES.has(a.status.toLowerCase())
+        const statusByAssignment = new Map(
+          (st.assignments || []).map((a) => [a.assignment_id, a])
         );
-        const missing = relevant.filter(
-          (a) => !a.status || !COMPLETED_STATUSES.has(a.status.toLowerCase())
-        );
-        const isFullyCompleted = relevant.length > 0 && missing.length === 0;
+        const completed: Array<{ title: string; score?: number | null }> = [];
+        const missing: Array<{ title: string }> = [];
+
+        for (const header of sectionAssignments) {
+          const rec = statusByAssignment.get(header.id);
+          const stLower = (rec?.status || "").toLowerCase();
+          if (rec && stLower && COMPLETED_STATUSES.has(stLower)) {
+            completed.push({ title: header.title, score: rec.score });
+          } else {
+            missing.push({ title: header.title });
+          }
+        }
+
+        const total = sectionAssignments.length;
+        const isFullyCompleted = total > 0 && missing.length === 0;
         const gradedScores = completed
           .map((c) => c.score)
           .filter((sc): sc is number => typeof sc === "number");
@@ -187,7 +209,7 @@ export default function TeacherCompletionHubPage({
             : null;
         return {
           student: st,
-          total: relevant.length,
+          total,
           completedCount: completed.length,
           missingTitles: missing.map((m) => m.title),
           avgScore,

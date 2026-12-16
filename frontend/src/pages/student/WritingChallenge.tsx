@@ -24,8 +24,8 @@ export default function StudentWritingChallengePage() {
   }, [assignments]);
 
   const completedCount = writingTasks.filter((t) => Boolean(t.submission_status || t.submission_id)).length;
-  const totalGoal = Math.max(30, writingTasks.length);
-  const pct = Math.min(100, Math.round((completedCount / totalGoal) * 100));
+  const publishedCount = writingTasks.length;
+  const pct = publishedCount > 0 ? Math.min(100, Math.round((completedCount / publishedCount) * 100)) : 0;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-8">
@@ -46,13 +46,13 @@ export default function StudentWritingChallengePage() {
             </div>
           </div>
           <span className="px-3.5 py-1.5 rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E]">
-            {completedCount} / {totalGoal} days completed
+            {publishedCount > 0 ? `${completedCount} / ${publishedCount} completed` : "0 tasks published"}
           </span>
         </div>
 
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs font-semibold text-[#5A626A]">
-            <span>Monthly progress</span>
+            <span>Challenge progress {publishedCount > 0 ? `(Goal: 30 days)` : ""}</span>
             <span className="text-[#1F242B] font-mono">{pct}%</span>
           </div>
           <div className="w-full h-2.5 rounded-full bg-[#EFEAE0] overflow-hidden">

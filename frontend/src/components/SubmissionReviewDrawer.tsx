@@ -28,6 +28,7 @@ import { getSubmission, getSubmissionFresh, gradeSubmission, triggerAIEvaluation
 import { SubmissionOut } from "@/types";
 import { AIFeedbackCard } from "./AIFeedbackCard";
 import { AISpeakingExaminerCard } from "./AISpeakingExaminerCard";
+import { InAppFileViewerModal } from "./InAppFileViewerModal";
 
 interface SubmissionReviewDrawerProps {
   submissionId: string | null;
@@ -41,6 +42,7 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
   onGraded,
 }) => {
   const [submission, setSubmission] = useState<SubmissionOut | null>(null);
+  const [viewerFile, setViewerFile] = useState<{ url: string; name?: string | null } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [score, setScore] = useState<number>(10);
   const [stars, setStars] = useState<number>(10);
@@ -376,22 +378,36 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
                     </div>
                   )}
 
-                  {/* Document Download if non-audio, non-image attachment */}
+                  {/* In-App Viewer & Download for non-audio, non-image attachment */}
                   {submission.file_url && !isAudio && !isImageFile && (
-                    <div className="flex items-center justify-between p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF]">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <FileText className="w-5 h-5 text-indigo-500 shrink-0" />
-                        <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                        <FileText className="w-5 h-5 text-[#D97736] shrink-0" />
+                        <span className="text-xs font-medium text-[#1F242B] truncate">
                           {submission.file_original_name || "Attached Homework Document"}
                         </span>
                       </div>
-                      <FileDownloadButton
-                        url={submission.file_url || `/submissions/${submission.id}/file`}
-                        filename={submission.file_original_name || "homework-file"}
-                        className="btn-secondary text-xs py-1.5 px-3 shrink-0"
-                      >
-                        Download File
-                      </FileDownloadButton>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewerFile({
+                              url: submission.file_url || `/submissions/${submission.id}/file`,
+                              name: submission.file_original_name || "Homework Document",
+                            })
+                          }
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold transition"
+                        >
+                          View in App
+                        </button>
+                        <FileDownloadButton
+                          url={submission.file_url || `/submissions/${submission.id}/file`}
+                          filename={submission.file_original_name || "homework-file"}
+                          className="btn-secondary text-xs py-1.5 px-3 shrink-0"
+                        >
+                          Download
+                        </FileDownloadButton>
+                      </div>
                     </div>
                   )}
 
@@ -618,6 +634,12 @@ export const SubmissionReviewDrawer: React.FC<SubmissionReviewDrawerProps> = ({
         onClose={() => setLightboxIndex(null)}
       />
     )}
+    <InAppFileViewerModal
+      isOpen={Boolean(viewerFile)}
+      url={viewerFile?.url || null}
+      fileName={viewerFile?.name}
+      onClose={() => setViewerFile(null)}
+    />
     </>
   );
 };

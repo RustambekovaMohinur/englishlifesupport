@@ -12,6 +12,7 @@ import {
 } from "@/components/ui";
 import { listMySubmissions } from "@/services/lmsService";
 import { SubmissionOut } from "@/types";
+import { InAppFileViewerModal } from "@/components/InAppFileViewerModal";
 
 export default function StudentSubmissionsPage() {
   const [submissions, setSubmissions] = useState<SubmissionOut[]>([]);
@@ -19,6 +20,7 @@ export default function StudentSubmissionsPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [selectedImages, setSelectedImages] = useState<{ url: string; name?: string }[]>([]);
+  const [viewerFile, setViewerFile] = useState<{ url: string; name?: string | null } | null>(null);
 
   // Pagination state: show 8 submissions per page
   const [currentPage, setCurrentPage] = useState(1);
@@ -187,15 +189,29 @@ export default function StudentSubmissionsPage() {
                 }
 
                 return (
-                  <div className="space-y-1 pt-1">
+                  <div className="space-y-1.5 pt-1">
                     {!isPrimaryAudio && (
-                      <FileDownloadButton
-                        url={s.file_url}
-                        filename={s.file_original_name}
-                        className="inline-block text-xs font-medium text-[#D97736] hover:underline"
-                      >
-                        📎 {s.file_original_name ?? "Download submission file"}
-                      </FileDownloadButton>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewerFile({
+                              url: s.file_url!,
+                              name: s.file_original_name || "Submission file",
+                            })
+                          }
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#FDF1E8] hover:bg-[#EFEAE0] border border-[#E5DEC9] text-xs font-bold text-[#BF6326] inline-flex items-center gap-1.5 transition"
+                        >
+                          <span>👁️ View in App: {s.file_original_name ?? "Submission file"}</span>
+                        </button>
+                        <FileDownloadButton
+                          url={s.file_url}
+                          filename={s.file_original_name}
+                          className="text-xs font-medium text-[#5A626A] hover:text-[#1F242B] hover:underline"
+                        >
+                          Download
+                        </FileDownloadButton>
+                      </div>
                     )}
                     {isPrimaryAudio && (
                       <div className="mt-1 p-2.5 bg-[#F7F4EE] rounded-xl border border-[#E5DEC9]">
@@ -306,6 +322,13 @@ export default function StudentSubmissionsPage() {
         images={selectedImages}
         initialIndex={lightboxIndex}
         onClose={() => setLightboxOpen(false)}
+      />
+
+      <InAppFileViewerModal
+        isOpen={Boolean(viewerFile)}
+        url={viewerFile?.url || null}
+        fileName={viewerFile?.name}
+        onClose={() => setViewerFile(null)}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import { getStudent, getStudentHistory, listGroups, listSubmissions, resetStuden
 import { Group, StudentHistoryOut, StudentOut, SubmissionOut, StudentWordlistProgressItem } from "@/types";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import DuplicateCompareModal from "@/components/DuplicateCompareModal";
+import { InAppFileViewerModal } from "@/components/InAppFileViewerModal";
 
 interface StudentDetailModalProps {
   studentId: string | null;
@@ -42,6 +43,7 @@ export default function StudentDetailModal({
   const [isSendingParentDigest, setIsSendingParentDigest] = useState(false);
   const [lightboxImages, setLightboxImages] = useState<Array<{ url: string; name?: string }>>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [viewerFile, setViewerFile] = useState<{ url: string; name?: string | null } | null>(null);
 
   const isModalOpen = (isOpen ?? open) !== undefined ? Boolean(isOpen ?? open) : Boolean(studentId);
 
@@ -496,15 +498,27 @@ export default function StudentDetailModal({
                 </div>
               )}
 
-              {/* Clean Download Button for non-image, non-audio files (PDF, DOCX, etc.) */}
+              {/* In-App File Viewer & Download for non-image, non-audio files (PDF, HTML, DOCX, etc.) */}
               {subDetail.file_url && !isImg && !isAud && (
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewerFile({
+                        url: subDetail.file_url!,
+                        name: subDetail.file_original_name || `${h.title || "homework"}_file`,
+                      })
+                    }
+                    className="min-h-[34px] px-3 py-1 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                  >
+                    <span>👁️ View in App ({subDetail.file_original_name || "Document"})</span>
+                  </button>
                   <FileDownloadButton
                     url={subDetail.file_url}
                     filename={subDetail.file_original_name || `${h.title || "homework"}_file`}
                     className="btn-secondary text-xs py-1 px-2.5 flex items-center gap-1.5"
                   >
-                    <span>📎 Download Homework ({subDetail.file_original_name || "Document"})</span>
+                    <span>Download</span>
                   </FileDownloadButton>
                 </div>
               )}
@@ -1045,6 +1059,12 @@ export default function StudentDetailModal({
           onClose={() => setLightboxIndex(null)}
         />
       )}
+      <InAppFileViewerModal
+        isOpen={Boolean(viewerFile)}
+        url={viewerFile?.url || null}
+        fileName={viewerFile?.name}
+        onClose={() => setViewerFile(null)}
+      />
     </>
   );
 }
