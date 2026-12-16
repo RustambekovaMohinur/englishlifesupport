@@ -428,7 +428,13 @@ async def resolve_submission_file_async(
     If not in B2 either, returns a safe fallback for image or raises 404 for audio.
     """
     root = get_upload_root()
-    norm_path = relative_path.replace("\\", "/").lstrip("/")
+    norm_path = (relative_path or "").replace("\\", "/").strip()
+    # Backward compatibility: normalize legacy absolute paths containing '/uploads/' to relative keys
+    if "/uploads/" in norm_path:
+        norm_path = norm_path.split("/uploads/", 1)[1]
+    elif norm_path.startswith("uploads/"):
+        norm_path = norm_path[len("uploads/"):]
+    norm_path = norm_path.lstrip("/")
     candidate = (root / norm_path).resolve()
     if root not in candidate.parents and candidate != root:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file reference")

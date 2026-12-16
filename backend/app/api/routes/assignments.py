@@ -1411,11 +1411,25 @@ async def get_assignment_for_student(
     return await get_assignment(assignment_id, current_user, db)
 
 
+def _build_content_disposition(disposition: str, filename: str) -> str:
+    """Builds a strictly Latin-1-safe RFC 5987 Content-Disposition header (never raises UnicodeEncodeError)."""
+    from urllib.parse import quote
+
+    clean = (filename or "file").replace("\r", "").replace("\n", "").replace('"', "'")
+    ascii_fallback = clean.encode("ascii", "ignore").decode("ascii").strip()
+    if not ascii_fallback or ascii_fallback.startswith("."):
+        ext = Path(clean).suffix.encode("ascii", "ignore").decode("ascii") or ".html"
+        ascii_fallback = f"task_file{ext}"
+    utf8_encoded = quote(clean, safe="")
+    return f'{disposition}; filename="{ascii_fallback}"; filename*=UTF-8\'\'{utf8_encoded}'
+
+
 @router.get("/{assignment_id}/file")
 @router.get("/{assignment_id}/file/", include_in_schema=False)
 @teacher_assignments_router.get("/{assignment_id}/file", include_in_schema=False)
 async def download_assignment_file(
     assignment_id: uuid.UUID,
+    redirect: bool = Query(False, description="Optional flag for streaming compatibility"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1452,7 +1466,15 @@ async def download_assignment_file(
 
     if is_html_file:
         safe_filename = assignment.file_original_name or "ielts_writing_task.html"
-        # 1. Try local disk / cloud storage first if file_path is set
+        html_headers = {
+            "Content-Disposition": _build_content_disposition("inline", safe_filename),
+            "Cache-Control": "private, max-age=300",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+            "Access-Control-Allow-Headers": "*",
+        }
+        # 1. Try local disk / cloud storage / DB FileBlob first if file_path is set
         if assignment.file_path:
             try:
                 path = await resolve_submission_file_async(
@@ -1465,10 +1487,7 @@ async def download_assignment_file(
                     return Response(
                         content=raw_text,
                         media_type="text/html; charset=utf-8",
-                        headers={
-                            "Content-Disposition": f'inline; filename="{safe_filename}"',
-                            "Cache-Control": "no-store",
-                        },
+                        headers=html_headers,
                     )
             except Exception as exc:
                 logger.info("HTML disk/B2 lookup missed for assignment %s (%s); checking DB html_content.", assignment_id, exc)
@@ -1478,10 +1497,7 @@ async def download_assignment_file(
             return Response(
                 content=embedded_html,
                 media_type="text/html; charset=utf-8",
-                headers={
-                    "Content-Disposition": f'inline; filename="{safe_filename}"',
-                    "Cache-Control": "no-store",
-                },
+                headers=html_headers,
             )
 
         raise HTTPException(
