@@ -1079,6 +1079,40 @@ export const generateVocabGapFillStory = (body: {
   }[];
 }) => api.post<GapFillStoryResponse>("/wordlists/gap-fill-story", body).then((r) => r.data);
 
+export interface PronunciationCheckResponse {
+  is_accurate: boolean;
+  score: number;
+  heard_text: string;
+  feedback: string;
+  tip: string;
+  syllable_guide: string;
+}
+
+export const checkVocabPronunciation = (body: {
+  target_word: string;
+  spoken_text: string;
+  phonetic?: string | null;
+  attempt_number?: number;
+}) => api.post<PronunciationCheckResponse>("/wordlists/ai-pronunciation-check", body).then((r) => r.data);
+
+export interface SentenceCheckResponse {
+  is_correct: boolean;
+  used_target_word: boolean;
+  score: number;
+  feedback: string;
+  grammar_notes: string;
+  spelling_notes: string;
+  improved_sentence: string;
+  mistake_summary?: string | null;
+}
+
+export const checkVocabSentence = (body: {
+  target_word: string;
+  uzbek_meaning?: string | null;
+  definition?: string | null;
+  sentence: string;
+}) => api.post<SentenceCheckResponse>("/wordlists/ai-sentence-check", body).then((r) => r.data);
+
 
 // --- 500-Star Checkmark Shop (7-Day Duration) ---
 export interface CheckmarkStatusOut {

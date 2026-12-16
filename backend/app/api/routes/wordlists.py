@@ -1620,3 +1620,256 @@ async def generate_gap_fill_story(
                 continue
 
     return _build_fallback_gap_fill_story(clean_words, payload.title)
+
+
+# ---------------------------------------------------------------------------
+# AI Pronunciation Coach & AI Sentence Builder Endpoints
+# ---------------------------------------------------------------------------
+
+class PronunciationCheckRequest(_BaseModel):
+    target_word: str
+    spoken_text: str
+    phonetic: str | None = None
+    attempt_number: int = 1
+
+
+class PronunciationCheckResponse(_BaseModel):
+    is_accurate: bool
+    score: int
+    heard_text: str
+    feedback: str
+    tip: str
+    syllable_guide: str
+
+
+class SentenceCheckRequest(_BaseModel):
+    target_word: str
+    uzbek_meaning: str | None = None
+    definition: str | None = None
+    sentence: str
+
+
+class SentenceCheckResponse(_BaseModel):
+    is_correct: bool
+    used_target_word: bool
+    score: int
+    feedback: str
+    grammar_notes: str
+    spelling_notes: str
+    improved_sentence: str
+    mistake_summary: str | None = None
+
+
+@router.post("/ai-pronunciation-check", response_model=PronunciationCheckResponse)
+async def ai_check_pronunciation(
+    payload: PronunciationCheckRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Evaluates a student's spoken pronunciation attempt against the target English vocabulary word.
+    Returns clear adjustment guidance when inaccurate so the student can repeat until accurate.
+    """
+    import difflib
+    import re as _re
+
+    target = payload.target_word.strip()
+    spoken = payload.spoken_text.strip()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="target_word is required")
+
+    norm_t = _re.sub(r"[^a-z\s'-]", "", target.lower()).strip()
+    norm_s = _re.sub(r"[^a-z\s'-]", "", spoken.lower()).strip()
+    spoken_tokens = [tok for tok in norm_s.split() if tok]
+
+    exact_match = bool(norm_s and (norm_s == norm_t or norm_t in spoken_tokens or norm_t in norm_s))
+    ratio = difflib.SequenceMatcher(None, norm_t, norm_s).ratio() if norm_s else 0.0
+    local_score = 100 if exact_match else int(round(ratio * 100))
+    local_ok = exact_match or ratio >= 0.86
+
+    # Fast path on exact clear match
+    if exact_match:
+        return PronunciationCheckResponse(
+            is_accurate=True,
+            score=100,
+            heard_text=spoken,
+            feedback=f'Spot on! You pronounced "{target}" clearly and accurately.',
+            tip="Great articulation and stress. Ready for the next word!",
+            syllable_guide=payload.phonetic or target,
+        )
+
+    keys = resolve_gemini_api_keys()
+    if keys:
+        prompt = (
+            "You are a supportive English IELTS Pronunciation Coach.\n"
+            f'Target word: "{target}" (phonetic: "{payload.phonetic or ""}")\n'
+            f'Speech-to-text heard from student (attempt #{payload.attempt_number}): "{spoken or "(silence)"}"\n\n'
+            "Evaluate whether the student pronounced the target word accurately.\n"
+            "If inaccurate or unclear, explain clearly in 1-2 short sentences what sound, vowel, consonant, or stress to adjust so they can try again.\n"
+            "Return STRICT JSON only:\n"
+            '{"is_accurate": false, "score": 0-100, "feedback": "...", "tip": "...", "syllable_guide": "..."}'
+        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{DEFAULT_GEMINI_MODEL}:generateContent"
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.2,
+                "maxOutputTokens": 280,
+                "responseMimeType": "application/json",
+            },
+        }
+        for api_key in keys[:2]:
+            try:
+                async with httpx.AsyncClient(timeout=12.0) as client:
+                    resp = await client.post(
+                        url,
+                        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                        json=body,
+                    )
+                if resp.status_code != 200:
+                    continue
+                raw = (
+                    resp.json()
+                    .get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                ).strip()
+                raw = _re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=_re.IGNORECASE | _re.DOTALL).strip()
+                parsed = json.loads(raw)
+                return PronunciationCheckResponse(
+                    is_accurate=bool(parsed.get("is_accurate", local_ok)),
+                    score=max(0, min(100, int(parsed.get("score", local_score)))),
+                    heard_text=spoken or "(no speech detected)",
+                    feedback=str(parsed.get("feedback") or "Listen to the native audio and try pronouncing it again clearly."),
+                    tip=str(parsed.get("tip") or f'Focus on the clear vowel and ending consonant in "{target}".'),
+                    syllable_guide=str(parsed.get("syllable_guide") or payload.phonetic or target),
+                )
+            except Exception as exc:
+                logger.warning("Gemini pronunciation check failed: %s", exc)
+                continue
+
+    return PronunciationCheckResponse(
+        is_accurate=local_ok,
+        score=local_score,
+        heard_text=spoken or "(no speech detected)",
+        feedback=(
+            f'Good job! Your pronunciation of "{target}" was clear.'
+            if local_ok
+            else f'Not quite there yet — heard "{spoken or "nothing"}". Listen to the native audio and try "{target}" again.'
+        ),
+        tip=f'Speak slightly slower and stress each syllable in "{target}" clearly.',
+        syllable_guide=payload.phonetic or target,
+    )
+
+
+@router.post("/ai-sentence-check", response_model=SentenceCheckResponse)
+async def ai_check_sentence(
+    payload: SentenceCheckRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Evaluates a student's original sentence using the target vocabulary word for grammar,
+    natural usage, and spelling accuracy, returning a Before -> After correction and mistake summary.
+    """
+    import re as _re
+
+    target = payload.target_word.strip()
+    sentence = payload.sentence.strip()
+    if not target or not sentence:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Both target_word and sentence are required.",
+        )
+
+    stem = target.lower().rstrip("esd")
+    used_word = (target.lower() in sentence.lower()) or (len(stem) >= 4 and stem in sentence.lower())
+
+    keys = resolve_gemini_api_keys()
+    if keys:
+        prompt = (
+            "You are an IELTS English Writing & Vocabulary Coach.\n"
+            f'Target vocabulary word: "{target}"\n'
+            f'Meaning/definition: "{payload.definition or ""}" (Uzbek: "{payload.uzbek_meaning or ""}")\n'
+            f'Student sentence: "{sentence}"\n\n'
+            "Evaluate the student's sentence for:\n"
+            "1. Correct & natural usage of the target word (including inflections/forms).\n"
+            "2. Grammar accuracy (tense, articles, prepositions, subject-verb agreement).\n"
+            "3. Spelling accuracy (especially the target word itself for Writing exams).\n"
+            "Return STRICT JSON only:\n"
+            "{\n"
+            '  "is_correct": true/false,\n'
+            '  "used_target_word": true/false,\n'
+            '  "score": 0-100,\n'
+            '  "feedback": "1-2 concise encouraging sentences",\n'
+            '  "grammar_notes": "concise grammar feedback or No grammar issues.",\n'
+            '  "spelling_notes": "concise spelling feedback or All spelling is accurate.",\n'
+            '  "improved_sentence": "polished natural version of the student sentence",\n'
+            '  "mistake_summary": "short 1-line summary of the main error if is_correct is false, else null"\n'
+            "}"
+        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{DEFAULT_GEMINI_MODEL}:generateContent"
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.25,
+                "maxOutputTokens": 450,
+                "responseMimeType": "application/json",
+            },
+        }
+        for api_key in keys[:2]:
+            try:
+                async with httpx.AsyncClient(timeout=14.0) as client:
+                    resp = await client.post(
+                        url,
+                        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                        json=body,
+                    )
+                if resp.status_code != 200:
+                    continue
+                raw = (
+                    resp.json()
+                    .get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                ).strip()
+                raw = _re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=_re.IGNORECASE | _re.DOTALL).strip()
+                parsed = json.loads(raw)
+                return SentenceCheckResponse(
+                    is_correct=bool(parsed.get("is_correct", False)),
+                    used_target_word=bool(parsed.get("used_target_word", used_word)),
+                    score=max(0, min(100, int(parsed.get("score", 75)))),
+                    feedback=str(parsed.get("feedback") or "Good effort! Review the improved version below."),
+                    grammar_notes=str(parsed.get("grammar_notes") or "No major grammar issues detected."),
+                    spelling_notes=str(parsed.get("spelling_notes") or "Spelling looks good."),
+                    improved_sentence=str(parsed.get("improved_sentence") or sentence),
+                    mistake_summary=str(parsed["mistake_summary"]) if parsed.get("mistake_summary") else None,
+                )
+            except Exception as exc:
+                logger.warning("Gemini sentence check failed: %s", exc)
+                continue
+
+    # Clean deterministic fallback when Gemini is unavailable
+    has_cap = sentence[0].isupper()
+    has_end = sentence[-1] in ".!?"
+    word_count = len(sentence.split())
+    ok = used_word and word_count >= 5 and has_cap and has_end
+    improved = sentence[0].upper() + sentence[1:] + ("" if has_end else ".")
+    return SentenceCheckResponse(
+        is_correct=ok,
+        used_target_word=used_word,
+        score=88 if ok else 55,
+        feedback=(
+            f'Well done! Your sentence uses "{target}" clearly.'
+            if ok
+            else (
+                f'Make sure to include "{target}" naturally in a complete sentence.'
+                if not used_word
+                else "Check capitalization, ending punctuation, and sentence completeness."
+            )
+        ),
+        grammar_notes="Use a complete subject + verb structure." if word_count < 5 else "Sentence structure looks complete.",
+        spelling_notes=f'Check the exact spelling of "{target}".' if not used_word else "Target word spelling matches.",
+        improved_sentence=improved,
+        mistake_summary=None if ok else f'Usage/structure check for "{target}"',
+    )
