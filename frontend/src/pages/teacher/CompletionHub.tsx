@@ -18,6 +18,8 @@ import {
   Pencil,
   Trash2,
   X,
+  Eye,
+  ListChecks,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -94,10 +96,77 @@ export default function TeacherCompletionHubPage({
     return d.toISOString().slice(0, 16);
   });
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const [lrQuestionsText, setLrQuestionsText] = useState("");
+  const [questionEditorMode, setQuestionEditorMode] = useState<"builder" | "bulk">("builder");
+  const [builderRows, setBuilderRows] = useState<
+    Array<{ id: string; qType: "short" | "tfng" | "ynng" | "mcq"; prompt: string; answer: string }>
+  >([]);
+  const [showStudentPreview, setShowStudentPreview] = useState(false);
   const [lrVideoLink, setLrVideoLink] = useState("");
   const [lrVideoFile, setLrVideoFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
+
+  // Sync Quick Question Builder rows -> lrQuestionsText ("Question | Answer" per line)
+  const syncBuilderToText = (
+    rows: Array<{ id: string; qType: "short" | "tfng" | "ynng" | "mcq"; prompt: string; answer: string }>
+  ) => {
+    setBuilderRows(rows);
+    const lines = rows
+      .filter((r) => r.prompt.trim())
+      .map((r) => {
+        const prefix =
+          r.qType === "tfng" && !/true|false|not given/i.test(r.prompt)
+            ? "[T/F/NG] "
+            : r.qType === "ynng" && !/yes|no|not given/i.test(r.prompt)
+              ? "[Y/N/NG] "
+              : "";
+        return r.answer.trim()
+          ? `${prefix}${r.prompt.trim()} | ${r.answer.trim()}`
+          : `${prefix}${r.prompt.trim()}`;
+      });
+    setLrQuestionsText(lines.join("\n"));
+  };
+
+  // Sync bulk text -> Quick Builder when switching tabs
+  const syncTextToBuilder = (raw: string) => {
+    const parsed = raw
+      .split(/\r?\n/)
+      .map((ln) => ln.trim())
+      .filter(Boolean)
+      .map((ln, idx) => {
+        const [qPart, aPart] = ln.split("|").map((p) => p.trim());
+        const ansLower = (aPart || "").toLowerCase();
+        const qType: "short" | "tfng" | "ynng" | "mcq" =
+          ["true", "false", "not given"].includes(ansLower) || qPart.startsWith("[T/F/NG]")
+            ? "tfng"
+            : ["yes", "no"].includes(ansLower) || qPart.startsWith("[Y/N/NG]")
+              ? "ynng"
+              : "short";
+        return {
+          id: `qb_${idx}_${Date.now()}`,
+          qType,
+          prompt: qPart.replace(/^\[(T\/F\/NG|Y\/N\/NG)\]\s*/i, ""),
+          answer: aPart || "",
+        };
+      });
+    setBuilderRows(parsed);
+  };
+
+  // Local audio preview URL when teacher selects an audio file
+  useEffect(() => {
+    if (!attachedFile || !/\.(mp3|wav|m4a|ogg|webm|aac|opus)$/i.test(attachedFile.name)) {
+      setAudioPreviewUrl(null);
+      return;
+    }
+    const objUrl = URL.createObjectURL(attachedFile);
+    setAudioPreviewUrl(objUrl);
+    return () => {
+      try {
+        URL.revokeObjectURL(objUrl);
+      } catch {}
+    };
+  }, [attachedFile]);
 
   // Edit & Delete state
   const [editingHeader, setEditingHeader] = useState<GroupAssignmentHeader | null>(null);
@@ -511,6 +580,8 @@ export default function TeacherCompletionHubPage({
       setNewTitle("");
       setNewInstructions("");
       setLrQuestionsText("");
+      setBuilderRows([]);
+      setShowStudentPreview(false);
       setLrVideoLink("");
       setLrVideoFile(null);
       setAttachedFile(null);
@@ -807,20 +878,67 @@ export default function TeacherCompletionHubPage({
               </div>
             )}
 
+            {/* LISTENING-FIRST AUDIO UPLOAD (with instant local preview player) */}
+            {activeSection === "listening-reading" && taskCategory === "listening" && (
+              <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
+                    <Headphones className="w-4 h-4 text-[#D97736]" />
+                    <span>Listening Audio Track (MP3, M4A, WAV, OGG, WebM)</span>
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#D97736]">Recommended</span>
+                </div>
+                <label className="min-h-[48px] px-4 py-3 rounded-xl border border-dashed border-[#D97736]/60 bg-[#FFFFFF] hover:bg-[#FDF1E8] flex items-center justify-between gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <FileUp className="w-4 h-4 text-[#D97736] shrink-0" />
+                    <span className="truncate">
+                      {attachedFile
+                        ? `${attachedFile.name} (${(attachedFile.size / (1024 * 1024)).toFixed(2)} MB)`
+                        : "Choose Listening audio file..."}
+                    </span>
+                  </span>
+                  <input
+                    type="file"
+                    accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm,.aac"
+                    className="hidden"
+                    onChange={(e) => setAttachedFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+                {audioPreviewUrl && (
+                  <div className="pt-1">
+                    <p className="text-[11px] font-semibold text-[#3F7A5E] mb-1">
+                      Audio ready — preview before publishing:
+                    </p>
+                    <audio controls src={audioPreviewUrl} className="w-full h-10" />
+                  </div>
+                )}
+              </div>
+            )}
+
             <div>
               <label className="label">
                 {activeSection === "listening-reading" && taskCategory === "reading"
-                  ? "Reading Passage Text"
-                  : "Prompt / Instructions"}
+                  ? "Reading Passage Text (optional if attaching HTML, PDF, or Worksheet Image)"
+                  : activeSection === "listening-reading" && taskCategory === "listening"
+                    ? "Listening Instructions / Context Notes (Optional)"
+                    : "Prompt / Instructions"}
               </label>
               <textarea
-                rows={activeSection === "listening-reading" ? 6 : 4}
+                rows={
+                  activeSection === "listening-reading" && taskCategory === "listening"
+                    ? 3
+                    : activeSection === "listening-reading"
+                      ? 6
+                      : 4
+                }
                 value={newInstructions}
                 onChange={(e) => setNewInstructions(e.target.value)}
                 placeholder={
                   activeSection === "listening-reading" && taskCategory === "reading"
                     ? "Paste the full Reading passage here..."
-                    : "Write the prompt or instructions here..."
+                    : activeSection === "listening-reading" && taskCategory === "listening"
+                      ? "e.g., Listen to Part 1 and answer Questions 1–10. Write NO MORE THAN TWO WORDS AND/OR A NUMBER."
+                      : "Write the prompt or instructions here..."
                 }
                 className="w-full p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
               />
@@ -829,17 +947,177 @@ export default function TeacherCompletionHubPage({
             {(activeSection === "listening-reading" ||
               (activeSection === "mocks" && (taskCategory === "reading" || taskCategory === "listening"))) && (
               <>
-                <div>
-                  <label className="label">
-                    Interactive Questions &amp; Answer Key (optional — 1 per line: Question | Correct Answer)
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={lrQuestionsText}
-                    onChange={(e) => setLrQuestionsText(e.target.value)}
-                    placeholder={"The main cause was ______. | economic opportunity\nTrue or False: Started in 2015. | False"}
-                    className="w-full p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-xs sm:text-sm text-[#1F242B] font-mono focus:outline-none focus:ring-2 focus:ring-[#D97736]"
-                  />
+                <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <ListChecks className="w-4 h-4 text-[#D97736]" />
+                      <span className="text-xs font-bold text-[#1F242B]">
+                        Interactive Questions &amp; Answer Key (Optional — auto-graded after submit)
+                      </span>
+                    </div>
+                    <div className="inline-flex items-center rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] p-0.5 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          syncTextToBuilder(lrQuestionsText);
+                          setQuestionEditorMode("builder");
+                        }}
+                        className={`px-2.5 py-1 rounded-md transition ${
+                          questionEditorMode === "builder"
+                            ? "bg-[#D97736] text-white"
+                            : "text-[#5A626A] hover:text-[#1F242B]"
+                        }`}
+                      >
+                        Quick Builder
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuestionEditorMode("bulk")}
+                        className={`px-2.5 py-1 rounded-md transition ${
+                          questionEditorMode === "bulk"
+                            ? "bg-[#D97736] text-white"
+                            : "text-[#5A626A] hover:text-[#1F242B]"
+                        }`}
+                      >
+                        Bulk Text
+                      </button>
+                    </div>
+                  </div>
+
+                  {questionEditorMode === "builder" ? (
+                    <div className="space-y-2.5">
+                      {builderRows.length === 0 ? (
+                        <p className="text-xs text-[#5A626A]">
+                          Add questions with answer keys so students get instant scores and Mistake Bank items right after submitting.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {builderRows.map((row, idx) => (
+                            <div
+                              key={row.id}
+                              className="rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-3 space-y-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-mono font-bold text-[#D97736]">
+                                  Q{idx + 1}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <select
+                                    value={row.qType}
+                                    onChange={(e) => {
+                                      const nextType = e.target.value as "short" | "tfng" | "ynng" | "mcq";
+                                      const next = builderRows.map((r) =>
+                                        r.id === row.id ? { ...r, qType: nextType } : r
+                                      );
+                                      syncBuilderToText(next);
+                                    }}
+                                    className="min-h-[32px] px-2 rounded-lg border border-[#E5DEC9] bg-[#F7F4EE] text-[11px] font-semibold text-[#1F242B]"
+                                  >
+                                    <option value="short">Short Answer / Gap-Fill</option>
+                                    <option value="tfng">True / False / Not Given</option>
+                                    <option value="ynng">Yes / No / Not Given</option>
+                                    <option value="mcq">Multiple Choice (A/B/C/D)</option>
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      syncBuilderToText(builderRows.filter((r) => r.id !== row.id))
+                                    }
+                                    className="p-1.5 rounded-lg text-[#5A626A] hover:text-rose-600 hover:bg-rose-50"
+                                    title="Remove question"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <input
+                                type="text"
+                                value={row.prompt}
+                                onChange={(e) => {
+                                  const next = builderRows.map((r) =>
+                                    r.id === row.id ? { ...r, prompt: e.target.value } : r
+                                  );
+                                  syncBuilderToText(next);
+                                }}
+                                placeholder="Enter question prompt (e.g., The library closes at _____ on Fridays.)"
+                                className="w-full min-h-[40px] px-3 rounded-lg border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+                              />
+
+                              {row.qType === "tfng" || row.qType === "ynng" ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[11px] font-semibold text-[#5A626A] mr-1">
+                                    Correct Answer:
+                                  </span>
+                                  {(row.qType === "tfng"
+                                    ? ["True", "False", "Not Given"]
+                                    : ["Yes", "No", "Not Given"]
+                                  ).map((opt) => (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      onClick={() => {
+                                        const next = builderRows.map((r) =>
+                                          r.id === row.id ? { ...r, answer: opt } : r
+                                        );
+                                        syncBuilderToText(next);
+                                      }}
+                                      className={`min-h-[34px] px-3 rounded-lg text-xs font-bold border transition ${
+                                        row.answer === opt
+                                          ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
+                                          : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={row.answer}
+                                  onChange={(e) => {
+                                    const next = builderRows.map((r) =>
+                                      r.id === row.id ? { ...r, answer: e.target.value } : r
+                                    );
+                                    syncBuilderToText(next);
+                                  }}
+                                  placeholder={
+                                    row.qType === "mcq"
+                                      ? "Correct option (e.g., B)"
+                                      : "Correct answer (optional, e.g., 6:30 pm)"
+                                  }
+                                  className="w-full min-h-[38px] px-3 rounded-lg border border-[#C5DBCC] bg-[#EEF5F0]/40 text-xs text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#3F7A5E]"
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          syncBuilderToText([
+                            ...builderRows,
+                            { id: `qb_${Date.now()}`, qType: "short", prompt: "", answer: "" },
+                          ])
+                        }
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] hover:bg-[#EFEAE0] border border-[#E5DEC9] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-[#D97736]" />
+                        <span>Add Question</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <textarea
+                      rows={4}
+                      value={lrQuestionsText}
+                      onChange={(e) => setLrQuestionsText(e.target.value)}
+                      placeholder={"1 per line: Question | Correct Answer\nThe main cause was ______. | economic opportunity\n[T/F/NG] Started in 2015. | False"}
+                      className="w-full p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-xs sm:text-sm text-[#1F242B] font-mono focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+                    />
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 space-y-3">
@@ -871,37 +1149,112 @@ export default function TeacherCompletionHubPage({
               </>
             )}
 
-            <div>
-              <label className="label">
-                {activeSection === "listening-reading" && taskCategory === "listening"
-                  ? "Upload Listening Audio (MP3, M4A, WAV, OGG, WebM)"
-                  : "Attach File (Audio, HTML, PDF, or Worksheet Image — optional)"}
-              </label>
-              <label className="min-h-[44px] px-4 py-3 rounded-xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] flex items-center justify-between gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
-                <span className="inline-flex items-center gap-2 truncate">
-                  <FileUp className="w-4 h-4 text-[#D97736] shrink-0" />
-                  {attachedFile ? attachedFile.name : "Choose file..."}
-                </span>
-                <input
-                  type="file"
-                  className="hidden"
-                  onChange={(e) => setAttachedFile(e.target.files?.[0] || null)}
-                />
-              </label>
-            </div>
+            {/* File Attachment (for Reading, Challenges, Mocks — Listening audio is already placed prominently above) */}
+            {!(activeSection === "listening-reading" && taskCategory === "listening") && (
+              <div>
+                <label className="label">
+                  Attach File (HTML, PDF, or Worksheet Image — Optional)
+                </label>
+                <label className="min-h-[44px] px-4 py-3 rounded-xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] flex items-center justify-between gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <FileUp className="w-4 h-4 text-[#D97736] shrink-0" />
+                    {attachedFile ? attachedFile.name : "Choose file..."}
+                  </span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => setAttachedFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+              </div>
+            )}
 
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCreateForm(false)}
-                className="min-h-[44px] px-4 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs font-bold text-[#1F242B]"
-              >
-                Cancel
-              </button>
-              <button type="submit" disabled={creating} className="btn-primary px-6">
-                {creating && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>Publish</span>
-              </button>
+            {/* STUDENT VIEW PREVIEW PANEL */}
+            {showStudentPreview && activeSection === "listening-reading" && (
+              <div className="rounded-2xl border-2 border-dashed border-[#D97736]/50 bg-[#FDF1E8]/40 p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#BF6326] inline-flex items-center gap-1.5">
+                    <Eye className="w-4 h-4" />
+                    Student View Preview
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#5A626A] uppercase">
+                    {taskCategory}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 space-y-3">
+                  <h3 className="text-base font-bold text-[#1F242B]">
+                    {newTitle.trim() || `Untitled ${taskCategory === "listening" ? "Listening" : "Reading"} Module`}
+                  </h3>
+                  {audioPreviewUrl && <audio controls src={audioPreviewUrl} className="w-full h-10" />}
+                  {attachedFile && !audioPreviewUrl && (
+                    <div className="text-xs font-semibold text-[#3F7A5E] bg-[#EEF5F0] border border-[#C5DBCC] rounded-lg px-3 py-2">
+                      Attached Material: {attachedFile.name}
+                    </div>
+                  )}
+                  {newInstructions.trim() && (
+                    <p className="text-xs sm:text-sm text-[#1F242B] whitespace-pre-wrap line-clamp-6">
+                      {newInstructions.trim()}
+                    </p>
+                  )}
+                  {lrQuestionsText.trim() && (
+                    <div className="space-y-2 pt-2 border-t border-[#E5DEC9]">
+                      <p className="text-xs font-bold text-[#5A626A] uppercase">Answer Sheet Preview</p>
+                      {lrQuestionsText
+                        .split(/\r?\n/)
+                        .map((l) => l.trim())
+                        .filter(Boolean)
+                        .map((ln, idx) => {
+                          const [qPart, aPart] = ln.split("|").map((p) => p.trim());
+                          return (
+                            <div
+                              key={idx}
+                              className="rounded-lg bg-[#F7F4EE] border border-[#E5DEC9] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2"
+                            >
+                              <span className="font-semibold text-[#1F242B]">
+                                <span className="font-mono text-[#D97736] mr-1">Q{idx + 1}.</span>
+                                {qPart}
+                              </span>
+                              {aPart && (
+                                <span className="text-[11px] font-bold text-[#3F7A5E] bg-[#EEF5F0] px-2 py-0.5 rounded-full">
+                                  Key: {aPart}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              {activeSection === "listening-reading" ? (
+                <button
+                  type="button"
+                  onClick={() => setShowStudentPreview((v) => !v)}
+                  className="min-h-[44px] px-4 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5"
+                >
+                  <Eye className="w-4 h-4 text-[#D97736]" />
+                  <span>{showStudentPreview ? "Hide Preview" : "Preview as Student"}</span>
+                </button>
+              ) : (
+                <div />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm(false)}
+                  className="min-h-[44px] px-4 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs font-bold text-[#1F242B]"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={creating} className="btn-primary px-6">
+                  {creating && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Publish</span>
+                </button>
+              </div>
             </div>
           </form>
         </div>

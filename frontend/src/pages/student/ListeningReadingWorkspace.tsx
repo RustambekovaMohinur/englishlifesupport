@@ -690,36 +690,224 @@ export default function StudentListeningReadingWorkspacePage() {
         </div>
       </div>
 
-      {/* LISTENING AUDIO BAR */}
-      {isAudioAttachment && assignment.file_url && (
-        <div>
-          {isTimedExam ? (
-            <ListeningExamPlayer
-              assignmentId={assignment.id}
-              audioUrl={assignment.file_url}
-              fileName={assignment.file_original_name}
-              isAlreadySubmitted={isSubmitted}
-            />
-          ) : (
-            <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-2.5 shadow-xs">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <Headphones className="w-4 h-4 text-[#D97736]" />
-                  <span className="text-xs sm:text-sm font-bold text-[#1F242B]">
-                    Listening Practice Audio
-                  </span>
+      {/* DIRECT FINAL RESULTS VIEW AFTER SUBMISSION (Zero re-do / retry loop) */}
+      {isSubmitted ? (
+        <div className="space-y-5">
+          {/* Score & Accuracy Summary Card */}
+          <div className="rounded-2xl border border-[#C5DBCC] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] text-[#3F7A5E] flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <span className="text-[11px] font-semibold text-[#5A626A]">
-                  {assignment.file_original_name || "Audio track"}
-                </span>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#3F7A5E]">
+                    Final Result · Submitted
+                  </p>
+                  <h2 className="text-lg sm:text-xl font-bold text-[#1F242B]">
+                    {gradedResults && gradedResults.totalWithKey > 0
+                      ? `${gradedResults.correctCount} / ${gradedResults.totalWithKey} Correct`
+                      : existingSub?.grade
+                        ? `Teacher Score: ${existingSub.grade.score} / 10`
+                        : "Answers Submitted & Recorded"}
+                  </h2>
+                </div>
               </div>
-              <AuthenticatedAudio url={assignment.file_url} className="w-full" />
+
+              <div className="flex flex-wrap items-center gap-2">
+                {gradedResults && gradedResults.totalWithKey > 0 && (
+                  <span className="px-3.5 py-1.5 rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] text-sm font-mono font-bold text-[#3F7A5E]">
+                    {Math.round((gradedResults.correctCount / gradedResults.totalWithKey) * 100)}% Accuracy
+                  </span>
+                )}
+                {existingSub?.grade && (
+                  <span className="px-3 py-1.5 rounded-xl bg-[#FDF1E8] border border-[#E5DEC9] text-xs font-bold text-[#D97736]">
+                    +{existingSub.grade.stars} ★ · {existingSub.grade.score}/10
+                  </span>
+                )}
+              </div>
             </div>
+
+            {existingSub?.grade?.feedback && (
+              <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-3.5 text-xs sm:text-sm text-[#1F242B]">
+                <span className="font-bold text-[#5A626A] block text-[11px] uppercase mb-1">
+                  Teacher Feedback
+                </span>
+                <p className="whitespace-pre-wrap">{existingSub.grade.feedback}</p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {gradedResults &&
+                gradedResults.items.some((i) => i.isCorrect === false && i.expected && !savedMistakeIds[i.q.id]) && (
+                  <button
+                    type="button"
+                    disabled={savingAllMistakes}
+                    onClick={handleSaveAllMissed}
+                    className="min-h-[42px] px-4 rounded-xl bg-[#FDF1E8] border border-[#D97736]/40 hover:bg-[#EFEAE0] text-xs font-bold text-[#BF6326] inline-flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    <BookMarked className="w-4 h-4 text-[#D97736]" />
+                    <span>{savingAllMistakes ? "Saving..." : "Save All Missed to Mistake Bank"}</span>
+                  </button>
+                )}
+
+              <Link
+                to="/student/mistakes"
+                className="min-h-[42px] px-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] hover:border-[#D97736] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5"
+              >
+                <BookMarked className="w-4 h-4 text-[#D97736]" />
+                <span>Open Mistake Bank</span>
+              </Link>
+
+              {nextTask ? (
+                <Link
+                  to={`/student/listening-reading/${nextTask.id}`}
+                  className="min-h-[42px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <span>Next: {nextTask.title.slice(0, 26)}{nextTask.title.length > 26 ? "…" : ""}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              ) : (
+                <Link
+                  to="/student/listening-reading"
+                  className="min-h-[42px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <span>Back to Listening &amp; Reading</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* Per-Question Answer Review */}
+          {parsed.questions.length > 0 && gradedResults ? (
+            <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-3.5">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E5DEC9]">
+                <h3 className="text-sm sm:text-base font-bold text-[#1F242B]">
+                  Question-by-Question Review ({parsed.questions.length})
+                </h3>
+                <span className="text-xs text-[#5A626A]">Read-only final submission</span>
+              </div>
+
+              <div className="space-y-2.5">
+                {gradedResults.items.map((item, idx) => {
+                  const isRight = item.isCorrect === true;
+                  const isWrong = item.isCorrect === false;
+                  return (
+                    <div
+                      key={item.q.id}
+                      className={`rounded-xl border p-4 space-y-2 ${
+                        isRight
+                          ? "border-[#C5DBCC] bg-[#EEF5F0]/45"
+                          : isWrong
+                            ? "border-rose-300 bg-rose-50/45"
+                            : "border-[#E5DEC9] bg-[#F7F4EE]/60"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs sm:text-sm font-semibold text-[#1F242B] leading-snug">
+                          <span className="font-mono text-[#D97736] mr-1.5">Q{idx + 1}.</span>
+                          {item.q.prompt}
+                        </p>
+                        {isRight ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF5F0] border border-[#C5DBCC] text-[11px] font-bold text-[#3F7A5E] shrink-0">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Correct
+                          </span>
+                        ) : isWrong ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-[11px] font-bold text-rose-700 shrink-0">
+                            <XCircle className="w-3.5 h-3.5" />
+                            Incorrect
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#EFEAE0] text-[11px] font-bold text-[#5A626A] shrink-0">
+                            Submitted
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] px-3 py-2">
+                          <span className="block text-[10px] font-bold uppercase text-[#5A626A]">Your Answer</span>
+                          <span className={`font-semibold ${isWrong ? "text-rose-700" : "text-[#1F242B]"}`}>
+                            {item.studentVal || "(no answer)"}
+                          </span>
+                        </div>
+                        {item.expected && (
+                          <div className="rounded-lg bg-[#FFFFFF] border border-[#C5DBCC] px-3 py-2">
+                            <span className="block text-[10px] font-bold uppercase text-[#3F7A5E]">
+                              Correct Answer
+                            </span>
+                            <span className="font-semibold text-[#1F242B]">{item.expected}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {isWrong && item.expected && (
+                        <div className="pt-1 flex justify-end">
+                          <button
+                            type="button"
+                            disabled={Boolean(savedMistakeIds[item.q.id]) || savingMistakeId === item.q.id}
+                            onClick={() =>
+                              handleSaveMistake(item.q.id, item.q.prompt, item.studentVal, item.expected)
+                            }
+                            className="min-h-[34px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-[11px] font-bold text-[#1F242B] inline-flex items-center gap-1.5 disabled:opacity-60"
+                          >
+                            <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
+                            <span>{savedMistakeIds[item.q.id] ? "Saved to Mistake Bank ✓" : "Save to Mistake Bank"}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            existingSub?.text_answer && (
+              <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-2.5">
+                <h3 className="text-sm sm:text-base font-bold text-[#1F242B]">
+                  Your Submitted Answers &amp; Proofs
+                </h3>
+                <div className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-4 text-sm text-[#1F242B] whitespace-pre-wrap leading-relaxed">
+                  {existingSub.text_answer}
+                </div>
+              </div>
+            )
           )}
         </div>
-      )}
+      ) : (
+        <>
+          {/* LISTENING AUDIO BAR */}
+          {isAudioAttachment && assignment.file_url && (
+            <div>
+              {isTimedExam ? (
+                <ListeningExamPlayer
+                  assignmentId={assignment.id}
+                  audioUrl={assignment.file_url}
+                  fileName={assignment.file_original_name}
+                  isAlreadySubmitted={false}
+                />
+              ) : (
+                <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Headphones className="w-4 h-4 text-[#D97736]" />
+                      <span className="text-xs sm:text-sm font-bold text-[#1F242B]">
+                        Listening Practice Audio
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#5A626A]">
+                      {assignment.file_original_name || "Audio track"}
+                    </span>
+                  </div>
+                  <AuthenticatedAudio url={assignment.file_url} className="w-full" />
+                </div>
+              )}
+            </div>
+          )}
 
-      {/* Mobile Material & Proofs / Answer Sheet Toggle */}
+          {/* Mobile Material & Proofs / Answer Sheet Toggle */}
       {hasPassageMaterial && (
         <div className="grid grid-cols-2 gap-2 lg:hidden sticky top-2 z-20 bg-[#F7F4EE]/95 py-1">
           <button
@@ -1246,6 +1434,8 @@ export default function StudentListeningReadingWorkspacePage() {
           )}
         </div>
       </div>
+        </>
+      )}
 
       {/* Post-Submission Explanation Video */}
       {assignment.has_explanation_video && (

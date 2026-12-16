@@ -228,7 +228,7 @@ export default function StudentListeningReadingPage() {
                   >
                     <span>
                       {done
-                        ? "Review & Explanation Video"
+                        ? "View Final Results"
                         : skill === "listening"
                           ? "Start Listening"
                           : "Start Reading"}
