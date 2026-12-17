@@ -123,7 +123,11 @@ export const updateStudent = (id: string, body: Partial<{ full_name: string; pho
   api.patch<StudentOut>(`/students/${id}`, body).then((r) => r.data);
 export const deleteStudent = (id: string) => api.delete(`/students/${id}`);
 export const setStudentStatus = (id: string, is_active: boolean) =>
-  api.patch<StudentOut>(`/students/${id}/status`, { is_active }).then((r) => r.data);
+  api.patch<StudentListItem>(`/students/${id}/status`, { is_active }).then((r) => {
+    apiCache.invalidate("/students");
+    apiCache.invalidate("/groups");
+    return r.data;
+  });
 
 export const resetStudentPassword = (student_id: string, new_password: string) =>
   api.post<{ success: boolean; message: string }>(`/students/${student_id}/reset-password`, { new_password }).then((r) => r.data);

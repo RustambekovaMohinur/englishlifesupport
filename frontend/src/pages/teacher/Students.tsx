@@ -42,6 +42,7 @@ import {
   overrideTaskLock,
   rejectStudent,
   resetStudentPassword,
+  setStudentStatus,
   updateStudent,
   updateStudentPlacement,
 } from "@/services/lmsService";
@@ -130,6 +131,8 @@ export default function StudentsPage() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "deactivated">("all");
+  const [togglingStatusId, setTogglingStatusId] = useState<string | null>(null);
   const [isLoadingDirectory, setIsLoadingDirectory] = useState(true);
 
   // Pending registrations state
@@ -231,13 +234,14 @@ export default function StudentsPage() {
       const timeout = setTimeout(refreshDirectory, 300);
       return () => clearTimeout(timeout);
     }
-  }, [search, groupFilter, activeTab]);
+  }, [search, groupFilter, statusFilter, activeTab]);
 
   function refreshDirectory() {
     setIsLoadingDirectory(true);
     listStudents({
       search: search || undefined,
       group_id: groupFilter || undefined,
+      is_active: statusFilter === "all" ? undefined : statusFilter === "active",
       page: 1,
       page_size: PAGE_SIZE,
     })
@@ -249,6 +253,48 @@ export default function StudentsPage() {
         toast.error(err?.response?.data?.detail ?? "Failed to load students directory");
       })
       .finally(() => setIsLoadingDirectory(false));
+  }
+
+  async function handleToggleStudentStatus(student: StudentListItem) {
+    const targetId = (student as any)?.student_id || student?.id || "";
+    if (!targetId) return;
+    const currentlyActive = student.is_active !== false;
+    const nextActive = !currentlyActive;
+
+    const executeToggle = async () => {
+      setTogglingStatusId(targetId);
+      try {
+        const updated = await setStudentStatus(targetId, nextActive);
+        setStudents((prev) =>
+          prev.map((item) =>
+            item.id === student.id || item.user_id === student.user_id
+              ? { ...item, is_active: updated.is_active, approval_status: updated.approval_status }
+              : item
+          )
+        );
+        toast.success(
+          nextActive
+            ? `${student.full_name} reactivated! They can now log in.`
+            : `${student.full_name} deactivated.`
+        );
+        if (statusFilter !== "all") {
+          refreshDirectory();
+        }
+      } catch (err: any) {
+        toast.error(err?.response?.data?.detail ?? "Failed to update student status");
+      } finally {
+        setTogglingStatusId(null);
+      }
+    };
+
+    if (!nextActive) {
+      confirm(
+        `Deactivate "${student.full_name}" (@${student.username || student.email})? They will be blocked from logging in until you reactivate them. All submissions and progress are preserved.`,
+        executeToggle
+      );
+    } else {
+      await executeToggle();
+    }
   }
 
   // Load Pending List
@@ -895,6 +941,16 @@ export default function StudentsPage() {
                   </option>
                 ))}
               </select>
+              <select
+                className="input max-w-[170px]"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "deactivated")}
+                aria-label="Filter by account status"
+              >
+                <option value="all">All accounts</option>
+                <option value="active">Active only</option>
+                <option value="deactivated">Deactivated only</option>
+              </select>
             </div>
             <div className="self-start sm:self-center text-xs font-semibold px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
               Showing {students.length} {students.length === 1 ? "student" : "students"}
@@ -937,11 +993,17 @@ export default function StudentsPage() {
                         const pct = Number(rawPct) || 0;
                         const pctDisplay = pct.toFixed(0);
 
+                        const isAccountActive = s?.is_active !== false;
+
                         return (
                           <tr
                             key={studentId || Math.random()}
                             onClick={() => studentId && handleInspectStudent(studentId)}
-                            className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors cursor-pointer group"
+                            className={`transition-colors cursor-pointer group ${
+                              isAccountActive
+                                ? "hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40"
+                                : "bg-rose-50/40 hover:bg-rose-50/70 dark:bg-rose-950/20"
+                            }`}
                             title="Click to view student submissions and inspection"
                           >
                             {/* 1. Student Avatar + Name + Username */}
@@ -956,6 +1018,14 @@ export default function StudentsPage() {
                                 <div className="min-w-0">
                                   <div className="font-semibold text-zinc-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate max-w-[140px] sm:max-w-none flex items-center gap-1.5 flex-wrap">
                                     <span>{fullName}</span>
+                                    {!isAccountActive && (
+                                      <span
+                                        className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300 shrink-0"
+                                        title="This account is deactivated and cannot log in until reactivated"
+                                      >
+                                        Deactivated
+                                      </span>
+                                    )}
                                     {s?.is_parent_linked ? (
                                       <span
                                         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shrink-0"
@@ -1054,6 +1124,24 @@ export default function StudentsPage() {
                                 >
                                   <Key className="w-3.5 h-3.5" />
                                   <span>Password</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={togglingStatusId === studentId}
+                                  onClick={() => handleToggleStudentStatus(s)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border transition disabled:opacity-50 ${
+                                    isAccountActive
+                                      ? "text-[#BF6326] bg-[#F7F4EE] hover:bg-[#EFEAE0] border-[#E5DEC9]"
+                                      : "text-white bg-[#3F7A5E] hover:opacity-90 border-[#3F7A5E]"
+                                  }`}
+                                  title={isAccountActive ? "Deactivate student login" : "Reactivate student account"}
+                                >
+                                  {isAccountActive ? (
+                                    <Lock className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Unlock className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{isAccountActive ? "Deactivate" : "Reactivate"}</span>
                                 </button>
                                 <button
                                   type="button"

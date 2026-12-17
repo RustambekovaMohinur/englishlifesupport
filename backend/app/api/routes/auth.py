@@ -470,7 +470,10 @@ async def login(
             )
 
         if user.is_active is False:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Account is deactivated. Please contact your teacher or administrator to reactivate your account.",
+            )
 
         return await _issue_tokens(db, user, request.headers.get("user-agent"))
     except HTTPException:

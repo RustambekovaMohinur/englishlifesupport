@@ -587,6 +587,66 @@ async def handle_student_approval(
     )
 
 
+@router.patch("/{student_id}/status", response_model=StudentListItem)
+@teacher_students_router.patch("/{student_id}/status", response_model=StudentListItem, include_in_schema=False)
+async def set_student_active_status(
+    student_id: uuid.UUID,
+    body: StudentStatusUpdate,
+    current_user: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Teacher/Admin endpoint to cleanly reactivate or deactivate a student account
+    without losing any group placement, stars, or historical submissions.
+    """
+    res = await db.execute(
+        select(StudentProfile, User, Group)
+        .join(User, StudentProfile.user_id == User.id)
+        .outerjoin(Group, StudentProfile.group_id == Group.id)
+        .where(or_(StudentProfile.id == student_id, StudentProfile.user_id == student_id, User.id == student_id))
+    )
+    row = res.first()
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found.",
+        )
+
+    profile, user, group = row
+    is_authorized = await _check_group_authorized(db, group, current_user)
+    if not is_authorized:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student not found.",
+        )
+
+    user.is_active = bool(body.is_active)
+    # When reactivating an account, ensure a stale REJECTED approval_status does not block login
+    if user.is_active and getattr(user, "approval_status", None) == ApprovalStatus.REJECTED:
+        user.approval_status = ApprovalStatus.APPROVED
+
+    await db.commit()
+    await db.refresh(user)
+
+    return StudentListItem(
+        id=profile.id,
+        user_id=profile.user_id,
+        full_name=profile.full_name,
+        email=user.email,
+        username=user.username,
+        phone=profile.phone,
+        telegram_username=profile.phone,
+        is_active=user.is_active,
+        approval_status=user.approval_status.value if hasattr(user.approval_status, "value") else str(user.approval_status or "APPROVED"),
+        total_stars=profile.total_stars,
+        total_lightning=getattr(profile, "total_lightning", 0),
+        group_id=group.id if group else None,
+        group_name=group.name if group else None,
+        level=group.english_level.value if group and hasattr(group.english_level, "value") else None,
+        created_at=user.created_at,
+    )
+
+
 @router.get("/me", response_model=StudentOut)
 async def get_my_profile(
     profile: StudentProfile = Depends(get_current_student_profile),
