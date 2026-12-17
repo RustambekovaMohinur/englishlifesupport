@@ -75,6 +75,11 @@ function detectLRSubSkill(a: GroupAssignmentHeader): "listening" | "reading" | n
   return null;
 }
 
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function TeacherCompletionHubPage({
   section,
 }: {
@@ -118,7 +123,7 @@ export default function TeacherCompletionHubPage({
   const [newInstructions, setNewInstructions] = useState("");
   const [newDeadline, setNewDeadline] = useState(() => {
     const d = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 16);
+    return toLocalDateTimeInput(d);
   });
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
@@ -355,7 +360,7 @@ export default function TeacherCompletionHubPage({
     setEditTitle(header.title || "");
     try {
       const d = new Date(header.deadline);
-      setEditDeadline(!isNaN(d.getTime()) ? d.toISOString().slice(0, 16) : "");
+      setEditDeadline(!isNaN(d.getTime()) ? toLocalDateTimeInput(d) : "");
     } catch {
       setEditDeadline("");
     }

@@ -2021,16 +2021,19 @@ async def update_assignment(
             assignment.status = AssignmentStatus.DRAFT
         del update_data["status"]
 
+    if "deadline" in update_data and update_data["deadline"] is not None:
+        update_data["deadline"] = ensure_utc(update_data["deadline"])
+
     for field, value in update_data.items():
         setattr(assignment, field, value)
 
     now = utcnow()
     assignment.updated_at = now
-    await db.execute(
-        update(Submission)
-        .where(Submission.assignment_id == assignment.id)
-        .values(is_archived=True)
-    )
+    # If a teacher extends/updates the deadline into the future, ensure the assignment is published
+    # and never archive existing student submissions on a simple deadline extension.
+    if assignment.deadline and ensure_utc(assignment.deadline) > ensure_utc(now):
+        if assignment.status == AssignmentStatus.ARCHIVED and "status" not in body.model_dump(exclude_unset=True):
+            assignment.status = AssignmentStatus.PUBLISHED
 
     try:
         await db.commit()

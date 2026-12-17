@@ -288,9 +288,17 @@ export const getAssignment = (id: string) =>
 export const getAssignmentFresh = (id: string) =>
   api.get<AssignmentForStudent>(`/assignments/${id}`).then((r) => r.data);
 export const listMyAssignments = (scope?: AssignmentModuleScope) =>
-  cachedGet<AssignmentForStudent[]>("/assignments/mine", scope ? { scope } : undefined);
+  api
+    .get<AssignmentForStudent[]>("/assignments/mine", {
+      params: scope ? { scope } : undefined,
+    })
+    .then((r) => r.data);
 export const listPastDeadlineAssignments = (scope?: AssignmentModuleScope) =>
-  cachedGet<AssignmentForStudent[]>("/assignments/past-deadlines", scope ? { scope } : undefined);
+  api
+    .get<AssignmentForStudent[]>("/assignments/past-deadlines", {
+      params: scope ? { scope } : undefined,
+    })
+    .then((r) => r.data);
 
 export const uploadAssignmentExplanationVideo = (assignmentId: string, video: File) => {
   const formData = new FormData();

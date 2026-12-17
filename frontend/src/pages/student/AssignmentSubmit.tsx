@@ -434,6 +434,41 @@ export default function StudentAssignmentSubmitPage() {
     loadData();
   }, [assignmentId]);
 
+  // Silently re-check assignment deadline/status when student returns to the tab,
+  // immediately re-opening submission if teacher extended the deadline WITHOUT losing any drafted text.
+  useEffect(() => {
+    if (!assignmentId) return;
+    let inFlight = false;
+    const silentRefreshDeadline = async () => {
+      if (inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      try {
+        const fresh = await getAssignmentFresh(assignmentId);
+        if (fresh) {
+          setAssignment((prev) => {
+            if (prev && prev.deadline !== fresh.deadline) {
+              const newDl = new Date(fresh.deadline).getTime();
+              if (!isNaN(newDl) && newDl > Date.now()) {
+                toast.success("Deadline updated — submission is now open!", { id: "deadline-reopened" });
+              }
+            }
+            return fresh;
+          });
+        }
+      } catch {
+        // Silent background check; never disrupt active writing draft
+      } finally {
+        inFlight = false;
+      }
+    };
+    window.addEventListener("focus", silentRefreshDeadline);
+    document.addEventListener("visibilitychange", silentRefreshDeadline);
+    return () => {
+      window.removeEventListener("focus", silentRefreshDeadline);
+      document.removeEventListener("visibilitychange", silentRefreshDeadline);
+    };
+  }, [assignmentId]);
+
   // Handle files added (drag-drop, file picker, camera capture, clipboard paste)
   async function handleFilesAdded(incomingFiles: File[]) {
     const allowedImgExts = /\.(png|jpe?g|webp|heic|gif|bmp|svg)$/i;
@@ -836,10 +871,10 @@ export default function StudentAssignmentSubmitPage() {
 
   const skillBadge = getSkillBadge(assignment.title);
   const countdown = getCountdownInfo(assignment.deadline);
-  const isElapsedDeadline = Boolean(
-    assignment.is_past_deadline ||
-    (assignment.deadline && new Date(assignment.deadline).getTime() < Date.now())
-  );
+  const parsedDeadlineMs = assignment.deadline ? new Date(assignment.deadline).getTime() : NaN;
+  const isElapsedDeadline = !isNaN(parsedDeadlineMs)
+    ? parsedDeadlineMs < Date.now()
+    : Boolean(assignment.is_past_deadline);
   // Check time-based curriculum release & sequential locking
   const isTimeLocked = Boolean(
     assignment.unlock_at && new Date(assignment.unlock_at).getTime() > Date.now()
