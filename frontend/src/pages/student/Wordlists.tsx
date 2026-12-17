@@ -7,6 +7,7 @@ import {
   Mic,
   PenLine,
   SpellCheck,
+  ClipboardCheck,
   Loader2,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -18,7 +19,7 @@ import { VocabInteractiveStudio } from "@/components/VocabInteractiveStudio";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { EmptyState, LoadingRows } from "@/components/ui";
 
-type StudyMode = "spelling" | "pronunciation" | "sentence" | "trainer" | "arena";
+type StudyMode = "quiz" | "spelling" | "pronunciation" | "sentence" | "trainer" | "arena";
 
 export default function StudentWordlistsPage() {
   const [sets, setSets] = useState<WordlistSetBrief[]>([]);
@@ -43,9 +44,18 @@ export default function StudentWordlistsPage() {
       .finally(() => setIsLoading(false));
   };
 
-  const handleSelectSet = async (setId: string, mode: StudyMode = "spelling") => {
+  const handleSelectSet = async (setId: string, preferredMode?: StudyMode) => {
     setIsLoadingDeck(true);
-    setStudyMode(mode);
+    let resolvedMode: StudyMode = preferredMode || "quiz";
+    if (!preferredMode) {
+      try {
+        const savedMode = localStorage.getItem(`lms_vocab_mode_${setId}`) as StudyMode | null;
+        if (savedMode && ["quiz", "spelling", "pronunciation", "sentence", "trainer"].includes(savedMode)) {
+          resolvedMode = savedMode;
+        }
+      } catch {}
+    }
+    setStudyMode(resolvedMode);
     try {
       const detail = await getWordlistSet(setId);
       const safeItems = Array.isArray(detail?.items)
@@ -119,8 +129,9 @@ export default function StudentWordlistsPage() {
               </div>
 
               {studyMode !== "arena" && (
-                <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 p-1.5 rounded-2xl bg-[#EFEAE0] border border-[#E5DEC9]">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 p-1.5 rounded-2xl bg-[#EFEAE0] border border-[#E5DEC9]">
                   {[
+                    { id: "quiz" as const, label: "Quiz", icon: ClipboardCheck },
                     { id: "spelling" as const, label: "Missing Letters", icon: SpellCheck },
                     { id: "pronunciation" as const, label: "AI Pronunciation", icon: Mic },
                     { id: "sentence" as const, label: "AI Sentence", icon: PenLine },
@@ -132,7 +143,12 @@ export default function StudentWordlistsPage() {
                       <button
                         key={tab.id}
                         type="button"
-                        onClick={() => setStudyMode(tab.id)}
+                        onClick={() => {
+                          setStudyMode(tab.id);
+                          try {
+                            localStorage.setItem(`lms_vocab_mode_${selectedSet.id}`, tab.id);
+                          } catch {}
+                        }}
                         className={`min-h-[42px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition whitespace-nowrap ${
                           active
                             ? "bg-[#D97736] text-white shadow-xs"
@@ -150,8 +166,20 @@ export default function StudentWordlistsPage() {
 
             {/* Active Studio Workspace */}
             <div className="rounded-2xl p-4 sm:p-6 lg:p-8 bg-[#FFFFFF] border border-[#E5DEC9] shadow-xs overflow-x-hidden">
+              {studyMode === "quiz" && (
+                <VocabularyQuiz
+                  key={`quiz-${selectedSet.id}`}
+                  setId={selectedSet.id}
+                  title={selectedSet.title}
+                  items={selectedSet.items || []}
+                  onFinish={loadSets}
+                  onExit={handleExitDeck}
+                />
+              )}
               {(studyMode === "spelling" || studyMode === "pronunciation" || studyMode === "sentence") && (
                 <VocabInteractiveStudio
+                  key={`studio-${selectedSet.id}`}
+                  setId={selectedSet.id}
                   mode={studyMode}
                   title={selectedSet.title}
                   items={selectedSet.items || []}
@@ -185,7 +213,7 @@ export default function StudentWordlistsPage() {
                   Vocabulary Studio
                 </h1>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9]">
-                  Spelling · Pronunciation · AI Sentences
+                  Quiz · Spelling · Pronunciation · AI Sentences
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-[#5A626A] max-w-2xl">
@@ -261,7 +289,7 @@ export default function StudentWordlistsPage() {
                 {sets.map((s) => (
                   <div
                     key={s.id}
-                    onClick={() => handleSelectSet(s.id, "spelling")}
+                    onClick={() => handleSelectSet(s.id)}
                     className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 hover:border-[#D97736] hover:shadow-sm cursor-pointer transition-all flex flex-col justify-between gap-4 group"
                   >
                     <div className="space-y-3">
@@ -311,7 +339,7 @@ export default function StudentWordlistsPage() {
                         <ArrowRight className="w-3.5 h-3.5" />
                       </span>
                       <span className="text-[11px] font-medium text-[#5A626A]">
-                        Spelling · Speech · AI
+                        Quiz · Spelling · AI
                       </span>
                     </div>
                   </div>

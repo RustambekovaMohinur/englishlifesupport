@@ -27,6 +27,7 @@ import { triggerSubmissionCelebration } from "@/components/SubmissionCelebration
 export type VocabStudioMode = "spelling" | "pronunciation" | "sentence";
 
 interface VocabInteractiveStudioProps {
+  setId?: string;
   mode: VocabStudioMode;
   title: string;
   items: WordlistItem[];
@@ -87,6 +88,7 @@ function buildLetterChips(word: string, missingIndices: number[]): string[] {
 }
 
 export function VocabInteractiveStudio({
+  setId,
   mode,
   title,
   items,
@@ -106,28 +108,59 @@ export function VocabInteractiveStudio({
     return out.length > 0 ? out : [[]];
   }, [cleanItems]);
 
-  const [blockIdx, setBlockIdx] = useState(0);
-  const activeBlock = blocks[blockIdx] || [];
-  const [wordIdx, setWordIdx] = useState(0);
+  const storageKey = useMemo(() => {
+    const slug = (setId || title || "deck").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    return `lms_vocab_studio_progress_${slug}`;
+  }, [setId, title]);
+
+  const loadSavedProgress = () => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const initialSaved = useMemo(() => loadSavedProgress(), [storageKey]);
+
+  const [blockIdx, setBlockIdx] = useState<number>(() => {
+    const idx = Number(initialSaved?.blockIdx);
+    return Number.isFinite(idx) && idx >= 0 ? Math.min(idx, Math.max(0, blocks.length - 1)) : 0;
+  });
+  const activeBlock = blocks[blockIdx] || blocks[0] || [];
+  const [wordIdx, setWordIdx] = useState<number>(() => {
+    const idx = Number(initialSaved?.wordIdx);
+    const blk = blocks[Math.min(Number(initialSaved?.blockIdx) || 0, Math.max(0, blocks.length - 1))] || [];
+    return Number.isFinite(idx) && idx >= 0 ? Math.min(idx, Math.max(0, blk.length - 1)) : 0;
+  });
+
+  // Clamp indices safely if block size changes, without resetting saved progress to 0
+  useEffect(() => {
+    if (blockIdx >= blocks.length) {
+      setBlockIdx(Math.max(0, blocks.length - 1));
+    }
+  }, [blocks.length, blockIdx]);
 
   useEffect(() => {
-    setBlockIdx(0);
-    setWordIdx(0);
-  }, [title, mode]);
+    if (wordIdx >= activeBlock.length && activeBlock.length > 0) {
+      setWordIdx(0);
+    }
+  }, [activeBlock.length, wordIdx]);
 
-  useEffect(() => {
-    setWordIdx(0);
-  }, [blockIdx]);
-
-  const currentItem = activeBlock[wordIdx] || null;
+  const currentItem = activeBlock[wordIdx] || activeBlock[0] || null;
 
   // ---------------------------------------------------------------------------
   // MODE 1: MISSING-LETTERS SPELLING & UZBEK CHALLENGE (Anti-Typo for Writing)
   // ---------------------------------------------------------------------------
-  const [spellingTarget, setSpellingTarget] = useState<"english" | "uzbek">("english");
+  const [spellingTarget, setSpellingTarget] = useState<"english" | "uzbek">(
+    initialSaved?.spellingTarget === "uzbek" ? "uzbek" : "english"
+  );
   const [filledLetters, setFilledLetters] = useState<Record<number, string>>({});
   const [spellingStatus, setSpellingStatus] = useState<"idle" | "correct" | "wrong">("idle");
-  const [completedSpellingIds, setCompletedSpellingIds] = useState<Record<string, boolean>>({});
+  const [completedSpellingIds, setCompletedSpellingIds] = useState<Record<string, boolean>>(
+    () => (initialSaved?.completedSpellingIds && typeof initialSaved.completedSpellingIds === "object" ? initialSaved.completedSpellingIds : {})
+  );
   const [hintsUsed, setHintsUsed] = useState(0);
 
   const activeWordString = useMemo(() => {
@@ -200,7 +233,9 @@ export function VocabInteractiveStudio({
   const [attemptNum, setAttemptNum] = useState(1);
   const [pronResult, setPronResult] = useState<PronunciationCheckResponse | null>(null);
   const [manualSpeechInput, setManualSpeechInput] = useState("");
-  const [passedPronIds, setPassedPronIds] = useState<Record<string, boolean>>({});
+  const [passedPronIds, setPassedPronIds] = useState<Record<string, boolean>>(
+    () => (initialSaved?.passedPronIds && typeof initialSaved.passedPronIds === "object" ? initialSaved.passedPronIds : {})
+  );
   const recognitionRef = useRef<any>(null);
 
   const hasSpeechRecognition =
@@ -304,7 +339,26 @@ export function VocabInteractiveStudio({
   const [sentenceResult, setSentenceResult] = useState<SentenceCheckResponse | null>(null);
   const [savingMistake, setSavingMistake] = useState(false);
   const [savedMistakeMap, setSavedMistakeMap] = useState<Record<string, boolean>>({});
-  const [passedSentenceIds, setPassedSentenceIds] = useState<Record<string, boolean>>({});
+  const [passedSentenceIds, setPassedSentenceIds] = useState<Record<string, boolean>>(
+    () => (initialSaved?.passedSentenceIds && typeof initialSaved.passedSentenceIds === "object" ? initialSaved.passedSentenceIds : {})
+  );
+
+  // Auto-save studio progress on every change so students always resume where they left off
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          blockIdx,
+          wordIdx,
+          spellingTarget,
+          completedSpellingIds,
+          passedPronIds,
+          passedSentenceIds,
+        })
+      );
+    } catch {}
+  }, [storageKey, blockIdx, wordIdx, spellingTarget, completedSpellingIds, passedPronIds, passedSentenceIds]);
 
   useEffect(() => {
     setSentenceInput("");
@@ -368,13 +422,33 @@ export function VocabInteractiveStudio({
   }
 
   const currentKey = getItemKey(currentItem);
-  const blockProgressCount =
+  const isItemDone = (it: WordlistItem) =>
     mode === "spelling"
-      ? activeBlock.filter((it) => completedSpellingIds[`${getItemKey(it)}_${spellingTarget}`]).length
+      ? Boolean(completedSpellingIds[`${getItemKey(it)}_${spellingTarget}`])
       : mode === "pronunciation"
-        ? activeBlock.filter((it) => passedPronIds[getItemKey(it)]).length
-        : activeBlock.filter((it) => passedSentenceIds[getItemKey(it)]).length;
+        ? Boolean(passedPronIds[getItemKey(it)])
+        : Boolean(passedSentenceIds[getItemKey(it)]);
 
+  const handleJumpToNextUnfinished = () => {
+    // Search current block first, then all blocks
+    const inCurrent = activeBlock.findIndex((it, idx) => idx !== wordIdx && !isItemDone(it));
+    if (inCurrent !== -1) {
+      setWordIdx(inCurrent);
+      return;
+    }
+    for (let b = 0; b < blocks.length; b++) {
+      const idx = blocks[b].findIndex((it) => !isItemDone(it));
+      if (idx !== -1) {
+        setBlockIdx(b);
+        setWordIdx(idx);
+        return;
+      }
+    }
+    toast.success("All words in this mode are mastered!");
+  };
+
+  const blockProgressCount = activeBlock.filter(isItemDone).length;
+  const totalMasteredCount = cleanItems.filter(isItemDone).length;
   const progressPct = activeBlock.length > 0 ? Math.round((blockProgressCount / activeBlock.length) * 100) : 0;
 
   return (
@@ -383,33 +457,59 @@ export function VocabInteractiveStudio({
       {blocks.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#E5DEC9]">
           <span className="text-xs font-bold text-[#5A626A] mr-1">Word Blocks:</span>
-          {blocks.map((blk, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setBlockIdx(i)}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-bold border transition ${
-                blockIdx === i
-                  ? "bg-[#D97736] text-white border-[#D97736]"
-                  : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9] hover:bg-[#EFEAE0]"
-              }`}
-            >
-              Block {i + 1} ({blk.length})
-            </button>
-          ))}
+          {blocks.map((blk, i) => {
+            const doneInBlock = blk.filter(isItemDone).length;
+            const allBlockDone = blk.length > 0 && doneInBlock === blk.length;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => {
+                  setBlockIdx(i);
+                  const firstUndone = blk.findIndex((it) => !isItemDone(it));
+                  setWordIdx(firstUndone !== -1 ? firstUndone : 0);
+                }}
+                className={`min-h-[36px] px-3 rounded-lg text-xs font-bold border transition ${
+                  blockIdx === i
+                    ? "bg-[#D97736] text-white border-[#D97736]"
+                    : allBlockDone
+                      ? "bg-[#EEF5F0] text-[#3F7A5E] border-[#C5DBCC] hover:bg-[#E2EFE6]"
+                      : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9] hover:bg-[#EFEAE0]"
+                }`}
+              >
+                Block {i + 1} ({doneInBlock}/{blk.length})
+              </button>
+            );
+          })}
         </div>
       )}
 
       {/* Progress Header */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-bold text-[#1F242B]">
-            Word {wordIdx + 1} of {activeBlock.length}
-            {blocks.length > 1 ? ` · Block ${blockIdx + 1}` : ""}
-          </span>
-          <span className="font-mono font-bold text-[#3F7A5E]">
-            {blockProgressCount} / {activeBlock.length} mastered ({progressPct}%)
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-[#1F242B]">
+              Word {wordIdx + 1} of {activeBlock.length}
+              {blocks.length > 1 ? ` · Block ${blockIdx + 1}` : ""}
+            </span>
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
+              Progress auto-saved
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono font-bold text-[#3F7A5E]">
+              {blockProgressCount} / {activeBlock.length} mastered ({progressPct}%)
+            </span>
+            {totalMasteredCount > 0 && totalMasteredCount < cleanItems.length && (
+              <button
+                type="button"
+                onClick={handleJumpToNextUnfinished}
+                className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[#FDF1E8] hover:bg-[#EFEAE0] border border-[#E5DEC9] text-[11px] font-bold text-[#BF6326] transition"
+              >
+                Jump to Next Unfinished →
+              </button>
+            )}
+          </div>
         </div>
         <div className="w-full h-2 rounded-full bg-[#EFEAE0] overflow-hidden">
           <div

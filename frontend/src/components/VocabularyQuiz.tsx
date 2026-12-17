@@ -67,6 +67,10 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
       .filter((i) => Boolean(i.word && (i.uzbek_translation || i.definition)));
   }, [rawList, setId]);
 
+  const sessionStorageKey = `lms_vocab_quiz_session_${setId}`;
+  const masteredStorageKey = `lms_vocab_quiz_mastered_${setId}`;
+  const isArenaMode = setId === "weekend-arena";
+
   // Setup mode
   const [mode, setMode] = useState<QuizMode>("mixed");
   const [hasStarted, setHasStarted] = useState(false);
@@ -79,6 +83,75 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
   const [correctCount, setCorrectCount] = useState(0);
   const [incorrectItems, setIncorrectItems] = useState<WordlistItem[]>([]);
 
+  // Saved session & mastered word IDs (for save-and-resume across reloads/sessions)
+  const [savedSession, setSavedSession] = useState<{
+    mode: QuizMode;
+    questions: QuizQuestion[];
+    currentIndex: number;
+    correctCount: number;
+    incorrectItems: WordlistItem[];
+    timeSpent: number;
+  } | null>(() => {
+    if (setId === "weekend-arena") return null;
+    try {
+      const raw = localStorage.getItem(`lms_vocab_quiz_session_${setId}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0 && typeof parsed.currentIndex === "number" && parsed.currentIndex < parsed.questions.length) {
+        return parsed;
+      }
+    } catch {}
+    return null;
+  });
+
+  const [masteredWordIds, setMasteredWordIds] = useState<string[]>(() => {
+    if (setId === "weekend-arena") return [];
+    try {
+      const raw = localStorage.getItem(`lms_vocab_quiz_mastered_${setId}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Reload saved session/mastered state if setId changes
+  useEffect(() => {
+    if (isArenaMode) {
+      setSavedSession(null);
+      setMasteredWordIds([]);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(sessionStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0 && typeof parsed.currentIndex === "number" && parsed.currentIndex < parsed.questions.length) {
+          setSavedSession(parsed);
+        } else {
+          setSavedSession(null);
+        }
+      } else {
+        setSavedSession(null);
+      }
+    } catch {
+      setSavedSession(null);
+    }
+    try {
+      const rawM = localStorage.getItem(masteredStorageKey);
+      const parsedM = rawM ? JSON.parse(rawM) : [];
+      setMasteredWordIds(Array.isArray(parsedM) ? parsedM : []);
+    } catch {
+      setMasteredWordIds([]);
+    }
+  }, [setId, isArenaMode, sessionStorageKey, masteredStorageKey]);
+
+  const remainingUnmasteredItems = useMemo(() => {
+    if (masteredWordIds.length === 0) return safeItems;
+    const masteredSet = new Set(masteredWordIds);
+    return safeItems.filter((it) => !masteredSet.has(String(it.id || it.word)));
+  }, [safeItems, masteredWordIds]);
+
   // Telemetry & anti-cheat
   const [timeSpent, setTimeSpent] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -90,6 +163,23 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
   const [playingAudio, setPlayingAudio] = useState<string | null>(null);
 
   const timerRef = useRef<any>(null);
+
+  // Persist active quiz session on progress changes so reloads/navigation never lose place
+  useEffect(() => {
+    if (isArenaMode || !hasStarted || isFinished || terminatedEarly || questions.length === 0) return;
+    try {
+      const payload = {
+        mode,
+        questions,
+        currentIndex,
+        correctCount,
+        incorrectItems,
+        timeSpent,
+      };
+      localStorage.setItem(sessionStorageKey, JSON.stringify(payload));
+      setSavedSession(payload);
+    } catch {}
+  }, [isArenaMode, hasStarted, isFinished, terminatedEarly, mode, questions, currentIndex, correctCount, incorrectItems, timeSpent, sessionStorageKey]);
 
   // Shuffle utility
   const shuffle = <T,>(arr: T[]): T[] => [...arr].sort(() => Math.random() - 0.5);
@@ -140,6 +230,22 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
     []
   );
 
+  // Resume saved quiz session
+  const handleResumeSavedQuiz = () => {
+    if (!savedSession || !savedSession.questions.length) return;
+    setQuestions(savedSession.questions);
+    setMode(savedSession.mode || "mixed");
+    setCurrentIndex(Math.min(savedSession.currentIndex, savedSession.questions.length - 1));
+    setSelectedOption(null);
+    setIsAnswerChecked(false);
+    setCorrectCount(savedSession.correctCount || 0);
+    setIncorrectItems(savedSession.incorrectItems || []);
+    setTimeSpent(savedSession.timeSpent || 0);
+    setTerminatedEarly(false);
+    setIsFinished(false);
+    setHasStarted(true);
+  };
+
   // Start quiz
   const handleStartQuiz = (activeMode: QuizMode, customItems?: WordlistItem[]) => {
     const list = customItems || safeItems;
@@ -175,9 +281,9 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
     };
   }, [hasStarted, isFinished, terminatedEarly]);
 
-  // Anti-Cheat: Tab switching lock
+  // Anti-Cheat: Tab switching lock (Weekend Arena only — regular practice quizzes allow safe pause/resume)
   useEffect(() => {
-    if (!hasStarted || isFinished || terminatedEarly) return;
+    if (!isArenaMode || !hasStarted || isFinished || terminatedEarly) return;
 
     const isCoarsePointer = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 
@@ -270,6 +376,17 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
     const isCorrect = selectedOption === q.correctAnswer;
     if (isCorrect) {
       setCorrectCount((prev) => prev + 1);
+      if (!isArenaMode) {
+        const wordKey = String(q.item.id || q.item.word);
+        setMasteredWordIds((prev) => {
+          if (prev.includes(wordKey)) return prev;
+          const next = [...prev, wordKey];
+          try {
+            localStorage.setItem(masteredStorageKey, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      }
     } else {
       setIncorrectItems((prev) => [...prev, q.item]);
     }
@@ -289,6 +406,12 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
   const handleCompleteQuiz = async () => {
     setIsFinished(true);
     if (timerRef.current) clearInterval(timerRef.current);
+    if (!isArenaMode) {
+      try {
+        localStorage.removeItem(sessionStorageKey);
+      } catch {}
+      setSavedSession(null);
+    }
 
     setIsSubmitting(true);
     try {
@@ -363,31 +486,84 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
     return (
       <div className="max-w-xl mx-auto w-full space-y-5 sm:space-y-6 select-none px-1 sm:px-4 py-2 overflow-x-hidden">
         <div className="text-center space-y-2">
-          <div className="inline-flex p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 mb-1">
+          <div className="inline-flex p-3 rounded-2xl bg-[#FDF1E8] border border-[#E5DEC9] text-[#D97736] mb-1">
             <Sparkles className="w-7 h-7 sm:w-8 sm:h-8" />
           </div>
-          <h2 className="text-lg sm:text-2xl font-bold text-zinc-900 dark:text-white">
+          <h2 className="text-lg sm:text-2xl font-bold text-[#1F242B]">
             Vocabulary Mastery Quiz
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs sm:text-sm text-[#5A626A]">
             {title} ({safeItems.length} vocabulary words)
           </p>
         </div>
 
-        {/* Anti-cheat Policy Box */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-2">
-          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-xs sm:text-sm">
-            <ShieldAlert className="w-4 h-4 shrink-0" />
-            <span>Anti-Cheat Guard Policy</span>
+        {/* Resume Where Left Off Banner */}
+        {!isArenaMode && savedSession && savedSession.currentIndex > 0 && (
+          <div className="p-4 rounded-2xl bg-[#FDF1E8] border border-[#D97736]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs sm:text-sm font-bold text-[#1F242B]">
+                Resume Where You Left Off
+              </p>
+              <p className="text-xs text-[#5A626A]">
+                Question {savedSession.currentIndex + 1} of {savedSession.questions.length} · {savedSession.correctCount} correct so far
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleResumeSavedQuiz}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition shrink-0"
+            >
+              <span>Resume Quiz</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
-            Tab switching, minimizing the browser, or switching applications is <strong>strictly prohibited</strong> during the quiz. Doing so will immediately terminate and record your test.
-          </p>
-        </div>
+        )}
+
+        {/* Practice Remaining Unmastered Words Banner */}
+        {!isArenaMode &&
+          masteredWordIds.length > 0 &&
+          remainingUnmasteredItems.length >= 2 &&
+          remainingUnmasteredItems.length < safeItems.length && (
+            <div className="p-4 rounded-2xl bg-[#EEF5F0] border border-[#C5DBCC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs sm:text-sm font-bold text-[#1F242B]">
+                  {masteredWordIds.length} of {safeItems.length} words already mastered
+                </p>
+                <p className="text-xs text-[#3F7A5E]">
+                  Focus only on the remaining {remainingUnmasteredItems.length} words without restarting from scratch.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleStartQuiz(mode, remainingUnmasteredItems)}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#3F7A5E] hover:opacity-90 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition shrink-0"
+              >
+                <span>Practice Remaining ({remainingUnmasteredItems.length})</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+        {/* Anti-cheat Policy Box (Weekend Arena Only) */}
+        {isArenaMode ? (
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FDF1E8] border border-[#E5DEC9] space-y-2">
+            <div className="flex items-center gap-2 text-[#BF6326] font-bold text-xs sm:text-sm">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span>Weekend Arena Guard Policy</span>
+            </div>
+            <p className="text-xs text-[#5A626A] leading-relaxed">
+              Tab switching, minimizing the browser, or switching applications is <strong>prohibited</strong> during the Weekend Arena quiz.
+            </p>
+          </div>
+        ) : (
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F7F4EE] border border-[#E5DEC9] flex items-center justify-between gap-2 text-xs text-[#5A626A]">
+            <span>Progress auto-saves after every question — leave anytime and resume where you left off.</span>
+          </div>
+        )}
 
         {/* Mode Selector */}
         <div className="space-y-2.5 sm:space-y-3">
-          <label className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <label className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
             Select Testing Mode:
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -396,12 +572,12 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
               onClick={() => setMode("en_to_uz")}
               className={`min-h-[56px] p-3 sm:p-3.5 rounded-xl border text-left transition active:scale-[0.98] ${
                 mode === "en_to_uz"
-                  ? "border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-xs"
-                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161B22] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300"
+                  ? "border-[#D97736] bg-[#FDF1E8] text-[#1F242B] shadow-xs"
+                  : "border-[#E5DEC9] bg-[#FFFFFF] text-[#1F242B] hover:border-[#D97736]/60"
               }`}
             >
               <span className="font-bold text-xs sm:text-sm block">English ➔ Uzbek</span>
-              <span className="text-[10px] sm:text-[11px] text-zinc-400">Read word, choose meaning</span>
+              <span className="text-[10px] sm:text-[11px] text-[#5A626A]">Read word, choose meaning</span>
             </button>
 
             <button
@@ -409,12 +585,12 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
               onClick={() => setMode("uz_to_en")}
               className={`min-h-[56px] p-3 sm:p-3.5 rounded-xl border text-left transition active:scale-[0.98] ${
                 mode === "uz_to_en"
-                  ? "border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-xs"
-                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161B22] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300"
+                  ? "border-[#D97736] bg-[#FDF1E8] text-[#1F242B] shadow-xs"
+                  : "border-[#E5DEC9] bg-[#FFFFFF] text-[#1F242B] hover:border-[#D97736]/60"
               }`}
             >
               <span className="font-bold text-xs sm:text-sm block">Uzbek ➔ English</span>
-              <span className="text-[10px] sm:text-[11px] text-zinc-400">Read meaning, choose word</span>
+              <span className="text-[10px] sm:text-[11px] text-[#5A626A]">Read meaning, choose word</span>
             </button>
 
             <button
@@ -422,12 +598,12 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
               onClick={() => setMode("mixed")}
               className={`min-h-[56px] p-3 sm:p-3.5 rounded-xl border text-left transition active:scale-[0.98] ${
                 mode === "mixed"
-                  ? "border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-xs"
-                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161B22] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300"
+                  ? "border-[#D97736] bg-[#FDF1E8] text-[#1F242B] shadow-xs"
+                  : "border-[#E5DEC9] bg-[#FFFFFF] text-[#1F242B] hover:border-[#D97736]/60"
               }`}
             >
               <span className="font-bold text-xs sm:text-sm block">Mixed All</span>
-              <span className="text-[10px] sm:text-[11px] text-zinc-400">Randomized bilingual quiz</span>
+              <span className="text-[10px] sm:text-[11px] text-[#5A626A]">Randomized bilingual quiz</span>
             </button>
           </div>
         </div>
@@ -438,18 +614,18 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
             <button
               type="button"
               onClick={onExit}
-              className="btn-secondary min-h-[44px] text-xs sm:text-sm py-2.5 px-4 w-full sm:w-auto"
+              className="min-h-[44px] text-xs sm:text-sm py-2.5 px-4 w-full sm:w-auto rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] font-bold text-[#1F242B] transition"
             >
-              Back to Sets
+              Back to Decks
             </button>
           )}
 
           <button
             type="button"
             onClick={() => handleStartQuiz(mode)}
-            className="flex-1 btn-primary min-h-[44px] text-xs sm:text-sm py-3 px-5 w-full sm:w-auto"
+            className="flex-1 min-h-[44px] text-xs sm:text-sm py-3 px-5 w-full sm:w-auto rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white font-bold inline-flex items-center justify-center gap-2 transition shadow-xs"
           >
-            <span>Start Timed Quiz</span>
+            <span>{savedSession && savedSession.currentIndex > 0 ? "Start Fresh Quiz" : "Start Quiz"}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -586,13 +762,26 @@ export function VocabularyQuiz({ setId, title, items, onFinish, onExit }: Vocabu
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200/50">
-            <ShieldAlert className="w-3 h-3" />
-            <span>No Tab Switch</span>
-          </span>
+          {isArenaMode ? (
+            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-[#BF6326] bg-[#FDF1E8] px-2 py-0.5 rounded-full border border-[#E5DEC9]">
+              <ShieldAlert className="w-3 h-3" />
+              <span>No Tab Switch</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setHasStarted(false);
+                toast.success("Progress saved! You can resume anytime.");
+              }}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F7A5E] bg-[#EEF5F0] hover:bg-[#E2EFE6] px-2.5 py-1 rounded-lg border border-[#C5DBCC] transition"
+            >
+              <span>Save &amp; Pause</span>
+            </button>
+          )}
 
-          <div className="flex items-center gap-1 text-xs font-mono font-bold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 rounded-lg">
-            <Clock className="w-3.5 h-3.5 text-zinc-400" />
+          <div className="flex items-center gap-1 text-xs font-mono font-bold text-[#1F242B] bg-[#F7F4EE] border border-[#E5DEC9] px-2.5 py-1 rounded-lg">
+            <Clock className="w-3.5 h-3.5 text-[#5A626A]" />
             <span>{formatTime(timeSpent)}</span>
           </div>
         </div>
