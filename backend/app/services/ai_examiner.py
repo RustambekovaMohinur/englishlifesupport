@@ -916,30 +916,31 @@ def parse_text_wordlist_locally(raw_text: str) -> list[dict]:
             elif len(parts) == 2:
                 word, uz_trans = parts[0], parts[1]
 
-        # Delimiter Strategy 3: Em-dash / En-dash / Hyphen (' — ', ' – ', ' - ')
-        elif any(dash in stripped for dash in [" — ", " – ", " - ", "—", "–"]):
-            match = re.split(r"\s*[—–-]\s*", stripped, maxsplit=1)
+        # Delimiter Strategy 3: Em-dash / En-dash / Spaced Hyphen (' — ', ' – ', ' - ')
+        # Prioritize spaced dashes so hyphenated English words like 'up-to-date - zamonaviy' stay intact!
+        elif re.search(r"\s+[—–-]\s+", stripped) or "—" in stripped or "–" in stripped:
+            if re.search(r"\s+[—–-]\s+", stripped):
+                match = re.split(r"\s+[—–-]\s+", stripped, maxsplit=1)
+            else:
+                match = re.split(r"\s*[—–]\s*", stripped, maxsplit=1)
             if len(match) == 2:
                 word = match[0].strip()
                 remainder = match[1].strip()
-                paren_match = re.search(r"^(.*?)\s*\((.*?)\)$", remainder)
-                if paren_match:
-                    uz_trans = paren_match.group(1).strip()
-                    defn = paren_match.group(2).strip()
-                elif ":" in remainder:
-                    sub_parts = remainder.split(":", 1)
-                    uz_trans = sub_parts[0].strip()
-                    defn = sub_parts[1].strip()
-                else:
-                    uz_trans = remainder
+                uz_trans = remainder
 
-        # Delimiter Strategy 4: Colon ':'
+        # Delimiter Strategy 4: Equals '='
+        elif "=" in stripped:
+            parts = stripped.split("=", 1)
+            word = parts[0].strip()
+            uz_trans = parts[1].strip()
+
+        # Delimiter Strategy 5: Colon ':'
         elif ":" in stripped:
             parts = stripped.split(":", 1)
             word = parts[0].strip()
             uz_trans = parts[1].strip()
 
-        # Delimiter Strategy 5: Semicolon ';'
+        # Delimiter Strategy 6: Semicolon ';'
         elif ";" in stripped:
             parts = [p.strip() for p in stripped.split(";") if p.strip()]
             if len(parts) >= 2:
@@ -972,6 +973,8 @@ def parse_text_wordlist_locally(raw_text: str) -> list[dict]:
             "part_of_speech": pos,
             "uzbek_translation": clean_uz,
             "custom_translation": clean_uz,
+            "translation": clean_uz,
+            "english_definition": clean_d,
             "definition": clean_d,
             "example_sentence": clean_e,
             "example": clean_e,
@@ -1031,12 +1034,13 @@ def parse_wordlist_locally(
         full_text = (full_text + "\n" + decoded).strip()
 
     from app.services.wordlist_generator import is_companion_format, parse_companion_stream_clean, clean_extracted_items
-    if is_companion_format(full_text) or "=" in full_text:
+    local_lines = parse_text_wordlist_locally(full_text)
+    if is_companion_format(full_text):
         items = parse_companion_stream_clean(full_text)
-        if items:
+        if items and len(items) >= len(local_lines):
             return clean_extracted_items(items)
 
-    return parse_text_wordlist_locally(full_text)
+    return local_lines
 
 
 async def ai_parse_wordlist_multiformat(
@@ -1099,29 +1103,24 @@ async def ai_parse_wordlist_multiformat(
 
         prompt = (
             "You are an expert Cambridge/IELTS English examiner and bilingual lexicographer.\n"
-            "Analyze the vocabulary content and return a STRICT JSON array of objects with the exact fields: "
+            "Analyze EVERY valid vocabulary entry in the input and return a STRICT JSON array of objects with the exact fields: "
             '["word", "pos", "uzbek_translation", "english_definition", "example_sentence"].\n\n'
-            "FIELD REQUIREMENTS:\n"
-            "1. 'word': The clean English word, phrase, collocation, or phrasal verb. Multi-word expressions, collocations, phrasal verbs, idioms, and compound terms (e.g. 'eager for', 'stand still', 'protective gear', 'take precautions') must remain intact as a single item.\n"
-            "2. 'pos': Part of Speech. Strictly one of: 'noun', 'verb', 'adjective', 'adverb', 'idiom', 'phrasal_verb'. For single words, accurately choose 'noun', 'verb', 'adjective', or 'adverb' (e.g. 'bloom' -> 'verb' or 'noun', NEVER 'idiom'). Only multi-word expressions can be 'idiom' or 'phrasal_verb'.\n"
-            "3. 'uzbek_translation': Accurate natural Uzbek translation (e.g. for 'eager for' -> 'intiq bo\\'lmoq, orziqib kutmoq', for 'bloom' -> 'gullamoq, yashnamoq'). If input contains teacher's custom translation, preserve it.\n"
-            "4. 'english_definition': A clear, simple English definition/explanation in plain English (e.g. 'To produce flowers or to develop and flourish successfully').\n"
-            "5. 'example_sentence': A realistic, contextual Cambridge/IELTS example sentence demonstrating the word in use (e.g. 'The roses began to bloom in early summer.').\n\n"
+            "CRITICAL PARSING RULES:\n"
+            "1. Parse EVERY line/entry into its own separate object. NEVER merge multiple lines into one entry and NEVER skip entries.\n"
+            "2. Preserve repeated headwords when they appear with distinct senses or parts of speech (e.g. 'Decrease' as verb and 'Decrease' as noun, 'Experiment' as verb and noun).\n"
+            "3. 'word': Clean English word, collocation, phrasal verb, or idiom. PRESERVE multi-word phrases ('Belong to', 'Break down', 'Come across') and slash/parenthesis forms ('An advert(isement) for', 'Compare sth to/with') intact.\n"
+            "4. 'pos': Part of Speech. Strictly one of: 'noun', 'verb', 'adjective', 'adverb', 'idiom', 'phrasal_verb'. Use 'phrasal_verb' for verb+particle/preposition pairs like 'belong to', 'break down', 'come across'.\n"
+            "5. 'uzbek_translation': Accurate natural Uzbek translation. If the input already contains an Uzbek translation after '-', '–', '—', ':', or '=', preserve it strictly in 'uzbek_translation' — NEVER copy Uzbek text into 'english_definition'.\n"
+            "6. 'english_definition': A clear, simple English definition/explanation in plain English ONLY.\n"
+            "7. 'example_sentence': A realistic, concise Cambridge/IELTS example sentence in English.\n\n"
             "Return a STRICT JSON array of objects conforming to the exact schema below without any extra text or markdown code fences:\n"
             "[\n"
             "  {\n"
-            '    "word": "eager for",\n'
-            '    "pos": "idiom",\n'
-            '    "uzbek_translation": "intiq bo\'lmoq, orziqib kutmoq",\n'
-            '    "english_definition": "Very excited and interested in receiving or experiencing something.",\n'
-            '    "example_sentence": "The students were eager for the final examination results."\n'
-            "  },\n"
-            "  {\n"
-            '    "word": "bloom",\n'
-            '    "pos": "verb",\n'
-            '    "uzbek_translation": "gullamoq, yashnamoq",\n'
-            '    "english_definition": "To produce flowers or to flourish and develop successfully.",\n'
-            '    "example_sentence": "The roses began to bloom in early summer."\n'
+            '    "word": "break down",\n'
+            '    "pos": "phrasal_verb",\n'
+            '    "uzbek_translation": "buzilib qolmoq, ishdan chiqmoq",\n'
+            '    "english_definition": "To stop working properly (of a machine or vehicle).",\n'
+            '    "example_sentence": "Our car broke down on the way to the airport."\n'
             "  }\n"
             "]"
         )
@@ -1230,6 +1229,41 @@ async def ai_parse_wordlist_multiformat(
 
         from app.services.wordlist_generator import clean_extracted_items
         ai_results = clean_extracted_items(ai_results)
+
+        # Safety guard: if teacher pasted a multi-line bilingual list (5+ lines) and Gemini
+        # collapsed or truncated rows (returned < 70% of parsed local lines), merge missing rows
+        # from the deterministic local parser so ZERO entries are ever lost.
+        if extracted_text and not is_pdf:
+            local_check = parse_text_wordlist_locally(extracted_text)
+            if len(local_check) >= 5 and len(ai_results) < int(len(local_check) * 0.7):
+                logger.warning(
+                    "Gemini returned only %d/%d lines; merging with deterministic local line parser.",
+                    len(ai_results),
+                    len(local_check),
+                )
+                ai_by_key = {
+                    (r["word"].lower(), (r.get("uzbek_translation") or "").lower()): r
+                    for r in ai_results
+                }
+                ai_by_word = {}
+                for r in ai_results:
+                    ai_by_word.setdefault(r["word"].lower(), r)
+                merged = []
+                for loc in local_check:
+                    k_exact = (loc["word"].lower(), (loc.get("uzbek_translation") or "").lower())
+                    matched = ai_by_key.get(k_exact) or ai_by_word.get(loc["word"].lower())
+                    if matched and (not loc.get("uzbek_translation") or matched.get("uzbek_translation")):
+                        merged.append({
+                            **matched,
+                            "word": loc["word"],
+                            "uzbek_translation": loc.get("uzbek_translation") or matched.get("uzbek_translation") or "",
+                            "custom_translation": loc.get("uzbek_translation") or matched.get("uzbek_translation") or "",
+                            "translation": loc.get("uzbek_translation") or matched.get("uzbek_translation") or "",
+                        })
+                    else:
+                        merged.append(loc)
+                ai_results = merged
+
         if ai_results:
             logger.info("Successfully extracted and sanitized %d vocabulary items via Gemini AI.", len(ai_results))
             return ai_results

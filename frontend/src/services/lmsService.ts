@@ -237,8 +237,14 @@ export const removeMyAvatar = () => api.delete<UserProfileOut>("/profile/me/avat
 
 
 // --- Assignments ---
-export const listAssignments = (group_id?: string) =>
-  cachedGet<AssignmentOut[]>("/assignments", group_id ? { group_id } : undefined);
+export type AssignmentModuleScope = "homework" | "challenges" | "mocks" | "listening_reading";
+
+export const listAssignments = (group_id?: string, scope?: AssignmentModuleScope) => {
+  const params: Record<string, string> = {};
+  if (group_id) params.group_id = group_id;
+  if (scope) params.scope = scope;
+  return cachedGet<AssignmentOut[]>("/assignments", Object.keys(params).length > 0 ? params : undefined);
+};
 export const createAssignment = (formData: FormData) =>
   api.post<AssignmentOut>("/assignments", formData, { timeout: 120000 }).then((r) => {
     apiCache.invalidate("/assignments");
@@ -271,9 +277,10 @@ export const getAssignment = (id: string) =>
   cachedGet<AssignmentForStudent>(`/assignments/${id}`);
 export const getAssignmentFresh = (id: string) =>
   api.get<AssignmentForStudent>(`/assignments/${id}`).then((r) => r.data);
-export const listMyAssignments = () => cachedGet<AssignmentForStudent[]>("/assignments/mine");
-export const listPastDeadlineAssignments = () =>
-  cachedGet<AssignmentForStudent[]>("/assignments/past-deadlines");
+export const listMyAssignments = (scope?: AssignmentModuleScope) =>
+  cachedGet<AssignmentForStudent[]>("/assignments/mine", scope ? { scope } : undefined);
+export const listPastDeadlineAssignments = (scope?: AssignmentModuleScope) =>
+  cachedGet<AssignmentForStudent[]>("/assignments/past-deadlines", scope ? { scope } : undefined);
 
 export const uploadAssignmentExplanationVideo = (assignmentId: string, video: File) => {
   const formData = new FormData();

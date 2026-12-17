@@ -42,7 +42,7 @@ export default function StudentMocksPage() {
   const [skillFilter, setSkillFilter] = useState<MockSkill>("all");
 
   useEffect(() => {
-    listMyAssignments()
+    listMyAssignments("mocks")
       .then((list) => setAssignments(Array.isArray(list) ? list : []))
       .catch(() => toast.error("Failed to load IELTS Mocks."))
       .finally(() => setLoading(false));

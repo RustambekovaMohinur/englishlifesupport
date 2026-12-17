@@ -150,7 +150,7 @@ export default function StudentAssignmentsPage() {
 
   function refresh() {
     setIsLoading(true);
-    listMyAssignments()
+    listMyAssignments("homework")
       .then(setAssignments)
       .catch(() => toast.error("Failed to load assignments"))
       .finally(() => setIsLoading(false));

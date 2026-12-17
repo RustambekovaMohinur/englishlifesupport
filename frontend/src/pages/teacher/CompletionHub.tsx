@@ -32,9 +32,27 @@ import {
   deleteAssignment,
   setAssignmentExplanationVideoLink,
   uploadAssignmentExplanationVideo,
+  listSubmissions,
 } from "@/services/lmsService";
-import { Group, GroupAssignmentHeader, GroupDetailOut } from "@/types";
+import { Group, GroupAssignmentHeader, GroupDetailOut, SubmissionOut } from "@/types";
 import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
+import { InAppFileViewerModal } from "@/components/InAppFileViewerModal";
+import { API_BASE_URL } from "@/services/api";
+
+function resolveSubmissionMediaUrl(rawPath?: string | null): string {
+  if (!rawPath) return "";
+  if (/^https?:\/\//i.test(rawPath)) return rawPath;
+  const origin = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
+  const normalized = rawPath.startsWith("/api/")
+    ? rawPath.replace(/^\/api\//, "/api/v1/")
+    : rawPath.startsWith("/")
+      ? rawPath
+      : `/${rawPath}`;
+  const token = typeof window !== "undefined" ? localStorage.getItem("lms_access_token") : null;
+  const base = `${origin}${normalized}`;
+  if (!token) return base;
+  return `${base}${base.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`;
+}
 
 export type TeacherSection = "challenges" | "mocks" | "listening-reading";
 type LRFilter = "all" | "listening" | "reading";
@@ -81,7 +99,14 @@ export default function TeacherCompletionHubPage({
 
   const [lrFilter, setLrFilter] = useState<LRFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [mockModalOpen, setMockModalOpen] = useState(false);
+
+  // In-module submission inspector state
+  const [inspectStudent, setInspectStudent] = useState<{ id: string; name: string } | null>(null);
+  const [inspectSubmissions, setInspectSubmissions] = useState<SubmissionOut[]>([]);
+  const [loadingInspect, setLoadingInspect] = useState(false);
+  const [viewerFile, setViewerFile] = useState<{ url: string; fileName: string } | null>(null);
 
   // Create form state scoped cleanly to activeSection
   const [taskCategory, setTaskCategory] = useState<"writing" | "reading" | "listening" | "speaking">(
@@ -183,6 +208,8 @@ export default function TeacherCompletionHubPage({
   useEffect(() => {
     setShowCreateForm(false);
     setStatusFilter("all");
+    setSelectedTaskId(null);
+    setInspectStudent(null);
     setTaskCategory(activeSection === "listening-reading" ? "reading" : "writing");
   }, [activeSection]);
 
@@ -224,6 +251,8 @@ export default function TeacherCompletionHubPage({
   useEffect(() => {
     if (selectedGroupId) {
       setGroupDetail(null);
+      setSelectedTaskId(null);
+      setInspectStudent(null);
       loadDetail(selectedGroupId, true);
     }
   }, [selectedGroupId]);
@@ -247,6 +276,32 @@ export default function TeacherCompletionHubPage({
       });
   }, [groupDetail, activeSection, lrFilter]);
 
+  const trackedAssignments = useMemo(() => {
+    if (!selectedTaskId) return sectionAssignments;
+    const found = sectionAssignments.filter((a) => a.id === selectedTaskId);
+    return found.length > 0 ? found : sectionAssignments;
+  }, [sectionAssignments, selectedTaskId]);
+
+  const handleOpenInspectSubmissions = async (studentId: string, studentName: string) => {
+    setInspectStudent({ id: studentId, name: studentName });
+    setInspectSubmissions([]);
+    setLoadingInspect(true);
+    try {
+      const res = await listSubmissions({
+        group_id: selectedGroupId || undefined,
+        student_id: studentId,
+        page_size: 50,
+      });
+      const allowedIds = new Set(trackedAssignments.map((a) => a.id));
+      const items = (res?.items || []).filter((sub) => allowedIds.has(sub.assignment_id));
+      setInspectSubmissions(items);
+    } catch {
+      toast.error("Failed to load student submissions for this module.");
+    } finally {
+      setLoadingInspect(false);
+    }
+  };
+
   const studentRows = useMemo(() => {
     if (!groupDetail?.students) return [];
     return groupDetail.students
@@ -257,7 +312,7 @@ export default function TeacherCompletionHubPage({
         const completed: Array<{ title: string; score?: number | null }> = [];
         const missing: Array<{ title: string }> = [];
 
-        for (const header of sectionAssignments) {
+        for (const header of trackedAssignments) {
           const rec = statusByAssignment.get(header.id);
           const stLower = (rec?.status || "").toLowerCase();
           if (rec && stLower && COMPLETED_STATUSES.has(stLower)) {
@@ -267,7 +322,7 @@ export default function TeacherCompletionHubPage({
           }
         }
 
-        const total = sectionAssignments.length;
+        const total = trackedAssignments.length;
         const isFullyCompleted = total > 0 && missing.length === 0;
         const gradedScores = completed
           .map((c) => c.score)
@@ -290,7 +345,7 @@ export default function TeacherCompletionHubPage({
         if (statusFilter === "not_completed") return !row.isFullyCompleted;
         return true;
       });
-  }, [groupDetail, sectionAssignments, statusFilter]);
+  }, [groupDetail, trackedAssignments, statusFilter]);
 
   const completedStudentsCount = studentRows.filter((r) => r.isFullyCompleted).length;
   const missingStudentsCount = studentRows.length - completedStudentsCount;
@@ -1260,19 +1315,43 @@ export default function TeacherCompletionHubPage({
         </div>
       )}
 
-      {/* CREATED ITEMS LIST WITH EDIT & DELETE */}
+      {/* CREATED ITEMS LIST WITH PER-TASK FILTER, EDIT & DELETE */}
       {sectionAssignments.length > 0 && (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 space-y-2.5">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
-            {sectionMeta.listTitle} ({sectionAssignments.length})
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
+              {sectionMeta.listTitle} ({sectionAssignments.length}) · Click a task to filter completion
+            </p>
+            {selectedTaskId && (
+              <button
+                type="button"
+                onClick={() => setSelectedTaskId(null)}
+                className="text-xs font-bold text-[#D97736] hover:underline"
+              >
+                Show All Tasks
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
-            {sectionAssignments.map((a) => (
+            {sectionAssignments.map((a) => {
+              const isSelected = selectedTaskId === a.id;
+              return (
               <div
                 key={a.id}
-                className="inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs font-semibold text-[#1F242B]"
+                className={`inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                  isSelected
+                    ? "bg-[#FDF1E8] border-[#D97736] text-[#1F242B] ring-1 ring-[#D97736]/30"
+                    : "bg-[#F7F4EE] border-[#E5DEC9] text-[#1F242B] hover:border-[#D97736]/60"
+                }`}
               >
-                <span>{a.title}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTaskId((prev) => (prev === a.id ? null : a.id))}
+                  className="text-left hover:text-[#D97736] transition"
+                  title="Filter completion tracker by this task"
+                >
+                  {a.title}
+                </button>
                 {activeSection === "mocks" && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#E5DEC9] text-[10px] font-bold text-[#D97736]">
                     <Clock className="w-3 h-3" />
@@ -1303,7 +1382,8 @@ export default function TeacherCompletionHubPage({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1387,7 +1467,17 @@ export default function TeacherCompletionHubPage({
                   )}
                 </div>
 
-                <div className="shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {row.completedCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenInspectSubmissions(row.student.student_id, row.student.full_name)}
+                      className="min-h-[34px] px-3 py-1 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5 transition"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#D97736]" />
+                      <span>Inspect ({row.completedCount})</span>
+                    </button>
+                  )}
                   {row.isFullyCompleted ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1533,6 +1623,153 @@ export default function TeacherCompletionHubPage({
             </form>
           </div>
         </div>
+      )}
+
+      {/* In-Module Student Submission Preview Modal */}
+      {inspectStudent && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1F242B]/50 p-3 sm:p-4"
+          onClick={() => setInspectStudent(null)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5DEC9] bg-[#F7F4EE]">
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-[#1F242B]">
+                  {inspectStudent.name} — Module Submissions
+                </h3>
+                <p className="text-xs text-[#5A626A]">{sectionMeta.title}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectStudent(null)}
+                className="p-1.5 rounded-lg text-[#5A626A] hover:bg-[#EFEAE0]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              {loadingInspect ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#5A626A]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
+                  <span>Loading submissions...</span>
+                </div>
+              ) : inspectSubmissions.length === 0 ? (
+                <p className="text-xs text-[#5A626A] text-center py-8">
+                  No submissions found for this student in the selected tasks.
+                </p>
+              ) : (
+                inspectSubmissions.map((sub) => {
+                  const fileUrl = sub.file_url ? resolveSubmissionMediaUrl(sub.file_url) : "";
+                  const isAudioFile = Boolean(
+                    fileUrl &&
+                      ((sub.file_content_type || "").toLowerCase().startsWith("audio/") ||
+                        /\.(mp3|wav|m4a|ogg|webm|aac|opus)$/i.test(sub.file_original_name || ""))
+                  );
+                  return (
+                    <div
+                      key={sub.id}
+                      className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE]/60 p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-bold text-[#1F242B]">{sub.assignment_title}</p>
+                          <p className="text-[11px] text-[#5A626A]">
+                            Submitted {new Date(sub.submitted_at).toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {sub.grade?.score != null && (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]">
+                              Score: {sub.grade.score}/10
+                            </span>
+                          )}
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-[#FFFFFF] text-[#1F242B] border border-[#E5DEC9]">
+                            {sub.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      {sub.text_answer && (
+                        <div className="rounded-lg border border-[#E5DEC9] bg-[#FFFFFF] p-3 text-xs sm:text-sm text-[#1F242B] whitespace-pre-wrap max-h-60 overflow-y-auto">
+                          {sub.text_answer}
+                        </div>
+                      )}
+
+                      {isAudioFile && (
+                        <audio controls src={fileUrl} className="w-full h-10" />
+                      )}
+
+                      {sub.images && sub.images.length > 0 && (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {sub.images.map((img) => {
+                            const imgUrl = resolveSubmissionMediaUrl(`/api/v1/submissions/${sub.id}/images/${img.id}`);
+                            return (
+                              <button
+                                key={img.id}
+                                type="button"
+                                onClick={() => setViewerFile({ url: imgUrl, fileName: img.original_name || "Submission image" })}
+                                className="rounded-lg overflow-hidden border border-[#E5DEC9] bg-[#FFFFFF] aspect-video hover:border-[#D97736] transition"
+                              >
+                                <img
+                                  src={imgUrl}
+                                  alt={img.original_name || "Submitted work"}
+                                  className="w-full h-full object-cover"
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {fileUrl && !isAudioFile && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewerFile({
+                              url: fileUrl,
+                              fileName: sub.file_original_name || "Submitted file",
+                            })
+                          }
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] hover:bg-[#EFEAE0] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5 transition"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-[#D97736]" />
+                          <span>View Attached File ({sub.file_original_name || "File"})</span>
+                        </button>
+                      )}
+
+                      {sub.ai_feedback && (
+                        <div className="rounded-lg border border-[#C5DBCC] bg-[#EEF5F0] p-3 text-xs text-[#1F242B] space-y-1">
+                          <p className="font-bold text-[#3F7A5E]">
+                            AI Examiner Feedback
+                            {sub.ai_feedback.band_score != null ? ` · Band ${sub.ai_feedback.band_score}` : ""}
+                          </p>
+                          {sub.ai_feedback.overall_feedback && (
+                            <p className="whitespace-pre-wrap text-[#1F242B]/90">
+                              {sub.ai_feedback.overall_feedback}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {viewerFile && (
+        <InAppFileViewerModal
+          isOpen={true}
+          url={viewerFile.url}
+          fileName={viewerFile.fileName}
+          onClose={() => setViewerFile(null)}
+        />
       )}
 
       <CreateWritingMockModal

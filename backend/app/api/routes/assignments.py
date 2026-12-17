@@ -415,6 +415,36 @@ def _extract_mock_meta(assignment: Assignment) -> dict:
     }
 
 
+def _matches_module_scope(assignment: Assignment, scope: str | None) -> bool:
+    """
+    Strictly enforces module domain isolation across:
+    - homework / assignments (standard homework only — excludes challenges, mocks, and listening/reading modules)
+    - challenges (Writing Challenges only)
+    - mocks (IELTS Mocks only)
+    - listening_reading (Listening & Reading Studio modules only)
+    """
+    if not scope:
+        return True
+    s = scope.strip().lower()
+    if s in ("all", "*"):
+        return True
+    meta = _extract_mock_meta(assignment)
+    if s in ("homework", "assignment", "assignments"):
+        return (
+            not meta["is_challenge"]
+            and not meta["is_mock"]
+            and not meta["is_writing_mock"]
+            and meta["lr_module_type"] is None
+        )
+    if s in ("challenge", "challenges", "writing_challenge"):
+        return bool(meta["is_challenge"])
+    if s in ("mock", "mocks", "ielts_mock"):
+        return bool((meta["is_mock"] or meta["is_writing_mock"]) and not meta["is_challenge"] and meta["lr_module_type"] is None)
+    if s in ("listening_reading", "lr", "listening_module", "reading_module"):
+        return meta["lr_module_type"] in ("listening", "reading")
+    return True
+
+
 def _is_student_allowed_for_assignment(assignment: Assignment, profile: StudentProfile | None) -> bool:
     """
     Strictly enforces group-scoped (and optional per-student) visibility.
@@ -549,6 +579,7 @@ async def list_assignments(
     current_user: User = Depends(require_teacher),
     db: AsyncSession = Depends(get_db),
     group_id: str | None = Query(default=None),
+    scope: str | None = Query(default=None),
 ):
     try:
         valid_group_uuid: uuid.UUID | None = None
@@ -558,6 +589,8 @@ async def list_assignments(
                 valid_group_uuid = uuid.UUID(gid_str.strip())
             except (ValueError, TypeError):
                 valid_group_uuid = None
+
+        scope_str = scope if isinstance(scope, str) else (scope.default if hasattr(scope, "default") and isinstance(scope.default, str) else None)
 
         # Primary query: outerjoin Group so assignments without matching group or with null group aren't dropped
         query = (
@@ -571,6 +604,9 @@ async def list_assignments(
 
         query = query.order_by(Assignment.deadline.desc())
         rows = (await db.execute(query)).all()
+
+        if scope_str:
+            rows = [(a, gname) for a, gname in rows if _matches_module_scope(a, scope_str)]
 
         if not rows:
             return []
@@ -1238,14 +1274,12 @@ async def _build_student_assignments(
 async def list_my_assignments(
     profile: StudentProfile = Depends(get_current_student_profile),
     db: AsyncSession = Depends(get_db),
+    scope: str | None = Query(default=None),
 ):
     await enforce_student_payment(db, profile.id, action_desc="access active coursework")
     """
     Student-only: returns ACTIVE assignments for the student's own group.
-    Active criteria:
-    - assignment.status == AssignmentStatus.PUBLISHED
-    - now_utc() <= assignment.deadline
-    If the deadline has passed, it MUST NOT appear in this endpoint.
+    Supports optional module `scope` filtering ('homework', 'challenges', 'mocks', 'listening_reading').
     """
     if profile.group_id is None:
         return []
@@ -1257,6 +1291,7 @@ async def list_my_assignments(
         logger.warning(f"Error applying overdue penalties in list_my_assignments: {e}")
 
     try:
+        scope_str = scope if isinstance(scope, str) else (scope.default if hasattr(scope, "default") and isinstance(scope.default, str) else None)
         now = ensure_utc(utcnow())
         assignments = (
             await db.execute(
@@ -1273,7 +1308,7 @@ async def list_my_assignments(
 
         assignments = [
             a for a in assignments
-            if _is_student_allowed_for_assignment(a, profile)
+            if _is_student_allowed_for_assignment(a, profile) and _matches_module_scope(a, scope_str)
         ]
 
         return await _build_student_assignments(db, profile, assignments, is_past_view=False)
@@ -1289,15 +1324,13 @@ async def list_my_assignments(
 async def list_past_deadline_assignments(
     profile: StudentProfile = Depends(get_current_student_profile),
     db: AsyncSession = Depends(get_db),
+    scope: str | None = Query(default=None),
 ):
     await enforce_student_payment(db, profile.id, action_desc="access past coursework")
     """
     Student-only: returns assignments belonging to the student's cohort where:
     now_utc() > assignment.deadline.
-    Includes detailed submission status:
-    - SUBMITTED_LATE
-    - OVERDUE / PENDING_LATE
-    - COMPLETED_ON_TIME
+    Supports optional module `scope` filtering ('homework', 'challenges', 'mocks', 'listening_reading').
     """
     if profile.group_id is None:
         return []
@@ -1309,6 +1342,7 @@ async def list_past_deadline_assignments(
         logger.warning(f"Error applying overdue penalties in list_past_deadline_assignments: {e}")
 
     try:
+        scope_str = scope if isinstance(scope, str) else (scope.default if hasattr(scope, "default") and isinstance(scope.default, str) else None)
         now = ensure_utc(utcnow())
         assignments = (
             await db.execute(
@@ -1325,7 +1359,7 @@ async def list_past_deadline_assignments(
 
         assignments = [
             a for a in assignments
-            if _is_student_allowed_for_assignment(a, profile)
+            if _is_student_allowed_for_assignment(a, profile) and _matches_module_scope(a, scope_str)
         ]
 
         return await _build_student_assignments(db, profile, assignments, is_past_view=True)

@@ -32,7 +32,7 @@ export default function StudentListeningReadingPage() {
 
   const load = () => {
     setLoading(true);
-    listMyAssignments()
+    listMyAssignments("listening_reading")
       .then((list) => setAssignments(Array.isArray(list) ? list : []))
       .catch(() => toast.error("Could not load Listening & Reading modules."))
       .finally(() => setLoading(false));

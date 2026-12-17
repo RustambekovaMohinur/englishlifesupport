@@ -164,14 +164,21 @@ def clean_companion_headword(raw_headword: str) -> tuple[str, str]:
 
 def is_companion_format(text: str) -> bool:
     """
-    Detects if the content matches 'Upstream Companion' style:
-    has index numbers like 1.1, '=', '/ foreign', 'e.g.', or 'Der.:'
+    Detects if the content genuinely matches 'Upstream Companion' textbook style:
+    has numbered headwords like '1.1 word', 'Lead-in (p.', 'Reading (pp.', or 'Der.:'.
+    Never falsely triggers on standard bilingual lists ('Term - Uzbek' or 'Compare sth to/with = ...').
     """
     if not text:
         return False
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    # If majority of lines use ' - ' / ' – ' / ' — ' bilingual format, it is NOT a companion dump
+    dash_lines = sum(1 for l in lines if re.search(r"\s+[—–-]\s+", l))
+    if len(lines) >= 3 and dash_lines >= len(lines) * 0.5:
+        return False
+
     companion_indicators = [
-        bool(re.search(r"\b\d+\.\d+\s+[a-zA-Z]", text)),
-        "=" in text and ("/" in text or "e.g." in text or "Der.:" in text),
+        bool(re.search(r"^\s*\d+\.\d+\s+[a-zA-Z]", text, re.MULTILINE)),
+        "=" in text and ("e.g." in text or "Der.:" in text),
         "lead-in (p." in text.lower(),
         "reading (pp." in text.lower(),
     ]
@@ -180,15 +187,15 @@ def is_companion_format(text: str) -> bool:
 
 def clean_extracted_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
-    Step B: Hardcoded Python Post-Processing Sanitizer (Fail-Safe)
-    Ensures 100% purity:
-    - Strips numbers, phonetics, foreign words from headwords
+    Post-Processing Sanitizer:
+    - Strips leading index numbers and IPA phonetics while preserving phrasal verbs,
+      slash/parenthesis forms ('An advert(isement) for', 'Compare sth to/with'),
+      and repeated headwords with distinct senses ('Decrease', 'Experiment').
     - Discards section headers (Lead-in, Reading, UNIT 1, etc.)
-    - Clean English definition only (stops before '/', 'e.g.', 'Der.:')
-    - translation = "", example_sentence = ""
+    - Keeps Uzbek translation and English definition strictly separated.
     """
     sanitized: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    seen: set[tuple[str, str, str]] = set()
 
     for item in items:
         if not isinstance(item, dict):
@@ -199,28 +206,24 @@ def clean_extracted_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raw_word = re.sub(r"^.*?[\"”]\s*", "", raw_word).strip()
         raw_word = re.sub(r"[ª±«°º¿¥§©®¼½¾ßµ`~^]", "", raw_word).strip()
 
-        # 1. Strip leading digits and dots (e.g. "1.1 ", "1.57 ", "6 ")
-        word = re.sub(r"^\d+(\.\d+)?\s*", "", raw_word).strip()
-        # 2. Strip phonetics /.../
-        word = re.sub(r"/[^/]+/", "", word).strip()
-        word = re.sub(r"[`'\"'][^a-zA-Z\s]+[`'\"']", "", word).strip()
-        # 3. Strip trailing slashes or symbols and everything after slash (phonetics/foreign text)
-        word = re.sub(r"\s*/.*$", "", word).strip()
-        word = re.sub(r"[/\\=]+.*$", "", word).strip()
-        # 4. Remove foreign words attached after numbers (e.g. '1.18 lub przygnębi')
-        word = re.sub(r"\b\d+(\.\d+)?\b.*$", "", word).strip()
-        # 5. Remove parenthetical POS markers like (n), (v), (adj), (adv)
+        # 1. Strip leading digits and dots (e.g. "1.1 ", "1.57 ", "6. ", "6) ")
+        word = re.sub(r"^\d+(?:\.\d+)?[\.\)]?\s+", "", raw_word).strip()
+        # 2. Strip IPA phonetic transcriptions enclosed in slashes (only if containing IPA chars or spaced /.../)
+        word = re.sub(r"\s*/[^/]*[ˈˌəɪʊɔæɑɜʃʒθðŋʌː][^/]*/\s*", " ", word).strip()
+        # 3. Strip trailing '=' and anything after it if leaked into word
+        if "=" in word:
+            word = word.split("=", 1)[0].strip()
+        # 4. Remove parenthetical POS markers at the end ONLY: (n), (v), (adj), (adv), (phr v), (idm)
+        #    Preserves lexical parentheses like "An advert(isement) for"
         word = re.sub(
-            r"\s*\((?:n|v|adj|adv|phr\s*v|phrasal\s*verb|idm|idiom|prep|pron|phrase)\.?\)\s*$",
+            r"\s*\((?:n|v|adj|adv|phr\s*v|phrasal\s*verb|idm|idiom|prep|pron|phrase|c|u)\.?\)\s*$",
             "",
             word,
             flags=re.IGNORECASE,
         ).strip()
-        # 6. Remove trailing pagination artifacts (e.g. ' ab' in 'block out a thought ab')
-        word = re.sub(r"\s+[a-z]{1,2}$", "", word, flags=re.IGNORECASE) if len(word) > 6 else word
         word = word.replace("’", "'").replace("‘", "'").replace("`", "'")
         word = re.sub(r"^\s*[-*•]\s*", "", word).strip()
-        word = re.sub(r"^[^\w\s'\"-]+", "", word).strip()
+        word = re.sub(r"^[^\w\s'\"(-]+", "", word).strip()
         word = re.sub(r"\s+", " ", word).strip()
 
         # If word is empty, pure digits, or a known section header, SKIP IT COMPLETELY
@@ -231,37 +234,36 @@ def clean_extracted_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if len(word) < 2:
             continue
 
-        raw_def = str(item.get("definition", "")).strip()
+        raw_def = str(item.get("english_definition") or item.get("definition") or "").strip()
         raw_def = raw_def.replace("Ô", "O").replace("ô", "o")
         raw_def = re.sub(r"[ª±«°º¿¥§©®¼½¾ßµ`~^]", "", raw_def).strip()
-        # Clean definition: remove leading '='
         definition = re.sub(r"^[=\s]+", "", raw_def).strip()
-        # Cut off foreign translation starting at '/'
-        if "/" in definition:
-            definition = definition.split("/")[0].strip()
-        # Cut off examples starting at 'e.g.'
         if "e.g." in definition:
             definition = definition.split("e.g.")[0].strip()
-        # Cut off derivatives starting at 'Der.:'
         if "Der.:" in definition:
             definition = definition.split("Der.:")[0].strip()
         definition = re.sub(r"\s+", " ", definition).strip()
 
-        w_key = word.lower()
-        if w_key in seen:
+        uz_trans = clean_uzbek_text(item.get("uzbek_translation") or item.get("translation") or item.get("custom_translation") or "")
+        eng_def = definition
+        # Never allow Uzbek translation to bleed into English definition
+        if uz_trans and eng_def and eng_def.lower() == uz_trans.lower():
+            eng_def = ""
+        ex_sent = str(item.get("example_sentence") or item.get("example") or "").strip()
+        phon = str(item.get("phonetic") or "").strip()
+
+        # Deduplicate by (word, uzbek_translation, english_definition) so repeated headwords
+        # with distinct senses (e.g. Decrease [v] vs Decrease [n], Experiment [v] vs [n]) are preserved!
+        dedup_key = (word.lower(), uz_trans.lower(), eng_def.lower()[:60])
+        if dedup_key in seen:
             continue
-        seen.add(w_key)
+        seen.add(dedup_key)
 
         slug = re.sub(r"[^a-zA-Z0-9]+", "_", word.lower()).strip("_")
         audio_us_url = f"https://ssl.gstatic.com/dictionary/static/sounds/20200429/{slug}--_us_1.mp3"
 
         raw_pos = item.get("pos") or item.get("part_of_speech")
         pos = normalize_pos(raw_pos, word)
-
-        uz_trans = clean_uzbek_text(item.get("uzbek_translation") or item.get("translation") or item.get("custom_translation") or "")
-        eng_def = str(item.get("english_definition") or item.get("definition") or definition).strip()
-        ex_sent = str(item.get("example_sentence") or item.get("example") or "").strip()
-        phon = str(item.get("phonetic") or "").strip()
 
         sanitized.append({
             "word": word,
@@ -276,9 +278,9 @@ def clean_extracted_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "example": ex_sent,
             "phonetic": phon,
             "audio_us_url": audio_us_url,
-            "ai_generated": True,
-            "fallback_used": False,
-            "source": "gemini_ai",
+            "ai_generated": bool(item.get("ai_generated", True)),
+            "fallback_used": bool(item.get("fallback_used", False)),
+            "source": str(item.get("source") or "gemini_ai"),
         })
 
     return sanitized

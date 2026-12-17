@@ -78,9 +78,16 @@ export async function extractLinesFromPdf(file: File): Promise<string[]> {
   return fullLines;
 }
 
+const PHRASAL_PARTICLES = new Set([
+  "up", "down", "in", "out", "on", "off", "over", "away", "back", "through",
+  "across", "along", "around", "about", "after", "for", "from", "into",
+  "of", "to", "with", "at", "by", "forward", "apart", "aside",
+]);
+
 export function normalizePos(pos?: string | null, word?: string): string {
   const w = (word || "").trim().toLowerCase();
-  const isSingleWord = w.length > 0 && !w.includes(" ") && !w.includes("-");
+  const tokens = w.split(/\s+/).filter(Boolean);
+  const isSingleWord = tokens.length === 1 && !w.includes("-");
 
   const p = (pos || "").toLowerCase().trim().replace("-", "_");
   if (p === "adj" || p === "adjective") return "adjective";
@@ -91,20 +98,28 @@ export function normalizePos(pos?: string | null, word?: string): string {
     return isSingleWord ? "verb" : "phrasal_verb";
   }
   if (p === "idiom" || p === "phrase") {
-    if (isSingleWord) {
-      if (/^(bloom|blossom|grow|thrive|flourish|run|jump|speak|write|read|learn|study|make|take|give|build|create|boost|spark|foster|yield|soar|plummet)$/.test(w)) {
-        return "verb";
+    if (!isSingleWord) {
+      if (tokens.length >= 2 && tokens.length <= 4 && PHRASAL_PARTICLES.has(tokens[tokens.length - 1].replace(/[^a-z]/g, ""))) {
+        return "phrasal_verb";
       }
-      if (/(ize|ise|ify|ate|ed|ing)$/.test(w)) return "verb";
-      if (/(less|ful|able|ible|ous|ive|ic|al|ish|ant|ent)$/.test(w)) return "adjective";
-      if (/ly$/.test(w) && w.length > 3) return "adverb";
+      return "idiom";
+    }
+  }
+
+  if (!isSingleWord && tokens.length >= 2 && tokens.length <= 4) {
+    const lastTok = tokens[tokens.length - 1].replace(/[^a-z/]/g, "");
+    const lastParts = lastTok.split("/");
+    if (lastParts.some((pt) => PHRASAL_PARTICLES.has(pt))) {
+      return "phrasal_verb";
+    }
+    if (tokens[0] === "an" || tokens[0] === "a" || tokens[0] === "the") {
       return "noun";
     }
     return "idiom";
   }
 
   if (isSingleWord) {
-    if (/^(bloom|blossom|grow|thrive|flourish|run|jump|speak|write|read|learn|study|make|take|give|build|create|boost|spark|foster|yield|soar|plummet)$/.test(w)) {
+    if (/^(bloom|blossom|grow|thrive|flourish|run|jump|speak|write|read|learn|study|make|take|give|build|create|boost|spark|foster|yield|soar|plummet|decrease|increase|experiment|belong|break|come|compare)$/.test(w)) {
       return "verb";
     }
     if (/(ize|ise|ify|ate|ed|ing)$/.test(w)) return "verb";
@@ -351,36 +366,32 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
   return items
     .map((item) => {
       let rawWord = (item.word || "").trim();
-      let rawDef = (item.definition || item.custom_translation || "").trim();
+      let rawDef = (item.english_definition || item.definition || "").trim();
 
-      // Case: If the entire line was packed into word, split by '='
-      if (rawWord.includes("=") && !rawDef) {
+      // Case: If the entire line was packed into word with '=', split by '='
+      if (rawWord.includes("=") && !rawDef && !(item.uzbek_translation || item.custom_translation)) {
         const parts = rawWord.split("=");
         rawWord = parts[0].trim();
         rawDef = parts.slice(1).join("=").trim();
       }
 
-      // 1. Headword cleanup
+      // 1. Headword cleanup — preserve phrasal verbs, slash forms ('Compare sth to/with'), and lexical parens ('An advert(isement) for')
       let word = rawWord;
       if (word.includes("=")) {
         word = word.split("=")[0].trim();
       }
-      if (word.includes("/")) {
-        word = word.split("/")[0].trim();
-      }
+      // Only strip IPA phonetic transcriptions /.../, NEVER slash grammar forms like to/with or sb/sth
+      word = word.replace(/\s*\/[^/]*[ˈˌəɪʊɔæɑɜʃʒθðŋʌː][^/]*\/\s*/g, " ").trim();
 
       // Normalize font artifacts and quotes
       word = word.replace(/Ô/g, "O").replace(/ô/g, "o");
       word = word.replace(/^.*?["”]\s*/, "");
       word = word.replace(GARBLED_CHARS_REGEX, "");
 
-      // Remove leading numbering like "1.1 ", "1.7 ", "1.60 ", "6 "
-      word = word.replace(/^\d+(\.\d+)?\s*/, "");
+      // Remove leading numbering like "1.1 ", "1.7 ", "6. ", "6) "
+      word = word.replace(/^\d+(?:\.\d+)?[\.\)]?\s+/, "");
 
-      // Remove trailing numbering + foreign words (e.g. "1.38 zwiększ", "1.18 lub przygnębi")
-      word = word.replace(/\b\d+(\.\d+)?\b.*$/, "").trim();
-
-      // Remove parenthetical POS markers like (n), (v), (adj), (adv), (phr v), (idm)
+      // Remove trailing standalone POS markers ONLY: (n), (v), (adj), (adv), (phr v), (idm)
       word = word
         .replace(
           /\s*\((?:n|v|adj|adv|phr\s*v|phrasal\s*verb|idm|idiom|prep|pron|phrase|c|u)\.?\)\s*$/i,
@@ -388,16 +399,16 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
         )
         .trim();
 
-      // Normalize quotes and strip punctuation
+      // Normalize quotes and strip stray leading bullets
       word = word.replace(/[’‘`]/g, "'");
       word = word
         .replace(/^[-*•\s]+/, "")
-        .replace(/^[^\w\s'"]+/, "")
-        .replace(/[/\\=]+$/, "")
+        .replace(/^[^\w\s'"(-]+/, "")
+        .replace(/[\\=]+$/, "")
         .trim();
       word = word.replace(/\s+/g, " ");
 
-      // 2. Definition cleanup
+      // 2. Definition cleanup (English Definition ONLY — NEVER fall back to Uzbek translation)
       let definition = rawDef;
       if (definition.includes("=")) {
         const afterEq = definition.indexOf("=");
@@ -408,28 +419,20 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
       definition = definition.replace(/Ô/g, "O").replace(/ô/g, "o");
       definition = definition.replace(GARBLED_CHARS_REGEX, "");
 
-      // Cut off examples and derivatives
       if (definition.includes("e.g.")) {
         definition = definition.split("e.g.")[0].trim();
       }
       if (definition.includes("Der.:")) {
         definition = definition.split("Der.:")[0].trim();
       }
-
-      // Cut off Polish/foreign translations after slash
-      if (/\s+\/\s+/.test(definition)) {
-        definition = definition.split(/\s+\/\s+/)[0].trim();
-      } else if (definition.includes("/")) {
-        const slashIdx = definition.indexOf("/");
-        if (slashIdx > 3) {
-          definition = definition.substring(0, slashIdx).trim();
-        }
-      }
-
       definition = definition.replace(/\s+/g, " ").trim();
 
       const uzTrans = (item.uzbek_translation || item.custom_translation || (item as any).translation || "").trim();
-      const engDef = (item.english_definition || item.definition || definition || "").trim();
+      let engDef = definition;
+      // Strict column separation: never duplicate Uzbek translation into English Definition
+      if (uzTrans && engDef && engDef.toLowerCase() === uzTrans.toLowerCase()) {
+        engDef = "";
+      }
       const exSent = (item.example_sentence || item.example || "").trim();
       const rawPos = item.part_of_speech || item.pos;
       const finalPos = normalizePos(rawPos, word);
@@ -452,22 +455,88 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
         audio_us_url: audioUrl,
         audio_gb_url: null,
         source: item.source || "gemini_ai",
-        ai_generated: true,
-        fallback_used: false,
+        ai_generated: item.ai_generated !== false,
+        fallback_used: Boolean(item.fallback_used),
       };
     })
     .filter((item) => {
       const lower = item.word.toLowerCase();
-      // Drop if word is empty, pure numbers, or shorter than 2 chars
       if (!item.word || /^\d+$/.test(item.word) || item.word.length < 2) return false;
-      if (JUNK_KEYWORDS.some((k) => lower.includes(k))) return false;
+      if (JUNK_KEYWORDS.some((k) => lower === k || lower.startsWith(`${k} (`))) return false;
       return true;
     });
 }
 
+function isStrictCompanionText(raw: string): boolean {
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return false;
+  const dashLines = lines.filter((l) => /\s+[—–-]\s+/.test(l)).length;
+  if (lines.length >= 3 && dashLines >= lines.length * 0.5) return false;
+  const hasCompanionNumbering = lines.some((l) => /^\d+\.\d+\s+[a-zA-Z]/.test(l));
+  const eqLines = lines.filter((l) => l.includes("=")).length;
+  return (hasCompanionNumbering && eqLines >= 1) || (eqLines >= 3 && (raw.includes("e.g.") || raw.includes("Der.:")));
+}
+
+function parseBilingualLinesClient(raw: string): WordDetailPreview[] {
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const out: WordDetailPreview[] = [];
+  for (const line of lines) {
+    const cleaned = line.replace(/^\s*(?:\d+[\.\)]|[•*])\s+/, "").trim();
+    if (!cleaned || /^\d+$/.test(cleaned)) continue;
+    let word = cleaned;
+    let uz = "";
+    const spacedDash = cleaned.match(/^(.+?)\s+[—–-]\s+(.+)$/);
+    if (spacedDash) {
+      word = spacedDash[1].trim();
+      uz = spacedDash[2].trim();
+    } else if (cleaned.includes("|")) {
+      const parts = cleaned.split("|").map((p) => p.trim());
+      word = parts[0] || "";
+      uz = parts[1] || "";
+    } else if (cleaned.includes("\t")) {
+      const parts = cleaned.split("\t").map((p) => p.trim()).filter(Boolean);
+      word = parts[0] || "";
+      uz = parts[1] || "";
+    } else if (cleaned.includes("—") || cleaned.includes("–")) {
+      const parts = cleaned.split(/[—–]/);
+      word = (parts[0] || "").trim();
+      uz = parts.slice(1).join("–").trim();
+    } else if (cleaned.includes(":")) {
+      const idx = cleaned.indexOf(":");
+      word = cleaned.slice(0, idx).trim();
+      uz = cleaned.slice(idx + 1).trim();
+    } else if (cleaned.includes("=")) {
+      const idx = cleaned.indexOf("=");
+      word = cleaned.slice(0, idx).trim();
+      uz = cleaned.slice(idx + 1).trim();
+    }
+    if (!word || word.length < 2) continue;
+    const pos = normalizePos(undefined, word);
+    const slug = word.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    out.push({
+      word,
+      definition: "",
+      english_definition: "",
+      part_of_speech: pos,
+      pos,
+      phonetic: "",
+      uzbek_translation: uz,
+      custom_translation: uz,
+      example: "",
+      example_sentence: "",
+      audio_us_url: `https://ssl.gstatic.com/dictionary/static/sounds/20200429/${slug}--_us_1.mp3`,
+      audio_gb_url: null,
+      source: "client_bilingual",
+      ai_generated: false,
+      fallback_used: true,
+    });
+  }
+  return out;
+}
+
   const handleGenerateBulk = async () => {
     const lines = rawWordsInput
-      .split("\n")
+      .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l.length > 0);
 
@@ -476,10 +545,11 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
       return;
     }
 
+    // Preserve distinct senses (deduplicate only exact duplicate lines)
     const sanitizedWords = Array.from(new Set(lines));
 
-    if (sanitizedWords.length > 50) {
-      toast.error("Maximum 50 words per bulk import batch.");
+    if (sanitizedWords.length > 200) {
+      toast.error("Maximum 200 words per bulk import batch.");
       return;
     }
 
@@ -487,16 +557,22 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
     try {
       const results = await previewBulkWords(sanitizedWords);
       const sanitized = sanitizeVocabularyList(results);
-      setPreviews(sanitized);
-      toast.success(`Successfully analyzed ${sanitized.length} words!`);
+      if (sanitized.length > 0) {
+        setPreviews(sanitized);
+        toast.success(`Successfully analyzed ${sanitized.length} words!`);
+      } else {
+        const localFallback = parseBilingualLinesClient(rawWordsInput);
+        setPreviews(localFallback);
+        toast.success(`Parsed ${localFallback.length} words locally.`);
+      }
     } catch (err: any) {
       console.warn("[WORDLISTS PREVIEW] Network preview failed:", err);
-      const detail = err?.response?.data?.detail;
-      if (err?.response?.status === 429 || (detail && /quota|429|resource_exhausted/i.test(detail))) {
-        toast.error("AI quota limit reached. Please wait a minute or check your Gemini API key in settings.", {
-          duration: 6000,
-        });
+      const localFallback = parseBilingualLinesClient(rawWordsInput);
+      if (localFallback.length > 0) {
+        setPreviews(localFallback);
+        toast.success(`Parsed ${localFallback.length} words locally (dictionary offline fallback).`);
       } else {
+        const detail = err?.response?.data?.detail;
         toast.error(detail ?? "Failed to analyze vocabulary words.");
       }
     } finally {
@@ -600,8 +676,8 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
         }
       }
 
-      // 3. Direct Client-side textarea Extraction (if contains '=')
-      if (rawWordsInput.trim() && rawWordsInput.includes("=")) {
+      // 3. Direct Client-side textarea Extraction ONLY if strictly Companion textbook format (NEVER for bilingual 'Term - Uzbek' lists)
+      if (rawWordsInput.trim() && isStrictCompanionText(rawWordsInput)) {
         const companionItems = extractCompanionDirectly(rawWordsInput);
         if (companionItems.length > 0) {
           setPreviews(companionItems);
@@ -610,35 +686,46 @@ function sanitizeVocabularyList(items: any[]): WordDetailPreview[] {
         }
       }
 
-      // 4. Fallback to API if not companion structure
+      // 4. Call backend AI parser (Gemini + deterministic local fallback)
       const results = await aiExtractCompanion({
         text: rawWordsInput.trim() || undefined,
         file: selectedFile || undefined,
         fileName: selectedFile?.name,
       });
 
-      if (!results || results.length === 0) {
+      const sanitizedResults = sanitizeVocabularyList(results || []);
+      const localCheck = rawWordsInput.trim() ? parseBilingualLinesClient(rawWordsInput) : [];
+
+      if (sanitizedResults.length === 0 && localCheck.length === 0) {
         toast.error("No vocabulary items could be extracted. Please check document contents.");
         return;
       }
 
-      const sanitizedResults = sanitizeVocabularyList(results);
-      if (sanitizedResults.length === 0) {
-        toast.error("No valid vocabulary entries identified after sanitization.");
-        return;
-      }
+      // Guard against AI collapsing a multi-line pasted list into 1 row
+      const finalRows =
+        localCheck.length >= 5 && sanitizedResults.length < Math.floor(localCheck.length * 0.7)
+          ? localCheck
+          : sanitizedResults.length > 0
+            ? sanitizedResults
+            : localCheck;
 
-      setPreviews(sanitizedResults);
-      toast.success(`✨ Successfully extracted ${sanitizedResults.length} clean vocabulary items!`);
+      setPreviews(finalRows);
+      toast.success(`✨ Successfully extracted ${finalRows.length} clean vocabulary items!`);
     } catch (err: any) {
       console.error("[AI PARSE ERROR]", err);
-      const detail = err?.response?.data?.detail;
-      if (err?.response?.status === 429 || (detail && /quota|429|resource_exhausted/i.test(detail))) {
-        toast.error("AI quota limit reached. Please wait a minute or check your Gemini API key.", {
-          duration: 6000,
-        });
+      const localFallback = rawWordsInput.trim() ? parseBilingualLinesClient(rawWordsInput) : [];
+      if (localFallback.length > 0) {
+        setPreviews(localFallback);
+        toast.success(`Parsed ${localFallback.length} vocabulary items locally.`);
       } else {
-        toast.error(detail ?? "Failed to extract vocabulary with AI.");
+        const detail = err?.response?.data?.detail;
+        if (err?.response?.status === 429 || (detail && /quota|429|resource_exhausted/i.test(detail))) {
+          toast.error("AI quota limit reached. Please wait a minute or check your Gemini API key.", {
+            duration: 6000,
+          });
+        } else {
+          toast.error(detail ?? "Failed to extract vocabulary with AI.");
+        }
       }
     } finally {
       setIsAiParsing(false);

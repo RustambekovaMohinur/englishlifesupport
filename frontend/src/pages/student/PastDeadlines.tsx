@@ -72,8 +72,19 @@ export default function PastDeadlinesPage() {
 
   function refresh() {
     setIsLoading(true);
-    listPastDeadlineAssignments()
-      .then(setAssignments)
+    listPastDeadlineAssignments("homework")
+      .then((list) =>
+        setAssignments(
+          (list || []).filter(
+            (a) =>
+              a.is_challenge !== true &&
+              !a.lr_module_type &&
+              a.is_mock !== true &&
+              a.is_writing_mock !== true &&
+              !/\.(html?)$/i.test(a.file_original_name || "")
+          )
+        )
+      )
       .catch(() => toast.error("Failed to load past deadline assignments"))
       .finally(() => setIsLoading(false));
   }

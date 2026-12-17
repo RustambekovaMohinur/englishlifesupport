@@ -288,7 +288,7 @@ export default function AssignmentsPage() {
 
   function refresh() {
     setIsLoading(true);
-    listAssignments(groupFilter || undefined)
+    listAssignments(groupFilter || undefined, "homework")
       .then(setAssignments)
       .catch(() => toast.error("Failed to load assignments"))
       .finally(() => setIsLoading(false));
@@ -404,8 +404,14 @@ export default function AssignmentsPage() {
 
   const filteredAssignments = useMemo(() => {
     return assignments.filter((a) => {
-      // Strictly isolate Writing Challenge & Listening/Reading Studio items in their dedicated pages
-      if (a.is_challenge === true || Boolean(a.lr_module_type)) {
+      // Strictly isolate regular homework assignments: exclude Challenges, Listening/Reading Studio modules, and IELTS Mocks
+      if (
+        a.is_challenge === true ||
+        Boolean(a.lr_module_type) ||
+        a.is_mock === true ||
+        a.is_writing_mock === true ||
+        /\.(html?)$/i.test(a.file_original_name || "")
+      ) {
         return false;
       }
       if (groupFilter && a.group_id !== groupFilter) return false;

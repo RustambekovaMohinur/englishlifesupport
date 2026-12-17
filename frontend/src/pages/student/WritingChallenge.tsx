@@ -11,7 +11,7 @@ export default function StudentWritingChallengePage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    listMyAssignments()
+    listMyAssignments("challenges")
       .then((list) => setAssignments(Array.isArray(list) ? list : []))
       .catch(() => toast.error("Failed to load Writing Challenge tasks."))
       .finally(() => setLoading(false));

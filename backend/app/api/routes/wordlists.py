@@ -145,15 +145,23 @@ def parse_bilingual_line(line: str) -> tuple[str, str]:
     """
     Parses inputs like:
     'conserve - asramoq, tejamoq'
+    'Belong to – tegishli bo'lmoq'
+    'up-to-date - zamonaviy'
     'drama = sahna asari'
     'reluctant: istaksiz'
     'reluctant'
+    Preserves hyphenated English words ('up-to-date', 'well-known') by preferring spaced dashes.
     """
+    import re as _re
     clean = line.strip()
     if not clean:
         return "", ""
 
-    for sep in [" - ", " = ", " : ", "-", "=", ":"]:
+    # Strip leading numbering/bullets like '1. ', '1) ', '• '
+    clean = _re.sub(r"^\s*(?:\d+[\.\)]|[•*])\s+", "", clean).strip()
+
+    # 1. Prioritize spaced separators or tabs/pipes/em-dash/en-dash
+    for sep in [" | ", "|", "\t", " — ", " – ", " - ", " = ", " : ", "—", "–", "=", ":"]:
         if sep in clean:
             parts = clean.split(sep, 1)
             raw_w = parts[0].strip()
@@ -168,13 +176,14 @@ async def fetch_word_details(raw_line: str, client: httpx.AsyncClient | None = N
     """
     Smart bilingual resolver:
     1. Parses 'word - translation' or raw 'word'.
-    2. Queries Free Dictionary API with 3.5s timeout for phonetics, US/GB audio, POS, example.
-    3. If translation provided by teacher, sets definition = translation (or supplements).
-    4. Falls back to Datamuse if definition is absent and no custom translation was provided.
+    2. Queries Free Dictionary API with 3.5s timeout for phonetics, US/GB audio, POS, English definition, example.
+    3. Keeps custom_translation strictly in uzbek_translation/custom_translation (NEVER leaks Uzbek into English definition).
+    4. Falls back to Datamuse if English definition is absent.
     5. NEVER raises 500.
     """
     word, custom_translation = parse_bilingual_line(raw_line)
-    clean_word = word.strip().lower()
+    display_word = word.strip()
+    clean_word = display_word.lower()
 
     if not clean_word:
         return WordDetailPreview(word=raw_line)
@@ -186,7 +195,7 @@ async def fetch_word_details(raw_line: str, client: httpx.AsyncClient | None = N
 
     part_of_speech = ""
     phonetic = ""
-    definition = custom_translation
+    definition = ""
     example = ""
     audio_us_url = None
     audio_gb_url = None
@@ -300,12 +309,16 @@ async def fetch_word_details(raw_line: str, client: httpx.AsyncClient | None = N
                 example = f"Understanding the concept of {w_lower} is critical for academic progress."
 
     return WordDetailPreview(
-        word=clean_word or word.strip(),
+        word=display_word or clean_word,
         custom_translation=custom_translation,
+        uzbek_translation=custom_translation,
         part_of_speech=final_pos,
+        pos=final_pos,
         phonetic=phonetic,
-        definition=definition or custom_translation or "",
+        definition=definition,
+        english_definition=definition,
         example=example,
+        example_sentence=example,
         audio_us_url=audio_us_url,
         audio_gb_url=audio_gb_url,
     )
@@ -317,8 +330,9 @@ async def preview_bulk(
     payload: dict | BulkPreviewRequest | None = None,
 ):
     """
-    Takes up to 50 words (or 'word - translation' lines), concurrently resolves
-    dictionary details, and returns structured preview list for teacher editing.
+    Takes up to 200 words (or 'word - translation' lines), preserves repeated headwords
+    with distinct senses, resolves dictionary/AI details, and keeps Uzbek translation
+    and English definition strictly separated.
     """
     if payload is None:
         raw_words = []
@@ -326,9 +340,9 @@ async def preview_bulk(
         if "words" in payload and isinstance(payload["words"], list):
             raw_words = payload["words"]
         elif "words" in payload and isinstance(payload["words"], str):
-            raw_words = [w.strip() for w in payload["words"].replace("\r\n", "\n").replace(",", "\n").split("\n")]
+            raw_words = [w.strip() for w in payload["words"].replace("\r\n", "\n").split("\n")]
         elif "text" in payload and isinstance(payload["text"], str):
-            raw_words = [w.strip() for w in payload["text"].replace("\r\n", "\n").replace(",", "\n").split("\n")]
+            raw_words = [w.strip() for w in payload["text"].replace("\r\n", "\n").split("\n")]
         elif "text" in payload and isinstance(payload["text"], list):
             raw_words = payload["text"]
         else:
@@ -341,50 +355,64 @@ async def preview_bulk(
         raw_words = []
 
     raw_lines = [str(w).strip() for w in raw_words if str(w).strip()]
-    seen = set()
-    lines = []
+    seen: set[tuple[str, str]] = set()
+    lines: list[str] = []
     for l in raw_lines:
-        w_key = parse_bilingual_line(l)[0].lower()
-        if w_key and w_key not in seen:
-            seen.add(w_key)
+        w_part, t_part = parse_bilingual_line(l)
+        dedup_key = (w_part.lower(), t_part.lower())
+        if w_part and dedup_key not in seen:
+            seen.add(dedup_key)
             lines.append(l)
 
-    lines = lines[:50]
+    lines = lines[:200]
     if not lines:
         return []
 
-    # 1. Attempt secure enrichment via Gemini AI Examiner
-    try:
-        enriched_list = await enrich_vocabulary_list(lines)
-        if enriched_list:
-            ai_results = [
-                WordDetailPreview(
-                    word=item["word"],
-                    custom_translation=item.get("uzbek_translation") or item.get("custom_translation") or item.get("translation") or item.get("definition", ""),
-                    uzbek_translation=item.get("uzbek_translation") or item.get("custom_translation") or item.get("translation") or item.get("definition", ""),
-                    part_of_speech=canonical_pos(item.get("part_of_speech") or item.get("pos"), item["word"]),
-                    pos=canonical_pos(item.get("part_of_speech") or item.get("pos"), item["word"]),
-                    phonetic=item.get("phonetic", ""),
-                    definition=item.get("english_definition") or item.get("definition", ""),
-                    english_definition=item.get("english_definition") or item.get("definition", ""),
-                    example=item.get("example_sentence") or item.get("example", ""),
-                    example_sentence=item.get("example_sentence") or item.get("example", ""),
-                    audio_us_url=item.get("audio_us_url") or None,
-                    audio_gb_url=None,
-                    source="gemini_ai",
-                    ai_generated=True,
-                )
-                for item in enriched_list
-                if isinstance(item, dict) and item.get("word")
-            ]
-            if ai_results:
-                return ai_results
-    except Exception:
-        logger.warning("AI vocabulary enrichment failed; engaging safe dictionary fallback.")
+    # 1. Attempt secure enrichment via Gemini AI Examiner (only for batches <= 40 so it stays fast & complete)
+    if len(lines) <= 40:
+        try:
+            enriched_list = await enrich_vocabulary_list(lines)
+            if enriched_list and len(enriched_list) >= int(len(lines) * 0.7):
+                ai_results = []
+                for item in enriched_list:
+                    if not isinstance(item, dict) or not item.get("word"):
+                        continue
+                    uz_val = (item.get("uzbek_translation") or item.get("custom_translation") or item.get("translation") or "").strip()
+                    eng_val = (item.get("english_definition") or item.get("definition") or "").strip()
+                    if uz_val and eng_val.lower() == uz_val.lower():
+                        eng_val = ""
+                    ai_results.append(
+                        WordDetailPreview(
+                            word=item["word"],
+                            custom_translation=uz_val,
+                            uzbek_translation=uz_val,
+                            part_of_speech=canonical_pos(item.get("part_of_speech") or item.get("pos"), item["word"]),
+                            pos=canonical_pos(item.get("part_of_speech") or item.get("pos"), item["word"]),
+                            phonetic=item.get("phonetic", ""),
+                            definition=eng_val,
+                            english_definition=eng_val,
+                            example=item.get("example_sentence") or item.get("example", ""),
+                            example_sentence=item.get("example_sentence") or item.get("example", ""),
+                            audio_us_url=item.get("audio_us_url") or None,
+                            audio_gb_url=None,
+                            source="gemini_ai",
+                            ai_generated=True,
+                        )
+                    )
+                if ai_results:
+                    return ai_results
+        except Exception:
+            logger.warning("AI vocabulary enrichment failed; engaging safe dictionary fallback.")
 
-    # 2. Fallback to existing Free Dictionary API & Datamuse
+    # 2. Fallback to Free Dictionary API & Datamuse (with concurrency cap to stay fast on 50-200 lines)
+    sem = asyncio.Semaphore(12)
+
+    async def _bounded_fetch(line: str, client: httpx.AsyncClient):
+        async with sem:
+            return await fetch_word_details(line, client=client)
+
     async with httpx.AsyncClient(timeout=4.0) as client:
-        tasks = [fetch_word_details(l, client=client) for l in lines]
+        tasks = [_bounded_fetch(l, client) for l in lines]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
     previews: list[WordDetailPreview] = []
@@ -396,8 +424,9 @@ async def preview_bulk(
             res.pos = c_pos
             if not res.uzbek_translation:
                 res.uzbek_translation = res.custom_translation
-            if not res.english_definition:
-                res.english_definition = res.definition
+            if res.uzbek_translation and res.definition and res.definition.strip().lower() == res.uzbek_translation.strip().lower():
+                res.definition = ""
+            res.english_definition = res.definition or ""
             if not res.example_sentence:
                 res.example_sentence = res.example
             previews.append(res)
@@ -408,8 +437,8 @@ async def preview_bulk(
                 word=w,
                 pos=c_pos,
                 part_of_speech=c_pos,
-                definition=t,
-                english_definition=t,
+                definition="",
+                english_definition="",
                 custom_translation=t,
                 uzbek_translation=t
             ))
