@@ -42,6 +42,7 @@ import {
   overrideTaskLock,
   rejectStudent,
   resetStudentPassword,
+  reactivateAllDeactivatedStudents,
   setStudentStatus,
   updateStudent,
   updateStudentPlacement,
@@ -951,6 +952,29 @@ export default function StudentsPage() {
                 <option value="active">Active only</option>
                 <option value="deactivated">Deactivated only</option>
               </select>
+              {statusFilter === "deactivated" && students.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    confirm(
+                      `Reactivate all ${students.length} deactivated student accounts? All group memberships and submissions will be preserved.`,
+                      async () => {
+                        try {
+                          const res = await reactivateAllDeactivatedStudents();
+                          toast.success(res.message || `Reactivated ${res.reactivated_count} students.`);
+                          refreshDirectory();
+                        } catch (err: any) {
+                          toast.error(err?.response?.data?.detail ?? "Failed to reactivate students");
+                        }
+                      }
+                    )
+                  }
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#3F7A5E] hover:opacity-90 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                >
+                  <Unlock className="w-3.5 h-3.5" />
+                  <span>Reactivate All ({students.length})</span>
+                </button>
+              )}
             </div>
             <div className="self-start sm:self-center text-xs font-semibold px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
               Showing {students.length} {students.length === 1 ? "student" : "students"}

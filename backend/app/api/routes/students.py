@@ -647,6 +647,42 @@ async def set_student_active_status(
     )
 
 
+@router.post("/reactivate-all")
+@teacher_students_router.post("/reactivate-all", include_in_schema=False)
+async def reactivate_all_deactivated_students(
+    current_user: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Safely reactivates all deactivated student accounts without modifying group memberships,
+    stars, or historical submissions.
+    """
+    inactive_students = (
+        await db.execute(
+            select(User).where(
+                User.role == UserRole.STUDENT,
+                User.is_active.is_(False),
+            )
+        )
+    ).scalars().all()
+
+    count = 0
+    for u in inactive_students:
+        u.is_active = True
+        if getattr(u, "approval_status", None) in (ApprovalStatus.REJECTED, None):
+            u.approval_status = ApprovalStatus.APPROVED
+        count += 1
+
+    if count > 0:
+        await db.commit()
+
+    return {
+        "success": True,
+        "reactivated_count": count,
+        "message": f"Reactivated {count} student account(s)." if count > 0 else "No deactivated student accounts found.",
+    }
+
+
 @router.get("/me", response_model=StudentOut)
 async def get_my_profile(
     profile: StudentProfile = Depends(get_current_student_profile),

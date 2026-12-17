@@ -128,6 +128,12 @@ export const setStudentStatus = (id: string, is_active: boolean) =>
     apiCache.invalidate("/groups");
     return r.data;
   });
+export const reactivateAllDeactivatedStudents = () =>
+  api.post<{ success: boolean; reactivated_count: number; message: string }>("/students/reactivate-all").then((r) => {
+    apiCache.invalidate("/students");
+    apiCache.invalidate("/groups");
+    return r.data;
+  });
 
 export const resetStudentPassword = (student_id: string, new_password: string) =>
   api.post<{ success: boolean; message: string }>(`/students/${student_id}/reset-password`, { new_password }).then((r) => r.data);
