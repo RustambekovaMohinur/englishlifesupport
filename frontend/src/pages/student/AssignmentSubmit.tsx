@@ -1883,17 +1883,19 @@ export default function StudentAssignmentSubmitPage() {
 
               {/* TAB 4: ESSAY / WRITTEN TEXT */}
               {activeTab === "text" && (
-                <div className="space-y-4 animate-in fade-in duration-150">
+                <div className="w-full max-w-full min-w-0 space-y-4 animate-in fade-in duration-150">
                   {isHtmlTaskFile && assignment.file_url ? (
-                    <HtmlTaskSplitView
-                      fileUrl={assignment.file_url}
-                      fileName={assignment.file_original_name}
-                      assignmentTitle={assignment.title}
-                      assignmentDescription={assignment.description}
-                      value={textAnswer}
-                      onChange={setTextAnswer}
-                      disabled={isTaskLocked || isGraded}
-                    />
+                    <div className="w-full max-w-full min-w-0 overflow-hidden">
+                      <HtmlTaskSplitView
+                        fileUrl={assignment.file_url}
+                        fileName={assignment.file_original_name}
+                        assignmentTitle={assignment.title}
+                        assignmentDescription={assignment.description}
+                        value={textAnswer}
+                        onChange={setTextAnswer}
+                        disabled={isTaskLocked || isGraded}
+                      />
+                    </div>
                   ) : (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2111,15 +2113,28 @@ export default function StudentAssignmentSubmitPage() {
         )}
       </main>
 
-      {/* 3. Sticky Bottom Action Bar (Immovable, High-Accessibility Submit CTA) */}
-      <footer className="sticky bottom-0 z-30 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[max(1rem,env(safe-area-inset-bottom))] transition-colors">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-            <span>⚡ +10 ⭐ On-time</span>
-            <span>·</span>
-            <span>🚀 +5 ⭐ Early</span>
-            <span>·</span>
-            <span>🎯 +25 XP</span>
+      {/* 3. Keyboard-Safe Bottom Action Bar (Static on mobile so virtual keyboard never covers writing box; sticky on sm+) */}
+      <footer className="relative sm:sticky sm:bottom-0 z-30 bg-[#FFFFFF]/95 backdrop-blur-md border-t border-[#E5DEC9] px-3 sm:px-4 py-3 sm:py-4 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-colors">
+        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center justify-between sm:justify-start gap-2 text-xs text-[#5A626A]">
+            {activeTab === "text" ? (
+              <div className="flex items-center gap-2 font-mono">
+                <span className="px-2 py-0.5 rounded-md bg-[#F7F4EE] border border-[#E5DEC9] font-bold text-[#1F242B]">
+                  {wordCount} words
+                </span>
+                <span className="text-[11px] font-sans font-semibold text-[#3F7A5E]">
+                  ✓ Draft auto-saved
+                </span>
+              </div>
+            ) : (
+              <div className="hidden sm:flex items-center gap-2">
+                <span>⚡ +10 ⭐ On-time</span>
+                <span>·</span>
+                <span>🚀 +5 ⭐ Early</span>
+                <span>·</span>
+                <span>🎯 +25 XP</span>
+              </div>
+            )}
           </div>
 
           <div className="w-full sm:w-auto flex-1 sm:flex-initial flex items-center gap-3">

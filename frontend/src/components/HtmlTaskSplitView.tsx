@@ -357,16 +357,26 @@ function sanitizeHtmlForSplitPane(
     color: #1e3a8a !important;
   }
 
-  img, svg, canvas, table {
+  html, body {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    word-break: break-word;
+  }
+  img, svg, canvas {
     max-width: 100% !important;
     height: auto;
+  }
+  table {
+    max-width: 100% !important;
+    display: block;
+    overflow-x: auto;
   }
   [class*="split" i], [id*="split" i], [class*="workspace" i], [class*="container" i], main {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
-    overflow: visible !important;
+    overflow-x: auto !important;
   }
   #login-overlay, #cheat-lock-overlay,
   [id*="login-overlay" i], [class*="login-overlay" i],
@@ -454,7 +464,20 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
   const [timerRunning, setTimerRunning] = useState(true);
   const [contrast, setContrast] = useState<CdiContrast>("white");
   const [textSize, setTextSize] = useState<CdiTextSize>("standard");
-  const [mobilePane, setMobilePane] = useState<"split" | "prompt" | "editor">("prompt");
+  // Mobile pane switcher: default to "split" (stacked) so Candidate Response Sheet is ALWAYS visible on phones
+  const [mobilePane, setMobilePane] = useState<"split" | "prompt" | "editor">("split");
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
 
   // Draggable Center Splitter (25%–75% on desktop)
   const [leftPercent, setLeftPercent] = useState(50);
@@ -756,47 +779,59 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                 </button>
               ))}
             </div>
-
-            {/* Mobile Pane Switcher */}
-            <div className="flex lg:hidden items-center rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] p-0.5 text-[10px] font-bold">
-              {(["prompt", "editor", "split"] as const).map((pane) => (
-                <button
-                  key={pane}
-                  type="button"
-                  onClick={() => setMobilePane(pane)}
-                  className={`px-2 py-0.5 rounded transition ${
-                    mobilePane === pane ? "bg-[#D97736] text-white" : "text-[#5A626A]"
-                  }`}
-                >
-                  {pane === "prompt" ? "Task" : pane === "editor" ? "Write" : "Both"}
-                </button>
-              ))}
-            </div>
           </div>
+        </div>
+
+        {/* MOBILE TOUCH-FRIENDLY VIEW SWITCHER (Visible on < 1024px) */}
+        <div className="grid grid-cols-3 gap-1.5 p-2 bg-[#F7F4EE] border-b border-[#E5DEC9] lg:hidden">
+          {(
+            [
+              { id: "split", label: "Both (Stacked)" },
+              { id: "prompt", label: "Prompt" },
+              { id: "editor", label: `Write (${wordCount}w)` },
+            ] as const
+          ).map((pane) => (
+            <button
+              key={pane.id}
+              type="button"
+              onClick={() => setMobilePane(pane.id)}
+              className={`min-h-[40px] px-2 py-1.5 rounded-xl text-xs font-bold transition text-center ${
+                mobilePane === pane.id
+                  ? "bg-[#D97736] text-white shadow-xs"
+                  : "bg-[#FFFFFF] text-[#1F242B] border border-[#E5DEC9]"
+              }`}
+            >
+              {pane.label}
+            </button>
+          ))}
         </div>
 
         {/* TWO-PANE SPLIT-SCREEN BODY WITH DRAGGABLE CENTER SPLITTER */}
         <div
           ref={splitContainerRef}
-          className="flex flex-col lg:flex-row relative select-none min-h-[580px] lg:h-[680px]"
+          className="flex flex-col lg:flex-row relative w-full max-w-full min-w-0 lg:h-[680px]"
         >
           {/* LEFT PANE: HTML Question, Chart / SVG / Table */}
           <div
-            style={{ flexBasis: `${leftPercent}%` }}
-            className={`flex flex-col min-h-[340px] lg:min-h-0 lg:shrink-0 lg:grow-0 border-b lg:border-b-0 border-[#E5DEC9] ${
-              mobilePane === "editor" ? "hidden lg:flex" : "flex"
+            style={isDesktop ? { flexBasis: `${leftPercent}%` } : undefined}
+            className={`w-full max-w-full min-w-0 flex-col lg:min-h-0 lg:shrink-0 lg:grow-0 border-b lg:border-b-0 border-[#E5DEC9] ${
+              mobilePane === "editor"
+                ? "hidden lg:flex"
+                : mobilePane === "prompt"
+                  ? "flex h-[65vh] min-h-[380px] lg:h-auto"
+                  : "flex h-[340px] sm:h-[400px] lg:h-auto"
             }`}
           >
             <div className="px-3.5 py-2 bg-[#F7F4EE] border-b border-[#E5DEC9] flex items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#1F242B] flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[#D97736]" />
-                Question &amp; Visual Prompt
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#1F242B] flex items-center gap-1.5 truncate">
+                <BookOpen className="w-3.5 h-3.5 text-[#D97736] shrink-0" />
+                <span className="truncate">Question &amp; Visual Prompt</span>
               </span>
               <button
                 type="button"
                 onClick={fetchHtml}
                 disabled={loading}
-                className="text-[11px] text-[#5A626A] hover:text-[#D97736] inline-flex items-center gap-1 transition"
+                className="text-[11px] text-[#5A626A] hover:text-[#D97736] inline-flex items-center gap-1 transition shrink-0"
                 title="Reload task content"
               >
                 <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
@@ -804,7 +839,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
               </button>
             </div>
 
-            <div className="flex-1 relative min-h-[300px] overflow-hidden bg-white">
+            <div className="flex-1 relative min-h-0 w-full max-w-full overflow-hidden bg-white">
               {/* Pointer-capture shield during drag so iframe doesn't swallow mousemove */}
               {isDraggingSplit && <div className="absolute inset-0 z-20 cursor-col-resize" />}
 
@@ -839,7 +874,7 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                       );
                     } catch {}
                   }}
-                  className="w-full h-full min-h-[340px] border-0 bg-white"
+                  className="w-full max-w-full h-full border-0 bg-white block"
                 />
               )}
             </div>
@@ -867,18 +902,18 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
 
           {/* RIGHT PANE: Candidate Response Sheet */}
           <div
-            style={{ flexBasis: `${100 - leftPercent}%` }}
-            className={`flex flex-col flex-1 min-h-[340px] lg:min-h-0 select-text ${editorSurfaceClasses} ${
+            style={isDesktop ? { flexBasis: `${100 - leftPercent}%` } : undefined}
+            className={`w-full max-w-full min-w-0 flex-col lg:flex-1 lg:min-h-0 select-text ${editorSurfaceClasses} ${
               mobilePane === "prompt" ? "hidden lg:flex" : "flex"
             }`}
           >
             <div className="px-3.5 py-2 bg-[#F7F4EE] border-b border-[#E5DEC9] flex items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#1F242B] flex items-center gap-1.5">
-                <PenLine className="w-3.5 h-3.5 text-[#D97736]" />
-                Candidate Response Sheet
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#1F242B] flex items-center gap-1.5 truncate">
+                <PenLine className="w-3.5 h-3.5 text-[#D97736] shrink-0" />
+                <span className="truncate">Candidate Response Sheet</span>
               </span>
-              <span className="text-[10px] font-semibold text-[#5A626A]">
-                Free Writing · No Screen Lock
+              <span className="text-[10px] font-semibold text-[#3F7A5E] shrink-0">
+                Draft Auto-Saved
               </span>
             </div>
 
@@ -899,18 +934,18 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                     ? "Write your Task 2 essay here (aim for at least 250 words)..."
                     : "Write your Task 1 response here (aim for at least 150 words)..."
                 }
-                className={`flex-1 w-full min-h-[280px] rounded-xl border p-4 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-[#D97736]/40 focus:border-[#D97736] transition disabled:opacity-60 font-sans ${editorThemeClasses} ${editorFontSizeClass}`}
+                className={`flex-1 w-full max-w-full min-h-[260px] sm:min-h-[300px] rounded-xl border p-3.5 sm:p-4 leading-relaxed resize-y lg:resize-none focus:outline-none focus:ring-2 focus:ring-[#D97736]/40 focus:border-[#D97736] transition disabled:opacity-60 font-sans ${editorThemeClasses} ${editorFontSizeClass}`}
               />
             </div>
 
             {/* CDI Bottom Status Bar with Live Word Count */}
-            <div className="px-3.5 py-2 bg-zinc-100 dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+            <div className="px-3.5 py-2.5 bg-[#F7F4EE] border-t border-[#E5DEC9] flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
               <div className="flex items-center gap-2 font-mono">
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold transition ${
                     reachedTarget
-                      ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
-                      : "bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700"
+                      ? "bg-[#EEF5F0] text-[#3F7A5E] border border-[#C5DBCC]"
+                      : "bg-[#FFFFFF] text-[#1F242B] border border-[#E5DEC9]"
                   }`}
                 >
                   {reachedTarget && <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -918,8 +953,8 @@ export const HtmlTaskSplitView: React.FC<HtmlTaskSplitViewProps> = ({
                   <span className="font-normal opacity-75">/ {effectiveTargetWords}+</span>
                 </span>
               </div>
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Instant AI Feedback, Grammar &amp; Vocabulary upon submit
+              <span className="text-[11px] text-[#5A626A]">
+                Instant AI Feedback upon submit
               </span>
             </div>
           </div>
