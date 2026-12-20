@@ -155,6 +155,7 @@ export const getTeacherPracticeActivity = (params?: {
   group_id?: string;
   bucket?: string;
   student_id?: string;
+  test_id?: string;
   attempt_type?: "all" | "first_try" | "redo";
 }) =>
   api

@@ -131,6 +131,8 @@ export interface GroupStudentDetail {
   bio?: string | null;
   total_stars: number;
   total_lightning: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
   completed_assignments_count?: number;
   total_assignments_count?: number;
   overall_completion_percentage: number;
@@ -241,6 +243,8 @@ export interface PeerProfileOut {
   level?: string | null;
   total_stars: number;
   total_lightning: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
   total_assignments_completed: number;
   total_vocabulary_completed: number;
   weekly_badge?: string | null;
@@ -256,6 +260,8 @@ export interface StudentHistoryOut {
   group_name: string | null;
   total_stars: number;
   total_lightning: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
   total_assignments?: number;
   completed_assignments?: number;
   cycle_completed_tasks?: number;

@@ -704,6 +704,7 @@ async def get_teacher_practice_activity(
     group_id: str | None = Query(default=None),
     bucket: str | None = Query(default=None),
     student_id: str | None = Query(default=None),
+    test_id: str | None = Query(default=None),
     attempt_type: str = Query(default="all"),  # all | first_try | redo
     limit: int = Query(default=200, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
@@ -736,6 +737,12 @@ async def get_teacher_practice_activity(
     if student_id and student_id.strip():
         try:
             query = query.where(OptionalListeningAttempt.student_id == uuid.UUID(student_id.strip()))
+        except ValueError:
+            pass
+
+    if test_id and test_id.strip():
+        try:
+            query = query.where(OptionalListeningAttempt.test_id == uuid.UUID(test_id.strip()))
         except ValueError:
             pass
 

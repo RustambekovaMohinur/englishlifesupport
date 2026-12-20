@@ -49,6 +49,7 @@ export default function TeacherOptionalListeningStudioPage() {
   const [actGroupId, setActGroupId] = useState("");
   const [actBucket, setActBucket] = useState("all");
   const [actStudentId, setActStudentId] = useState("");
+  const [actTestId, setActTestId] = useState("");
   const [actAttemptType, setActAttemptType] = useState<"all" | "first_try" | "redo">("all");
   const [activity, setActivity] = useState<TeacherActivityItem[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(false);
@@ -78,6 +79,7 @@ export default function TeacherOptionalListeningStudioPage() {
         group_id: actGroupId || undefined,
         bucket: actBucket !== "all" ? actBucket : undefined,
         student_id: actStudentId || undefined,
+        test_id: actTestId || undefined,
         attempt_type: actAttemptType,
       });
       setActivity(res.items || []);
@@ -113,7 +115,7 @@ export default function TeacherOptionalListeningStudioPage() {
 
   useEffect(() => {
     if (tab === "activity") loadActivity();
-  }, [tab, actGroupId, actBucket, actStudentId, actAttemptType]);
+  }, [tab, actGroupId, actBucket, actStudentId, actTestId, actAttemptType]);
 
   useEffect(() => {
     if (tab === "leaderboard") loadLeaderboard();
@@ -380,11 +382,22 @@ export default function TeacherOptionalListeningStudioPage() {
                           key={t.id}
                           className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] p-3.5 flex items-start justify-between gap-2"
                         >
-                          <div className="min-w-0 space-y-1">
+                          <div className="min-w-0 space-y-1.5">
                             <p className="text-xs sm:text-sm font-bold text-[#1F242B] truncate">{t.title}</p>
                             <p className="text-[11px] text-[#5A626A]">
-                              {t.group_name} · {t.total_questions} Qs · {t.unique_students_completed || 0} completed
+                              {t.group_name} · {t.total_questions} Qs
                             </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActTestId(t.id);
+                                setActBucket("all");
+                                setTab("activity");
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F7A5E] hover:text-[#D97736] transition"
+                            >
+                              <span>{t.unique_students_completed || 0} students completed →</span>
+                            </button>
                           </div>
                           <button
                             type="button"
@@ -458,6 +471,16 @@ export default function TeacherOptionalListeningStudioPage() {
               <option value="first_try">1st Try Only</option>
               <option value="redo">Re-do Only</option>
             </select>
+
+            {actTestId && (
+              <button
+                type="button"
+                onClick={() => setActTestId("")}
+                className="min-h-[38px] px-3 rounded-xl bg-[#FDF1E8] border border-[#D97736]/40 text-xs font-bold text-[#BF6326] hover:bg-[#EFEAE0] transition"
+              >
+                Filtered: {tests.find((t) => t.id === actTestId)?.title || "Selected Test"} ✕
+              </button>
+            )}
           </div>
 
           {loadingActivity ? (

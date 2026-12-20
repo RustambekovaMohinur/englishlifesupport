@@ -684,6 +684,8 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
             wl_submitted = bool(wl_assign_items and all(sa_item.has_submission for sa_item in wl_assign_items))
             wl_best_score = None
 
+        from app.api.routes.practice_hub import get_active_nameplate
+        _np_sticker, _np_label, _ = get_active_nameplate(st_profile)
         student_details.append(
             GroupStudentDetail(
                 id=st_profile.id,
@@ -696,6 +698,8 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
                 bio=st_profile.bio,
                 total_stars=st_profile.total_stars,
                 total_lightning=getattr(st_profile, "total_lightning", 0),
+                active_nameplate_sticker=_np_sticker,
+                active_nameplate_label=_np_label,
                 completed_assignments_count=active_completed_count,
                 total_assignments_count=effective_total_tasks,
                 overall_completion_percentage=progress_pct,

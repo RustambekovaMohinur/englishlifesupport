@@ -214,6 +214,8 @@ class GroupStudentDetail(BaseModel):
     bio: str | None = None
     total_stars: int
     total_lightning: int = 0
+    active_nameplate_sticker: str | None = None
+    active_nameplate_label: str | None = None
     completed_assignments_count: int = 0
     total_assignments_count: int = 0
     overall_completion_percentage: int = 0

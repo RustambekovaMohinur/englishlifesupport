@@ -122,6 +122,12 @@ export function buildSandboxedWorksheetHtml(rawHtml: string, audioLockEnabled: b
       hasEnded = true;
       try { el.controls = false; } catch (e) {}
     });
+
+    el.addEventListener("error", function() {
+      try {
+        window.parent.postMessage({ type: "LMS_AUDIO_MEDIA_ERROR" }, "*");
+      } catch (e) {}
+    });
   }
 
   function scanAndReport() {
@@ -183,7 +189,8 @@ export const OptionalHtmlRunnerModal: React.FC<OptionalHtmlRunnerModalProps> = (
     mode: AudioLockMode;
     lockedCount: number;
     externalEmbeds: number;
-  }>({ mode: "no_audio", lockedCount: 0, externalEmbeds: 0 });
+    mediaError: boolean;
+  }>({ mode: "no_audio", lockedCount: 0, externalEmbeds: 0, mediaError: false });
   const [reloadTick, setReloadTick] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState<string>("");
   const [totalQuestions, setTotalQuestions] = useState<number>(test.total_questions || 10);
@@ -207,14 +214,18 @@ export const OptionalHtmlRunnerModal: React.FC<OptionalHtmlRunnerModalProps> = (
       const data = ev.data;
       if (!data || typeof data !== "object") return;
       if (data.type === "LMS_AUDIO_LOCK_STATUS") {
-        setAudioStatus({
+        setAudioStatus((prev) => ({
+          ...prev,
           mode:
             data.mode === "locked" || data.mode === "external_fallback"
               ? data.mode
               : "no_audio",
           lockedCount: Number(data.lockedCount) || 0,
           externalEmbeds: Number(data.externalEmbeds) || 0,
-        });
+        }));
+      }
+      if (data.type === "LMS_AUDIO_MEDIA_ERROR") {
+        setAudioStatus((prev) => ({ ...prev, mediaError: true }));
       }
       // If a custom interactive .html worksheet emits its checked score, prefill it cleanly
       if (
@@ -292,7 +303,22 @@ export const OptionalHtmlRunnerModal: React.FC<OptionalHtmlRunnerModalProps> = (
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Honest Exam-Audio Lock Status Badge */}
-          {audioStatus.mode === "locked" ? (
+          {audioStatus.mediaError ? (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>Audio metadata missing / failed to load</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAudioStatus((prev) => ({ ...prev, mediaError: false }));
+                  setReloadTick((n) => n + 1);
+                }}
+                className="underline ml-1"
+              >
+                Retry
+              </button>
+            </div>
+          ) : audioStatus.mode === "locked" ? (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF5F0] border border-[#C5DBCC] text-[#3F7A5E] text-[11px] font-bold">
               <Lock className="w-3 h-3 shrink-0" />
               <span>Exam Audio Locked ({audioStatus.lockedCount})</span>
