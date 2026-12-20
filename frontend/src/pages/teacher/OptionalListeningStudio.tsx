@@ -55,6 +55,9 @@ export default function TeacherOptionalListeningStudioPage() {
   const [rawAnswerKey, setRawAnswerKey] = useState("");
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioUrl, setAudioUrl] = useState("");
+  const [extractedAudioPath, setExtractedAudioPath] = useState<string | null>(null);
+  const [extractedAudioName, setExtractedAudioName] = useState<string | null>(null);
+  const [embeddedAudioBytes, setEmbeddedAudioBytes] = useState<number>(0);
   const [explanationVideoFile, setExplanationVideoFile] = useState<File | null>(null);
   const [explanationVideoUrl, setExplanationVideoUrl] = useState("");
   const [extracting, setExtracting] = useState(false);
@@ -157,15 +160,34 @@ export default function TeacherOptionalListeningStudioPage() {
 
       const draft = await aiImportPracticeTest(fd);
       if (draft.title && !title.trim()) setTitle(draft.title);
+      if (draft.skill_type === "reading" || draft.skill_type === "listening") {
+        setSkillType(draft.skill_type);
+      }
+      if (draft.instructions && !instructions.trim()) {
+        setInstructions(draft.instructions);
+      }
       setPassages(draft.passages || []);
       setQuestions(draft.questions || []);
       setAnswerKey(draft.answer_key || {});
       if (draft.questions?.length) setTotalQuestions(draft.questions.length);
+      if (draft.embedded_audio_detected) {
+        setExtractedAudioPath(draft.extracted_audio_path || null);
+        setExtractedAudioName(draft.extracted_audio_name || null);
+        setEmbeddedAudioBytes(draft.embedded_audio_size_bytes || 0);
+        if (draft.embedded_audio_url && !audioUrl.trim()) {
+          setAudioUrl(draft.embedded_audio_url);
+        }
+      } else {
+        setExtractedAudioPath(null);
+        setExtractedAudioName(null);
+        setEmbeddedAudioBytes(0);
+      }
       setAiWarnings(draft.warnings || []);
+      const audioNote = draft.embedded_audio_detected ? " + embedded audio preserved!" : "";
       toast.success(
         draft.ai_used
-          ? `AI extracted ${draft.questions.length} structured questions! Review & publish below.`
-          : `Parsed ${draft.questions.length} questions — review & edit below before publishing.`
+          ? `AI generated ${draft.questions.length} structured questions${audioNote} Review & publish below.`
+          : `Parsed ${draft.questions.length} questions${audioNote} Review & edit below before publishing.`
       );
     } catch (err: any) {
       toast.error(err?.response?.data?.detail ?? "AI extraction failed.");
@@ -226,6 +248,10 @@ export default function TeacherOptionalListeningStudioPage() {
       if (htmlFile) fd.append("file", htmlFile);
       else if (rawMaterial.trim() && questions.length === 0) fd.append("html_content", rawMaterial.trim());
       if (audioFile) fd.append("audio_file", audioFile);
+      else if (extractedAudioPath) {
+        fd.append("extracted_audio_path", extractedAudioPath);
+        if (extractedAudioName) fd.append("extracted_audio_name", extractedAudioName);
+      }
       if (audioUrl.trim()) fd.append("audio_url", audioUrl.trim());
       if (explanationVideoFile) fd.append("explanation_video_file", explanationVideoFile);
       if (explanationVideoUrl.trim()) fd.append("explanation_video_url", explanationVideoUrl.trim());
@@ -239,6 +265,9 @@ export default function TeacherOptionalListeningStudioPage() {
       setRawAnswerKey("");
       setAudioFile(null);
       setAudioUrl("");
+      setExtractedAudioPath(null);
+      setExtractedAudioName(null);
+      setEmbeddedAudioBytes(0);
       setExplanationVideoFile(null);
       setExplanationVideoUrl("");
       setPassages([]);
@@ -385,13 +414,13 @@ export default function TeacherOptionalListeningStudioPage() {
           {/* Step 1: Source Material + Authoritative Answer Key */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9]">
             <div className="space-y-2.5">
-              <label className="label">1. Source Worksheet (.html / .txt upload or paste text)</label>
+              <label className="label">1. Test File / Material (.html, .txt, .md, .pdf upload or paste text)</label>
               <label className="min-h-[42px] px-3.5 py-2 rounded-xl border border-dashed border-[#D97736]/50 bg-[#FFFFFF] hover:bg-[#FDF1E8] flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
                 <FileUp className="w-4 h-4 text-[#D97736]" />
-                <span className="truncate">{htmlFile ? htmlFile.name : "Upload .html / .htm / .txt file (optional)..."}</span>
+                <span className="truncate">{htmlFile ? htmlFile.name : "Upload .html / .txt / .md / .pdf test file..."}</span>
                 <input
                   type="file"
-                  accept=".html,.htm,.txt,text/html,text/plain"
+                  accept=".html,.htm,.txt,.md,.pdf,text/html,text/plain,text/markdown,application/pdf"
                   className="hidden"
                   onChange={(e) => setHtmlFile(e.target.files?.[0] || null)}
                 />
@@ -425,7 +454,7 @@ export default function TeacherOptionalListeningStudioPage() {
                   className="min-h-[38px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
                 >
                   {extracting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  <span>{extracting ? "Extracting..." : "Extract with AI"}</span>
+                  <span>{extracting ? "Generating..." : "Generate with AI"}</span>
                 </button>
               </div>
             </div>
@@ -437,7 +466,7 @@ export default function TeacherOptionalListeningStudioPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
                   <Music className="w-4 h-4 text-[#D97736]" />
-                  Listening Audio Track (Optional)
+                  Listening Audio Track (Optional Override)
                 </span>
                 <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3F7A5E] cursor-pointer">
                   <input
@@ -450,6 +479,13 @@ export default function TeacherOptionalListeningStudioPage() {
                   <span>Exam Audio Lock</span>
                 </label>
               </div>
+              {extractedAudioPath && !audioFile && (
+                <div className="px-3 py-2 rounded-lg bg-[#EEF5F0] border border-[#C5DBCC] text-[11px] font-bold text-[#3F7A5E] flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    ✓ Embedded HTML audio preserved ({(embeddedAudioBytes / (1024 * 1024)).toFixed(2)} MB) — no manual re-upload needed
+                  </span>
+                </div>
+              )}
               <label className="min-h-[38px] px-3 py-2 rounded-xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
                 <FileUp className="w-3.5 h-3.5 text-[#D97736]" />
                 <span className="truncate">{audioFile ? audioFile.name : "Upload audio (.mp3, .m4a, .wav, .ogg)..."}</span>

@@ -56,18 +56,106 @@ class AnswerKeyEntry(BaseModel):
 
 class ExtractedTestPayload(BaseModel):
     title: str = Field(default="", max_length=255)
+    skill_type: Literal["reading", "listening"] = Field(default="reading")
+    instructions: str = Field(default="", max_length=600)
     passages: list[PassageItem] = Field(default_factory=list)
     questions: list[QuestionItem] = Field(default_factory=list)
     answer_key: dict[str, AnswerKeyEntry] = Field(default_factory=dict)
+    embedded_audio_detected: bool = False
+    embedded_audio_mime: str | None = None
+    embedded_audio_size_bytes: int = 0
+    embedded_audio_url: str | None = None
+    extracted_audio_path: str | None = None
+    extracted_audio_name: str | None = None
     ai_used: bool = False
     warnings: list[str] = Field(default_factory=list)
 
 
-def strip_html_to_clean_text(raw: str) -> str:
-    """Safely extracts clean readable text from uploaded HTML without executing or exposing scripts."""
+def extract_embedded_audio_from_html(raw_html: str) -> tuple[bytes | None, str | None, str | None]:
+    """
+    Safely inspects an uploaded .html worksheet for embedded audio BEFORE stripping scripts/media:
+    1) Checks for inline base64 data URI: data:audio/<type>;base64,<payload>
+    2) Checks for external <audio src="https://..."> or <source src="https://...">
+    Returns (audio_bytes, mime_type, external_audio_url).
+    """
+    import base64
+
+    if not raw_html:
+        return None, None, None
+
+    # 1. Inline base64 audio data URI (handles <audio src>, <source src>, or JS string literals)
+    b64_match = re.search(
+        r"data:(audio/[a-zA-Z0-9.+-]+)(?:;[a-zA-Z0-9=._-]+)*;base64,([A-Za-z0-9+/=\s]{100,})",
+        raw_html,
+        flags=re.IGNORECASE,
+    )
+    if b64_match:
+        mime = b64_match.group(1).lower().strip()
+        b64_str = re.sub(r"\s+", "", b64_match.group(2))
+        try:
+            audio_bytes = base64.b64decode(b64_str, validate=False)
+            if audio_bytes and len(audio_bytes) >= 64:
+                return audio_bytes, mime, None
+        except Exception as exc:
+            logger.warning("Failed to decode embedded base64 audio: %s", type(exc).__name__)
+
+    # 2. External audio URL in <audio> or <source>
+    url_match = re.search(
+        r"<(?:audio|source)[^>]+src=[\"'](https?://[^\"']+)[\"']",
+        raw_html,
+        flags=re.IGNORECASE,
+    )
+    if url_match:
+        return None, None, url_match.group(1).strip()
+
+    return None, None, None
+
+
+def strip_base64_data_uris(raw: str) -> str:
+    """Strips heavy base64 data URIs ONLY from the text-extraction copy sent to AI."""
     if not raw:
         return ""
-    text = raw
+    return re.sub(
+        r"data:(?:audio|video|image|font|application)/[a-zA-Z0-9.+-]+(?:;[^,;\"'\s]+)*;base64,[A-Za-z0-9+/=\s]+",
+        "[EMBEDDED_MEDIA]",
+        raw,
+        flags=re.IGNORECASE,
+    )
+
+
+def extract_text_from_pdf_bytes(raw_bytes: bytes) -> str:
+    """Safely extracts plain text from an uploaded PDF file using pypdf."""
+    import io
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(raw_bytes))
+        pages = []
+        for page in reader.pages[:25]:
+            txt = (page.extract_text() or "").strip()
+            if txt:
+                pages.append(txt)
+        return "\n\n".join(pages).strip()
+    except Exception as exc:
+        logger.warning("PDF text extraction failed: %s", type(exc).__name__)
+        return ""
+
+
+def _detect_skill_type(clean_text: str, fallback: str) -> Literal["reading", "listening"]:
+    lower = (clean_text or "").lower()[:2500]
+    listen_hits = sum(1 for k in ("listening", "audio", "speaker", "recording", "part 1", "part 2", "part 3", "part 4", "section 1") if k in lower)
+    read_hits = sum(1 for k in ("reading passage", "passage 1", "passage 2", "paragraph a", "paragraph b", "true / false / not given", "yes / no / not given") if k in lower)
+    if listen_hits > read_hits:
+        return "listening"
+    if read_hits > listen_hits:
+        return "reading"
+    return "reading" if fallback == "reading" else "listening"
+
+
+def strip_html_to_clean_text(raw: str) -> str:
+    """Safely extracts clean readable text from uploaded HTML without executing scripts or sending base64 blobs."""
+    if not raw:
+        return ""
+    text = strip_base64_data_uris(raw)
     # Remove script, style, noscript blocks completely
     text = re.sub(r"<(script|style|noscript)[^>]*>[\s\S]*?</\1>", "\n", text, flags=re.IGNORECASE)
     # Replace input placeholders with visible blank markers so AI sees gap-fills
@@ -190,6 +278,12 @@ def _local_fallback_extract(
     questions: list[QuestionItem] = []
     passage_lines: list[str] = []
     default_part = "Passage 1" if skill_type == "reading" else bucket.replace("_", " ").title()
+    wl_match = re.search(
+        r"\b(ONE WORD AND/OR A NUMBER|ONE WORD ONLY|NO MORE THAN (?:TWO|THREE|ONE) WORDS?(?: AND/OR A NUMBER)?)\b",
+        clean_text,
+        flags=re.IGNORECASE,
+    )
+    detected_word_limit = wl_match.group(1).upper() if wl_match else ""
 
     for ln in lines:
         m = re.match(r"^(?:Q\s*)?(\d{1,2})\s*[\.\)\:]\s+(.+)$", ln)
@@ -216,6 +310,7 @@ def _local_fallback_extract(
                     type=q_type,
                     prompt=prompt_text,
                     options=options,
+                    word_limit=detected_word_limit if q_type == "gap_fill" else "",
                 )
             )
         else:
@@ -259,8 +354,16 @@ def _local_fallback_extract(
             )
         )
 
+    detected_skill = _detect_skill_type(clean_text, skill_type)
+    default_instructions = (
+        "Read the passage carefully and answer all questions. Use the highlighter and proof tags to mark evidence."
+        if detected_skill == "reading"
+        else "Listen carefully and complete all parts. Write NO MORE THAN TWO WORDS AND/OR A NUMBER where indicated."
+    )
     return ExtractedTestPayload(
         title=passage_lines[0][:100] if passage_lines else "",
+        skill_type=detected_skill,
+        instructions=default_instructions,
         passages=passages,
         questions=questions,
         answer_key=parsed_key,
@@ -298,6 +401,8 @@ Bucket: {bucket}
 Return EXACTLY this JSON object shape:
 {{
   "title": "Short clean test title",
+  "skill_type": "reading" | "listening",
+  "instructions": "Concise 1-sentence student instruction (e.g. Read the passage and answer Questions 1-13.)",
   "passages": [
     {{
       "id": "p_1",
@@ -410,8 +515,22 @@ Rules:
         if not questions:
             return _local_fallback_extract(clean_text, skill_type, bucket, parsed_key)
 
+        ai_skill_raw = str(ai_json.get("skill_type") or "").strip().lower()
+        resolved_skill: Literal["reading", "listening"] = (
+            ai_skill_raw if ai_skill_raw in ("reading", "listening") else _detect_skill_type(clean_text, skill_type)  # type: ignore[assignment]
+        )
+        resolved_instructions = str(ai_json.get("instructions") or "").strip()[:600]
+        if not resolved_instructions:
+            resolved_instructions = (
+                "Read the passage carefully and answer all questions."
+                if resolved_skill == "reading"
+                else "Listen carefully and complete each part."
+            )
+
         return ExtractedTestPayload(
             title=str(ai_json.get("title") or "")[:255],
+            skill_type=resolved_skill,
+            instructions=resolved_instructions,
             passages=passages,
             questions=questions,
             answer_key=merged_key,
@@ -446,6 +565,11 @@ def _normalize_answer(val: str, q_type: str = "gap_fill") -> str:
         m = re.match(r"^([a-z])(?:\s*[\.\)\:\-].*)?$", s)
         if m:
             return m.group(1)
+    else:
+        # IELTS Listening & Reading gap-fill conventions: hyphen/space equivalence & optional leading articles
+        s = s.replace("-", " ")
+        s = re.sub(r"\s+", " ", s).strip()
+        s = re.sub(r"^(?:a|an|the)\s+", "", s).strip()
     return s
 
 

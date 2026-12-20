@@ -37,9 +37,17 @@ export interface AnswerKeyEntry {
 
 export interface ExtractedTestDraft {
   title: string;
+  skill_type?: "reading" | "listening";
+  instructions?: string;
   passages: PracticePassage[];
   questions: PracticeQuestion[];
   answer_key: Record<string, AnswerKeyEntry>;
+  embedded_audio_detected?: boolean;
+  embedded_audio_mime?: string | null;
+  embedded_audio_size_bytes?: number;
+  embedded_audio_url?: string | null;
+  extracted_audio_path?: string | null;
+  extracted_audio_name?: string | null;
   ai_used: boolean;
   warnings: string[];
 }
@@ -207,7 +215,7 @@ export const aiImportPracticeTest = (formData: FormData) =>
   api
     .post<ExtractedTestDraft>("/practice-hub/ai-import", formData, {
       headers: { "Content-Type": "multipart/form-data" },
-      timeout: 60000,
+      timeout: 120000,
     })
     .then((r) => r.data);
 

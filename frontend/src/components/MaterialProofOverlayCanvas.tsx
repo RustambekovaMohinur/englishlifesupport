@@ -123,7 +123,7 @@ export const MaterialProofOverlayCanvas = forwardRef<
         const srcCanvas = canvasRef.current;
         const rawW = Math.max(800, srcCanvas?.width || 1000);
         const rawH = Math.max(600, srcCanvas?.height || 800);
-        const scale = rawW > 1400 ? 1400 / rawW : 1;
+        const scale = rawW > 1280 ? 1280 / rawW : 1;
         const outW = Math.round(rawW * scale);
         const outH = Math.round(rawH * scale);
         const off = document.createElement("canvas");
@@ -196,7 +196,7 @@ export const MaterialProofOverlayCanvas = forwardRef<
               resolve(new File([blob], `${base}_proof_markings.jpg`, { type: "image/jpeg" }));
             },
             "image/jpeg",
-            0.88
+            0.72
           );
         });
       },

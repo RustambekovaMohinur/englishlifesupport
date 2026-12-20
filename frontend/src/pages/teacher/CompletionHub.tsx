@@ -20,8 +20,10 @@ import {
   X,
   Eye,
   ListChecks,
+  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { aiImportPracticeTest } from "@/services/practiceHubService";
 import {
   listGroups,
   getGroupDetail,
@@ -126,6 +128,9 @@ export default function TeacherCompletionHubPage({
     return toLocalDateTimeInput(d);
   });
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [aiSourceFile, setAiSourceFile] = useState<File | null>(null);
+  const [aiAnswerKeyInput, setAiAnswerKeyInput] = useState("");
+  const [aiGenerating, setAiGenerating] = useState(false);
   const [worksheetImages, setWorksheetImages] = useState<File[]>([]);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const [lrQuestionsText, setLrQuestionsText] = useState("");
@@ -137,6 +142,69 @@ export default function TeacherCompletionHubPage({
   const [lrVideoLink, setLrVideoLink] = useState("");
   const [lrVideoFile, setLrVideoFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
+
+  const handleGenerateWithAI = async () => {
+    if (!aiSourceFile && !newInstructions.trim() && !aiAnswerKeyInput.trim()) {
+      toast.error("Attach a test file (.html, .txt, .md, .pdf) or paste text first.");
+      return;
+    }
+    setAiGenerating(true);
+    try {
+      const fd = new FormData();
+      fd.append("skill_type", taskCategory === "listening" ? "listening" : "reading");
+      fd.append("bucket", "part_1");
+      if (aiSourceFile) fd.append("file", aiSourceFile);
+      if (newInstructions.trim()) fd.append("raw_material", newInstructions.trim());
+      if (aiAnswerKeyInput.trim()) fd.append("raw_answer_key", aiAnswerKeyInput.trim());
+
+      const draft = await aiImportPracticeTest(fd);
+      if (draft.title) setNewTitle(draft.title);
+      if (draft.skill_type === "reading" || draft.skill_type === "listening") {
+        setTaskCategory(draft.skill_type);
+      }
+      const passageText = (draft.passages || [])
+        .map((p) => `${p.title ? `${p.title}\n\n` : ""}${p.content}`)
+        .filter(Boolean)
+        .join("\n\n");
+      if (passageText) {
+        setNewInstructions(
+          draft.instructions ? `${draft.instructions}\n\n${passageText}` : passageText
+        );
+      } else if (draft.instructions) {
+        setNewInstructions(draft.instructions);
+      }
+      if (draft.questions && draft.questions.length > 0) {
+        const nextRows = draft.questions.map((q) => {
+          const k = draft.answer_key?.[String(q.number)];
+          const ans = k?.accepted?.join(" / ") || "";
+          const qType: "short" | "tfng" | "ynng" | "mcq" =
+            q.type === "tfng"
+              ? "tfng"
+              : q.type === "ynng"
+                ? "ynng"
+                : q.type === "mcq"
+                  ? "mcq"
+                  : "short";
+          return {
+            id: q.id || `q_${q.number}`,
+            qType,
+            prompt: q.prompt,
+            answer: ans,
+          };
+        });
+        syncBuilderToText(nextRows);
+      }
+      toast.success(
+        `Generated ${draft.questions?.length || 0} structured questions${
+          draft.embedded_audio_detected ? " + embedded audio detected!" : "!"
+        } Review and click Publish.`
+      );
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail ?? "AI generation failed.");
+    } finally {
+      setAiGenerating(false);
+    }
+  };
 
   // Sync Quick Question Builder rows -> lrQuestionsText ("Question | Answer" per line)
   const syncBuilderToText = (
@@ -1004,6 +1072,58 @@ export default function TeacherCompletionHubPage({
                     />
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* DEDICATED TEST FILE / MATERIAL DROPZONE + ONE-CLICK GENERATE WITH AI */}
+            {activeSection === "listening-reading" && (
+              <div className="rounded-xl border border-[#D97736]/40 bg-[#FDF1E8]/60 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#D97736]" />
+                    <span className="text-xs font-bold text-[#1F242B]">
+                      Test File / Material (.html, .txt, .md, .pdf) — Auto-Fill with AI
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={aiGenerating}
+                    onClick={handleGenerateWithAI}
+                    className="min-h-[38px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                  >
+                    {aiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    <span>{aiGenerating ? "Generating..." : "Generate with AI"}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <label className="min-h-[46px] px-4 py-2.5 rounded-xl border border-dashed border-[#D97736]/60 bg-[#FFFFFF] hover:bg-[#F7F4EE] flex items-center justify-between gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <FileUp className="w-4 h-4 text-[#D97736] shrink-0" />
+                      <span className="truncate">
+                        {aiSourceFile
+                          ? aiSourceFile.name
+                          : "Drop or choose .html / .txt / .md / .pdf test file..."}
+                      </span>
+                    </span>
+                    <input
+                      type="file"
+                      accept=".html,.htm,.txt,.md,.pdf,text/html,text/plain,text/markdown,application/pdf"
+                      className="hidden"
+                      onChange={(e) => setAiSourceFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={aiAnswerKeyInput}
+                    onChange={(e) => setAiAnswerKeyInput(e.target.value)}
+                    placeholder="Optional Answer Key (e.g. 1. diesel | Para A; 2. TRUE; 3. NOT GIVEN)"
+                    className="input text-xs font-mono bg-[#FFFFFF]"
+                  />
+                </div>
+                <p className="text-[11px] text-[#5A626A]">
+                  Click <strong>Generate with AI</strong> to auto-fill Title, Reading/Listening type, Instructions/Passage, Questions, and Answer Key below (audio stays optional).
+                </p>
               </div>
             )}
 

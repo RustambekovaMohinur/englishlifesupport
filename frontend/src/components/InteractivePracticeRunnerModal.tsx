@@ -20,6 +20,8 @@ import {
   Video,
   ExternalLink,
   Play,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -73,6 +75,9 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
   const [nightMode, setNightMode] = useState(false);
   const [fontScale, setFontScale] = useState<FontScale>("base");
   const [activePassageIdx, setActivePassageIdx] = useState(0);
+  const [examStarted, setExamStarted] = useState<boolean>(
+    isReading || initialViewMode === "review"
+  );
   const [activePartFilter, setActivePartFilter] = useState<string>("all");
   const [highlightMode, setHighlightMode] = useState(false);
   const [highlightCount, setHighlightCount] = useState(0);
@@ -127,16 +132,24 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
     return seen;
   }, [questions]);
 
+  useEffect(() => {
+    if (!isReading && parts.length > 1 && activePartFilter === "all") {
+      setActivePartFilter(parts[0]);
+    }
+  }, [isReading, parts, activePartFilter]);
+
+  const currentPartIndex = parts.indexOf(activePartFilter);
+
   const visibleQuestions = useMemo(() => {
     if (activePartFilter === "all") return questions;
     return questions.filter((q) => q.part === activePartFilter);
   }, [questions, activePartFilter]);
 
   useEffect(() => {
-    if (review) return;
+    if (review || !examStarted) return;
     const timer = window.setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(timer);
-  }, [review]);
+  }, [review, examStarted]);
 
   // Strict Exam Audio Lock listeners on HTML5 <audio>
   useEffect(() => {
@@ -289,11 +302,21 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
     setBookmarks({});
     setOpenBookmarkQ(null);
     setElapsedSeconds(0);
+    setExamStarted(isReading);
     setAudioStarted(false);
     setAudioEnded(false);
     maxAudioReachedRef.current = 0;
     idempotencyKeyRef.current = `struct_${test.id}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     handleClearHighlights();
+  };
+
+  const handleStartListeningExam = () => {
+    setExamStarted(true);
+    window.setTimeout(() => {
+      if (audioRef.current) {
+        audioRef.current.play().catch(() => {});
+      }
+    }, 60);
   };
 
   const formattedTime = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(
@@ -608,6 +631,56 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
         </div>
       ) : (
         <>
+          {/* PRE-START EXAM HEADER CARD FOR LISTENING TESTS */}
+          {!isReading && !examStarted ? (
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-8 flex items-center justify-center">
+              <div className={`max-w-xl w-full rounded-2xl border p-6 sm:p-8 space-y-5 shadow-sm ${bgCard}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-full bg-[#D97736] text-white text-xs font-extrabold uppercase tracking-wider inline-flex items-center gap-1.5">
+                    <Headphones className="w-3.5 h-3.5" />
+                    IELTS Listening Exam
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-full border text-xs font-bold ${bgSubtle}`}>
+                    {parts.length || 1} Part{(parts.length || 1) === 1 ? "" : "s"} · {questions.length || test.total_questions} Questions
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="text-xl sm:text-2xl font-extrabold">{test.title}</h3>
+                  <p className={`text-xs sm:text-sm leading-relaxed ${textMuted}`}>
+                    {test.instructions ||
+                      "Listen carefully and answer all questions. Once started, exam audio plays continuously without pausing, scrubbing, or replaying."}
+                  </p>
+                </div>
+
+                {test.audio_lock_enabled && (
+                  <div className="rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] px-4 py-3 text-xs font-semibold text-[#3F7A5E] flex items-center gap-2">
+                    <Lock className="w-4 h-4 shrink-0" />
+                    <span>Strict Exam Audio Lock enabled — audio cannot be paused, skipped, or replayed once started.</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className={`min-h-[44px] px-4 rounded-xl border text-xs font-bold ${bgSubtle}`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStartListeningExam}
+                    className="min-h-[44px] px-6 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm transition"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Start test</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+          <>
           {/* ACTIVE TEST RUNNER */}
           {/* Listening Exam Audio Bar (when Listening / audio present) */}
           {!isReading && resolvedAudioSrc && (
@@ -765,10 +838,34 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
                       )}
 
                       <div className="flex items-start justify-between gap-2">
-                        <p className={`font-semibold ${fontSizeClass}`}>
-                          <span className="font-mono font-extrabold text-[#D97736] mr-2">Q{q.number}.</span>
-                          {q.prompt}
-                        </p>
+                        {q.type === "gap_fill" && /\[?_{3,}\]?/.test(q.prompt) ? (
+                          <div className={`font-semibold flex-1 flex flex-wrap items-center gap-1.5 leading-loose ${fontSizeClass}`}>
+                            <span className="font-mono font-extrabold text-[#D97736]">Q{q.number}.</span>
+                            {(() => {
+                              const [before, after] = q.prompt.split(/\[?_{3,}\]?/, 2);
+                              return (
+                                <>
+                                  {before && <span>{before}</span>}
+                                  <input
+                                    type="text"
+                                    value={val}
+                                    onChange={(e) =>
+                                      setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                    }
+                                    placeholder={`Answer ${q.number}`}
+                                    className={`inline-block w-44 sm:w-52 min-h-[36px] px-3 py-1 rounded-lg border-2 border-[#D97736]/60 text-sm font-mono font-bold focus:outline-none focus:border-[#D97736] ${bgSubtle}`}
+                                  />
+                                  {after && <span>{after}</span>}
+                                </>
+                              );
+                            })()}
+                          </div>
+                        ) : (
+                          <p className={`font-semibold ${fontSizeClass}`}>
+                            <span className="font-mono font-extrabold text-[#D97736] mr-2">Q{q.number}.</span>
+                            {q.prompt}
+                          </p>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -800,7 +897,7 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
 
                       {/* Input by Question Type */}
                       {q.type === "tfng" || q.type === "ynng" || (q.type === "mcq" && q.options.length > 0) ? (
-                        <div className="flex flex-wrap gap-2 pt-1">
+                        <div className="space-y-1.5 pt-1">
                           {(q.options.length > 0
                             ? q.options
                             : q.type === "tfng"
@@ -815,13 +912,20 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
                                 key={opt}
                                 type="button"
                                 onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt }))}
-                                className={`min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-bold transition ${
+                                className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border text-left text-xs sm:text-sm font-semibold inline-flex items-center gap-2.5 transition ${
                                   selected
-                                    ? "bg-[#D97736] text-white border-[#D97736]"
+                                    ? "bg-[#FDF1E8] text-[#1F242B] border-[#D97736] ring-1 ring-[#D97736]"
                                     : `${bgSubtle} hover:border-[#D97736]`
                                 }`}
                               >
-                                {opt}
+                                <span
+                                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                    selected ? "border-[#D97736]" : "border-[#9CA3AF]"
+                                  }`}
+                                >
+                                  {selected && <span className="w-2 h-2 rounded-full bg-[#D97736]" />}
+                                </span>
+                                <span>{opt}</span>
                               </button>
                             );
                           })}
@@ -839,7 +943,7 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
                             </option>
                           ))}
                         </select>
-                      ) : (
+                      ) : q.type === "gap_fill" && /\[?_{3,}\]?/.test(q.prompt) ? null : (
                         <input
                           type="text"
                           value={val}
@@ -880,44 +984,92 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
                     </div>
                   );
                 })}
+
+                {/* Previous Part / Next Part Navigation for Multi-Part Tests */}
+                {parts.length > 1 && currentPartIndex !== -1 && (
+                  <div className="flex items-center justify-between gap-3 pt-2">
+                    <button
+                      type="button"
+                      disabled={currentPartIndex <= 0}
+                      onClick={() => setActivePartFilter(parts[currentPartIndex - 1])}
+                      className={`min-h-[40px] px-4 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 ${bgCard}`}
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Previous Part</span>
+                    </button>
+                    <span className={`text-xs font-bold ${textMuted}`}>
+                      {parts[currentPartIndex]} ({currentPartIndex + 1} / {parts.length})
+                    </span>
+                    <button
+                      type="button"
+                      disabled={currentPartIndex >= parts.length - 1}
+                      onClick={() => setActivePartFilter(parts[currentPartIndex + 1])}
+                      className={`min-h-[40px] px-4 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 ${bgCard}`}
+                    >
+                      <span>Next Part</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* BOTTOM 1..N QUESTION NAVIGATOR & SUBMIT BAR */}
+          {/* BOTTOM PART 1..4 / 1..N QUESTION NAVIGATOR & SUBMIT BAR */}
           <div className={`px-3 sm:px-5 py-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 ${bgHeader}`}>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              <span className={`text-[11px] font-bold mr-1 shrink-0 ${textMuted}`}>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+              <span className={`text-[11px] font-bold shrink-0 ${textMuted}`}>
                 {answeredCount}/{questions.length}
               </span>
-              {questions.map((q) => {
-                const isDone = Boolean((answers[q.id] || "").trim());
-                const isFlagged = bookmarks[q.id] !== undefined;
-                const isCurrent = activeQId === q.id;
+              {(parts.length > 1 ? parts : ["__single__"]).map((partName) => {
+                const groupQs =
+                  partName === "__single__"
+                    ? questions
+                    : questions.filter((q) => q.part === partName);
                 return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => {
-                      setActivePartFilter("all");
-                      setActiveQId(q.id);
-                      window.setTimeout(() => {
-                        document
-                          .getElementById(`runner-q-${q.number}`)
-                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      }, 30);
-                    }}
-                    className={`min-w-[32px] h-[32px] px-1.5 rounded-lg text-xs font-mono font-bold border shrink-0 transition ${
-                      isDone
-                        ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
-                        : bgCard
-                    } ${isFlagged ? "ring-2 ring-[#D97736]" : ""} ${
-                      isCurrent ? "scale-105 border-[#D97736]" : ""
-                    }`}
-                    title={`Question ${q.number}${isFlagged ? " (Tagged)" : ""}`}
-                  >
-                    {q.number}
-                  </button>
+                  <div key={partName} className="inline-flex items-center gap-1 shrink-0">
+                    {partName !== "__single__" && (
+                      <button
+                        type="button"
+                        onClick={() => setActivePartFilter(partName)}
+                        className={`px-2 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider mr-0.5 ${
+                          activePartFilter === partName
+                            ? "bg-[#D97736] text-white"
+                            : `${bgCard} ${textMuted}`
+                        }`}
+                      >
+                        {partName}
+                      </button>
+                    )}
+                    {groupQs.map((q) => {
+                      const isDone = Boolean((answers[q.id] || "").trim());
+                      const isFlagged = bookmarks[q.id] !== undefined;
+                      const isCurrent = activeQId === q.id;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => {
+                            if (parts.length > 1) setActivePartFilter(q.part);
+                            setActiveQId(q.id);
+                            window.setTimeout(() => {
+                              document
+                                .getElementById(`runner-q-${q.number}`)
+                                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }, 40);
+                          }}
+                          className={`min-w-[30px] h-[30px] px-1.5 rounded-lg text-xs font-mono font-bold border shrink-0 transition ${
+                            isDone ? "bg-[#3F7A5E] text-white border-[#3F7A5E]" : bgCard
+                          } ${isFlagged ? "ring-2 ring-[#D97736]" : ""} ${
+                            isCurrent ? "scale-105 border-[#D97736]" : ""
+                          }`}
+                          title={`Question ${q.number}${isFlagged ? " (Tagged)" : ""}`}
+                        >
+                          {q.number}
+                        </button>
+                      );
+                    })}
+                  </div>
                 );
               })}
             </div>
@@ -929,9 +1081,11 @@ export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerM
               className="min-h-[42px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 transition"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-              <span>{submitting ? "Grading & Analyzing..." : "Submit Test"}</span>
+              <span>{submitting ? "Grading & Analyzing..." : "Submit test"}</span>
             </button>
           </div>
+          </>
+          )}
         </>
       )}
     </div>

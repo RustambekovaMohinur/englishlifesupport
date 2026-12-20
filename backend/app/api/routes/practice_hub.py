@@ -28,13 +28,17 @@ from app.services.practice_test_ai import (
     PassageItem,
     QuestionItem,
     analyze_missed_questions_ai,
+    extract_embedded_audio_from_html,
     extract_structured_test_from_material,
+    extract_text_from_pdf_bytes,
     grade_answers_deterministically,
     parse_raw_answer_key,
+    strip_base64_data_uris,
     strip_html_to_clean_text,
 )
 from app.utils.datetimes import ensure_utc, utcnow
 from app.utils.files import (
+    _compress_audio_file,
     _compress_video_file,
     get_upload_root,
     resolve_submission_file_async,
@@ -352,6 +356,24 @@ def _sanitize_questions_for_student(raw_questions: list[dict[str, Any]]) -> list
     return cleaned
 
 
+MAX_PRACTICE_HTML_BYTES = 30 * 1024 * 1024  # 30 MB for real IELTS .html files with embedded audio
+
+
+def _audio_ext_for_mime(mime: str | None) -> str:
+    m = (mime or "").lower()
+    if "mpeg" in m or "mp3" in m:
+        return ".mp3"
+    if "wav" in m:
+        return ".wav"
+    if "ogg" in m:
+        return ".ogg"
+    if "webm" in m:
+        return ".webm"
+    if "mp4" in m or "m4a" in m or "aac" in m:
+        return ".m4a"
+    return ".mp3"
+
+
 @router.post("/ai-import", dependencies=[Depends(require_teacher)])
 async def ai_import_practice_test(
     skill_type: str = Form(default="reading"),
@@ -359,24 +381,35 @@ async def ai_import_practice_test(
     raw_material: str = Form(default=""),
     raw_answer_key: str = Form(default=""),
     file: UploadFile | None = File(default=None),
+    db: AsyncSession = Depends(get_db),
 ):
     """
-    Teacher AI-Assisted Importer:
-    Uploads .html / .txt worksheet or pasted text + optional authoritative answer key,
-    extracts strictly validated structured passages, questions, and answer key for human review.
+    Teacher AI-Assisted IELTS Importer:
+    - Accepts up to 30 MB .html / .txt / .md / .pdf files (supports real IELTS .html files with embedded audio).
+    - Preserves & extracts embedded <audio> (base64 or external URL) as the test's default audio source
+      while stripping heavy base64 blobs ONLY from the text copy sent to Gemini.
     """
+    await ensure_practice_hub_schema(db)
     norm_skill = "reading" if (skill_type or "").strip().lower() == "reading" else "listening"
     norm_bucket = _normalize_bucket(bucket)
 
     material_text = (raw_material or "").strip()
+    source_filename = (file.filename if file and file.filename else "worksheet.html")
     if file is not None and file.filename:
         raw_bytes = await file.read()
-        if len(raw_bytes) > 5 * 1024 * 1024:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds 5 MB limit")
-        try:
-            material_text = raw_bytes.decode("utf-8")
-        except UnicodeDecodeError:
-            material_text = raw_bytes.decode("latin-1", errors="replace")
+        if len(raw_bytes) > MAX_PRACTICE_HTML_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Uploaded file exceeds 30 MB limit",
+            )
+        ext = Path(file.filename).suffix.lower()
+        if ext == ".pdf" or (file.content_type or "").lower() == "application/pdf":
+            material_text = extract_text_from_pdf_bytes(raw_bytes)
+        else:
+            try:
+                material_text = raw_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                material_text = raw_bytes.decode("latin-1", errors="replace")
 
     if not material_text and not (raw_answer_key or "").strip():
         raise HTTPException(
@@ -384,12 +417,41 @@ async def ai_import_practice_test(
             detail="Please upload a file, paste worksheet material, or provide an answer key.",
         )
 
+    # Extract & preserve embedded audio BEFORE stripping HTML for Gemini
+    emb_bytes, emb_mime, emb_url = extract_embedded_audio_from_html(material_text)
+    extracted_audio_path: str | None = None
+    extracted_audio_name: str | None = None
+    if emb_bytes:
+        aud_dir = get_upload_root() / "practice_hub" / "audio"
+        aud_dir.mkdir(parents=True, exist_ok=True)
+        aud_ext = _audio_ext_for_mime(emb_mime)
+        raw_aud_dest = aud_dir / f"{uuid.uuid4().hex}_raw{aud_ext}"
+        raw_aud_dest.write_bytes(emb_bytes)
+        final_aud, final_aud_name, final_aud_ct, _ = await _compress_audio_file(
+            raw_aud_dest, aud_dir, f"{Path(source_filename).stem}_audio{aud_ext}", emb_mime or "audio/mpeg"
+        )
+        extracted_audio_path = str(final_aud.relative_to(get_upload_root())).replace("\\", "/")
+        extracted_audio_name = final_aud_name
+        final_aud_bytes = final_aud.read_bytes()
+        emb_bytes = final_aud_bytes
+        emb_mime = final_aud_ct
+        await save_file_blob(db, extracted_audio_path, final_aud_bytes, final_aud_ct, extracted_audio_name)
+
     extracted = await extract_structured_test_from_material(
         material_text,
-        skill_type=norm_skill,
+        skill_type="listening" if (emb_bytes or emb_url) else norm_skill,
         bucket=norm_bucket,
         raw_answer_key=raw_answer_key or "",
     )
+    if emb_bytes or emb_url:
+        extracted.skill_type = "listening"
+        extracted.embedded_audio_detected = True
+        extracted.embedded_audio_mime = emb_mime
+        extracted.embedded_audio_size_bytes = len(emb_bytes) if emb_bytes else 0
+        extracted.embedded_audio_url = emb_url
+        extracted.extracted_audio_path = extracted_audio_path
+        extracted.extracted_audio_name = extracted_audio_name
+
     return extracted.model_dump()
 
 
@@ -740,6 +802,8 @@ async def create_optional_test(
     answer_key_json: str | None = Form(default=None),
     raw_answer_key: str | None = Form(default=None),
     audio_url: str | None = Form(default=None),
+    extracted_audio_path: str | None = Form(default=None),
+    extracted_audio_name: str | None = Form(default=None),
     explanation_video_url: str | None = Form(default=None),
     file: UploadFile | None = File(default=None),
     audio_file: UploadFile | None = File(default=None),
@@ -761,8 +825,8 @@ async def create_optional_test(
     if file is not None and file.filename:
         orig_name = file.filename
         raw_bytes = await file.read()
-        if len(raw_bytes) > 5 * 1024 * 1024:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds 5 MB limit")
+        if len(raw_bytes) > MAX_PRACTICE_HTML_BYTES:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds 30 MB limit")
         try:
             resolved_html = raw_bytes.decode("utf-8")
         except UnicodeDecodeError:
@@ -800,21 +864,45 @@ async def create_optional_test(
             detail="Please provide structured questions/passages or upload worksheet material.",
         )
 
-    # Save optional uploaded audio file to storage (B2 + DB fallback)
+    # Save optional uploaded audio file to storage (override), OR preserve extracted/embedded HTML audio automatically
     saved_audio_path: str | None = None
     saved_audio_name: str | None = None
+    resolved_audio_url: str | None = (audio_url or "").strip() or None
+
     if audio_file is not None and audio_file.filename:
         aud_dir = get_upload_root() / "practice_hub" / "audio"
         aud_dir.mkdir(parents=True, exist_ok=True)
         aud_ext = Path(audio_file.filename).suffix.lower() or ".mp3"
-        aud_dest = aud_dir / f"{uuid.uuid4().hex}{aud_ext}"
+        raw_aud_dest = aud_dir / f"{uuid.uuid4().hex}_raw{aud_ext}"
         aud_bytes = await audio_file.read()
         if len(aud_bytes) > 60 * 1024 * 1024:
             raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Audio exceeds 60MB limit")
-        aud_dest.write_bytes(aud_bytes)
-        saved_audio_path = str(aud_dest.relative_to(get_upload_root())).replace("\\", "/")
-        saved_audio_name = Path(audio_file.filename).name
-        await save_file_blob(db, saved_audio_path, aud_bytes, audio_file.content_type or "audio/mpeg", saved_audio_name)
+        raw_aud_dest.write_bytes(aud_bytes)
+        final_aud, final_aud_name, final_aud_ct, _ = await _compress_audio_file(
+            raw_aud_dest, aud_dir, Path(audio_file.filename).name, audio_file.content_type or "audio/mpeg"
+        )
+        saved_audio_path = str(final_aud.relative_to(get_upload_root())).replace("\\", "/")
+        saved_audio_name = final_aud_name
+        await save_file_blob(db, saved_audio_path, final_aud.read_bytes(), final_aud_ct, saved_audio_name)
+    elif extracted_audio_path and extracted_audio_path.strip().startswith("practice_hub/audio/"):
+        saved_audio_path = extracted_audio_path.strip()
+        saved_audio_name = (extracted_audio_name or "embedded_audio.mp3").strip()
+    elif not resolved_audio_url and resolved_html:
+        emb_bytes, emb_mime, emb_url = extract_embedded_audio_from_html(resolved_html)
+        if emb_bytes:
+            aud_dir = get_upload_root() / "practice_hub" / "audio"
+            aud_dir.mkdir(parents=True, exist_ok=True)
+            aud_ext = _audio_ext_for_mime(emb_mime)
+            raw_aud_dest = aud_dir / f"{uuid.uuid4().hex}_raw{aud_ext}"
+            raw_aud_dest.write_bytes(emb_bytes)
+            final_aud, final_aud_name, final_aud_ct, _ = await _compress_audio_file(
+                raw_aud_dest, aud_dir, f"{Path(orig_name or 'listening').stem}_audio{aud_ext}", emb_mime or "audio/mpeg"
+            )
+            saved_audio_path = str(final_aud.relative_to(get_upload_root())).replace("\\", "/")
+            saved_audio_name = final_aud_name
+            await save_file_blob(db, saved_audio_path, final_aud.read_bytes(), final_aud_ct, saved_audio_name)
+        elif emb_url:
+            resolved_audio_url = emb_url
 
     # Save optional uploaded explanation video (compressed via ffmpeg before B2/DB save)
     saved_video_path: str | None = None
@@ -843,6 +931,20 @@ async def create_optional_test(
         except ValueError:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid group_id")
 
+    # Persist raw .html material to disk/B2 storage (NEVER store multi-MB base64/HTML in PostgreSQL)
+    db_html_content = ""
+    if resolved_html:
+        html_dir = get_upload_root() / "practice_hub" / "html"
+        html_dir.mkdir(parents=True, exist_ok=True)
+        html_dest = html_dir / f"{uuid.uuid4().hex}.html"
+        html_raw_bytes = resolved_html.encode("utf-8", errors="ignore")
+        html_dest.write_bytes(html_raw_bytes)
+        html_rel_path = str(html_dest.relative_to(get_upload_root())).replace("\\", "/")
+        await save_file_blob(db, html_rel_path, html_raw_bytes, "text/html; charset=utf-8", orig_name or "worksheet.html")
+        if not validated_questions and not validated_passages:
+            # Store only compact base64-stripped text fallback when no structured JSON was provided
+            db_html_content = strip_base64_data_uris(resolved_html)[:8000]
+
     resolved_total_q = len(validated_questions) if validated_questions else max(1, min(200, int(total_questions or 10)))
 
     test = OptionalListeningTest(
@@ -851,7 +953,7 @@ async def create_optional_test(
         skill_type=norm_skill,
         group_id=parsed_gid,
         instructions=(instructions or "").strip(),
-        html_content=resolved_html,
+        html_content=db_html_content,
         file_original_name=orig_name or f"{norm_bucket}_structured.json",
         total_questions=resolved_total_q,
         audio_lock_enabled=bool(audio_lock_enabled),
@@ -860,7 +962,7 @@ async def create_optional_test(
         answer_key_json=json.dumps(validated_key, ensure_ascii=False) if validated_key else None,
         audio_file_path=saved_audio_path,
         audio_file_name=saved_audio_name,
-        audio_url=(audio_url or "").strip() or None,
+        audio_url=resolved_audio_url,
         explanation_video_path=saved_video_path,
         explanation_video_name=saved_video_name,
         explanation_video_url=(explanation_video_url or "").strip() or None,
