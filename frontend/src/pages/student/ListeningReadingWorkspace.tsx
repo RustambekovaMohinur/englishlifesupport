@@ -236,29 +236,6 @@ export default function StudentListeningReadingWorkspacePage() {
     [assignment]
   );
 
-  const isHtmlAttachment = Boolean(
-    assignment?.file_url && /\.(html?)$/i.test(assignment.file_original_name || assignment.file_url || "")
-  );
-  const isPdfAttachment = Boolean(
-    assignment?.file_url && /\.pdf(\?.*)?$/i.test(assignment.file_original_name || assignment.file_url || "")
-  );
-  const isAudioAttachment = Boolean(
-    assignment?.file_url &&
-      !isHtmlAttachment &&
-      !isPdfAttachment &&
-      (parsed?.skill === "listening" ||
-        /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(assignment.file_original_name || ""))
-  );
-  const isImageAttachment = Boolean(
-    assignment?.file_url &&
-      !isHtmlAttachment &&
-      !isPdfAttachment &&
-      !isAudioAttachment &&
-      /\.(jpe?g|jfif|png|webp|gif|bmp|heic|heif|avif)(\?.*)?$/i.test(
-        assignment.file_original_name || assignment.file_url || ""
-      )
-  );
-
   const embeddedHtmlFallback = useMemo(() => {
     const raw = (assignment?.description || "").trim();
     if (!raw.startsWith("[") && !raw.startsWith("{")) return null;
@@ -277,15 +254,55 @@ export default function StudentListeningReadingWorkspacePage() {
     return null;
   }, [assignment?.description]);
 
+  const rawPassageIsHtml = Boolean(
+    parsed?.passage && /^\s*(<!doctype\s+html|<html[\s>])/i.test(parsed.passage)
+  );
+
+  const isHtmlAttachment = Boolean(
+    embeddedHtmlFallback ||
+      htmlPassageContent ||
+      rawPassageIsHtml ||
+      (assignment?.file_original_name && /\.html?$/i.test(assignment.file_original_name.trim())) ||
+      (assignment?.file_url && /\.html?(\?|#|$)/i.test(assignment.file_url.trim())) ||
+      ((assignment as any)?.file_content_type &&
+        /text\/html|application\/xhtml/i.test(String((assignment as any).file_content_type))) ||
+      ((assignment as any)?.content_type &&
+        /text\/html|application\/xhtml/i.test(String((assignment as any).content_type)))
+  );
+  const isPdfAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      /\.pdf(\?|#|$)/i.test((assignment.file_original_name || assignment.file_url || "").trim())
+  );
+  const isAudioAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      !isPdfAttachment &&
+      (parsed?.skill === "listening" ||
+        /\.(mp3|wav|m4a|ogg|aac|webm)(\?|#|$)/i.test(
+          (assignment.file_original_name || assignment.file_url || "").trim()
+        ))
+  );
+  const isImageAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      !isPdfAttachment &&
+      !isAudioAttachment &&
+      /\.(jpe?g|jfif|png|webp|gif|bmp|heic|heif|avif)(\?|#|$)/i.test(
+        (assignment.file_original_name || assignment.file_url || "").trim()
+      )
+  );
+
   // Load attached HTML passage directly inside the Reading pane with retry + fallback (never a Writing Task 1 box!)
   useEffect(() => {
+    const inlineHtml = embeddedHtmlFallback || (rawPassageIsHtml ? parsed?.passage || null : null);
     if (!assignment?.file_url || !isHtmlAttachment) {
-      setHtmlPassageContent(embeddedHtmlFallback);
+      setHtmlPassageContent(inlineHtml);
       return;
     }
     let active = true;
-    if (embeddedHtmlFallback) {
-      setHtmlPassageContent(embeddedHtmlFallback);
+    if (inlineHtml) {
+      setHtmlPassageContent(inlineHtml);
       setLoadingHtml(false);
     } else {
       setLoadingHtml(true);
@@ -1044,7 +1061,7 @@ export default function StudentListeningReadingWorkspacePage() {
               </div>
             )}
 
-            {parsed.passage && (
+            {parsed.passage && !rawPassageIsHtml && (
               <div className={`text-[#1F242B] whitespace-pre-wrap font-serif sm:font-sans ${proseSizeClass}`}>
                 {parsed.passage}
               </div>
