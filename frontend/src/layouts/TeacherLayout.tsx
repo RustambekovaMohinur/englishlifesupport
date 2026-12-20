@@ -29,6 +29,7 @@ const sidebarNavItems = [
   { to: "/teacher/groups", label: "Groups", icon: Grid3X3 },
   { to: "/teacher/assignments", label: "Assignments", icon: FileText },
   { to: "/teacher/listening-reading", label: "Listening & Reading", icon: Headphones },
+  { to: "/teacher/optional-listening", label: "Listening Hub", icon: Trophy },
   { to: "/teacher/mocks", label: "IELTS Mocks", icon: ShieldCheck },
   { to: "/teacher/challenges", label: "Writing Challenges", icon: Trophy },
   { to: "/teacher/feedbacks", label: "Feedbacks", icon: MessageSquareHeart },

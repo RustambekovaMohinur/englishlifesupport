@@ -859,6 +859,34 @@ async def submit_homework(
                     # Check Perfect Week
                     if profile.group_id:
                         await check_and_award_perfect_week(db, profile.id, profile.group_id)
+
+                    # Award Practice Stars (strictly separate from formal grades) for Writing Challenges & Reading/Listening modules
+                    try:
+                        from app.api.routes.assignments import _extract_mock_meta
+                        from app.api.routes.practice_hub import award_practice_stars_atomic
+                        _meta = _extract_mock_meta(assignment)
+                        if _meta.get("is_challenge"):
+                            await award_practice_stars_atomic(
+                                db,
+                                student_id=profile.id,
+                                source_type="writing_challenge",
+                                source_id=str(assignment.id),
+                                amount=20,
+                                reason=f"Writing Challenge completed: {assignment.title}",
+                                idempotency_key=f"sub_practice:{submission.id}",
+                            )
+                        elif _meta.get("lr_module_type") in ("reading", "listening"):
+                            await award_practice_stars_atomic(
+                                db,
+                                student_id=profile.id,
+                                source_type=str(_meta.get("lr_module_type")),
+                                source_id=str(assignment.id),
+                                amount=15,
+                                reason=f"{str(_meta.get('lr_module_type')).capitalize()} practice completed: {assignment.title}",
+                                idempotency_key=f"sub_practice:{submission.id}",
+                            )
+                    except Exception as ps_exc:
+                        logger.warning("Non-fatal practice star award error: %s", ps_exc)
             else:
                 # On resubmission/update, maintain streak without duplicating stars/XP
                 await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))

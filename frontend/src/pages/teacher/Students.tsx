@@ -1041,6 +1041,14 @@ export default function StudentsPage() {
                                 />
                                 <div className="min-w-0">
                                   <div className="font-semibold text-zinc-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate max-w-[140px] sm:max-w-none flex items-center gap-1.5 flex-wrap">
+                                    {s?.active_nameplate_sticker && (
+                                      <span
+                                        title={s.active_nameplate_label || "Active 7-Day Nameplate Sticker"}
+                                        className="text-base leading-none shrink-0"
+                                      >
+                                        {s.active_nameplate_sticker}
+                                      </span>
+                                    )}
                                     <span>{fullName}</span>
                                     {!isAccountActive && (
                                       <span

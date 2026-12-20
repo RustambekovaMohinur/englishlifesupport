@@ -67,6 +67,10 @@ export interface StudentListItem {
   approval_status?: string;
   total_stars: number;
   total_lightning?: number;
+  practice_stars?: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
+  nameplate_sticker_expires_at?: string | null;
   avatar_url?: string | null;
   group_id?: string | null;
   group_name: string | null;

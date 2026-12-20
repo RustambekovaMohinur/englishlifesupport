@@ -74,7 +74,7 @@ from app.models import (  # noqa: F401
     XPTransaction,
 )
 
-from app.api.routes import payments, chat, assignments, auth, curriculum, dashboard, feedback, gamification, groups, mistake_bank, premium, profile, social, spin_prompts, storage, students, submissions, teachers, telegram, wordlists
+from app.api.routes import payments, chat, assignments, auth, curriculum, dashboard, feedback, gamification, groups, mistake_bank, practice_hub, premium, profile, social, spin_prompts, storage, students, submissions, teachers, telegram, wordlists
 from app.api.routes.vocab_recovery import router as vocab_recovery_router
 from app.core.config import settings
 from app.core.rate_limit import limiter
@@ -379,12 +379,14 @@ app.include_router(chat.router, prefix="/api/v1")
 app.include_router(payments.router, prefix="/api/v1")
 app.include_router(spin_prompts.router, prefix="/api/v1")
 app.include_router(mistake_bank.router, prefix="/api/v1")
+app.include_router(practice_hub.router, prefix="/api/v1")
 
-# Dual-mount media, submissions, assignments, spin_prompts, and mistake_bank on both /api/v1 and /api for seamless frontend compatibility
+# Dual-mount media, submissions, assignments, spin_prompts, mistake_bank, and practice_hub on both /api/v1 and /api for seamless frontend compatibility
 app.include_router(submissions.router, prefix="/api")
 app.include_router(assignments.router, prefix="/api")
 app.include_router(spin_prompts.router, prefix="/api")
 app.include_router(mistake_bank.router, prefix="/api")
+app.include_router(practice_hub.router, prefix="/api")
 
 
 @app.get("/")
@@ -548,6 +550,10 @@ async def _run_startup_tasks():
                         await conn.execute(sa.text("ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS parent_name VARCHAR(255)"))
                         await conn.execute(sa.text("ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS parent_linked_at TIMESTAMP WITH TIME ZONE"))
                         await conn.execute(sa.text("ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS last_parent_digest_sent_at TIMESTAMP WITH TIME ZONE"))
+                        await conn.execute(sa.text("ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS practice_stars INTEGER NOT NULL DEFAULT 0"))
+                        await conn.execute(sa.text("ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS active_nameplate_sticker VARCHAR(32)"))
+                        await conn.execute(sa.text("ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS active_nameplate_label VARCHAR(64)"))
+                        await conn.execute(sa.text("ALTER TABLE student_profiles ADD COLUMN IF NOT EXISTS nameplate_sticker_expires_at TIMESTAMP WITH TIME ZONE"))
                         await conn.execute(sa.text("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS parent_digest_sent BOOLEAN NOT NULL DEFAULT FALSE"))
                         await conn.execute(sa.text("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS tab_switch_count BIGINT NOT NULL DEFAULT 0"))
                         await conn.execute(sa.text("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS ai_evaluation_json TEXT"))

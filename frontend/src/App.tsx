@@ -47,6 +47,8 @@ const StudentMistakeBankPage = lazy(() => import("@/pages/student/MistakeBank"))
 const StudentFeedbackPage = lazy(() => import("@/pages/student/Feedback"));
 const StudentWritingChallengePage = lazy(() => import("@/pages/student/WritingChallenge"));
 const StudentMocksPage = lazy(() => import("@/pages/student/Mocks"));
+const StudentOptionalListeningHubPage = lazy(() => import("@/pages/student/OptionalListeningHub"));
+const TeacherOptionalListeningStudioPage = lazy(() => import("@/pages/teacher/OptionalListeningStudio"));
 const StudentListeningReadingPage = lazy(() => import("@/pages/student/ListeningReading"));
 const StudentListeningReadingWorkspacePage = lazy(() => import("@/pages/student/ListeningReadingWorkspace"));
 const ParentPortalPage = lazy(() => import("@/pages/student/ParentPortal"));
@@ -88,6 +90,7 @@ export default function App() {
               <Route path="groups/:groupId" element={<GroupDetailPage />} />
               <Route path="assignments" element={<AssignmentsPage />} />
               <Route path="listening-reading" element={<TeacherCompletionHubPage section="listening-reading" />} />
+          <Route path="optional-listening" element={<TeacherOptionalListeningStudioPage />} />
               <Route path="mocks" element={<TeacherCompletionHubPage section="mocks" />} />
               <Route path="challenges" element={<TeacherCompletionHubPage section="challenges" />} />
               <Route path="completion-hub" element={<TeacherCompletionHubPage />} />
@@ -104,6 +107,7 @@ export default function App() {
               <Route index element={<StudentDashboardPage />} />
               <Route path="assignments" element={<StudentAssignmentsPage />} />
               <Route path="listening-reading" element={<StudentListeningReadingPage />} />
+          <Route path="optional-listening" element={<StudentOptionalListeningHubPage />} />
               <Route path="listening-reading/:assignmentId" element={<StudentListeningReadingWorkspacePage />} />
               <Route path="mocks" element={<StudentMocksPage />} />
               <Route path="past-deadlines" element={<StudentPastDeadlinesPage />} />
