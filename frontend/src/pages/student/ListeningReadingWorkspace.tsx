@@ -164,6 +164,8 @@ export default function StudentListeningReadingWorkspacePage() {
   const [activeCanvasIdx, setActiveCanvasIdx] = useState<number | null>(null);
   const [annotatedFiles, setAnnotatedFiles] = useState<File[]>([]);
   const [proofDrawActive, setProofDrawActive] = useState(false);
+  const [showHtmlAnswerSheet, setShowHtmlAnswerSheet] = useState(false);
+  const [showProofNotes, setShowProofNotes] = useState(false);
   const proofOverlayRef = useRef<MaterialProofOverlayHandle | null>(null);
 
   // Answers & Proofs state (persisted to localStorage automatically for crash safety)
@@ -553,7 +555,7 @@ export default function StudentListeningReadingWorkspacePage() {
       }
     } catch {}
 
-    if (!compiledText && finalAnnotatedFiles.length === 0) {
+    if (!compiledText && finalAnnotatedFiles.length === 0 && !isHtmlAttachment) {
       toast.error("Please enter your answers or mark proofs before submitting.");
       return;
     }
@@ -562,7 +564,10 @@ export default function StudentListeningReadingWorkspacePage() {
     try {
       const sub = await submitHomework(
         assignment.id,
-        compiledText || "Completed annotated worksheet & proof markings",
+        compiledText ||
+          (isHtmlAttachment
+            ? "Completed interactive HTML test"
+            : "Completed annotated worksheet & proof markings"),
         null,
         finalAnnotatedFiles.length > 0 ? finalAnnotatedFiles : undefined
       );
@@ -645,6 +650,10 @@ export default function StudentListeningReadingWorkspacePage() {
       galleryImages.length > 0 ||
       parsed.externalLink
   );
+
+  // Embedded .html Listening/Reading tests already include their own interactive inputs & check/submit UI,
+  // so hide the redundant right-hand Answer Sheet by default to give the iframe full clean width.
+  const showRightAnswerSheet = !isHtmlAttachment || showHtmlAnswerSheet;
 
   return (
     <div className="max-w-6xl mx-auto space-y-5 pb-10">
@@ -923,7 +932,7 @@ export default function StudentListeningReadingWorkspacePage() {
           )}
 
           {/* Mobile Material & Proofs / Answer Sheet Toggle */}
-      {hasPassageMaterial && (
+      {hasPassageMaterial && showRightAnswerSheet && (
         <div className="grid grid-cols-2 gap-2 lg:hidden sticky top-2 z-20 bg-[#F7F4EE]/95 py-1">
           <button
             type="button"
@@ -953,21 +962,38 @@ export default function StudentListeningReadingWorkspacePage() {
       {/* MAIN SPLIT-SCREEN WORKSPACE (Left: Material & Proofs | Right: Dedicated Answer Sheet) */}
       <div
         className={`grid grid-cols-1 ${
-          hasPassageMaterial ? "lg:grid-cols-12" : "lg:grid-cols-1"
+          hasPassageMaterial && showRightAnswerSheet ? "lg:grid-cols-12" : "lg:grid-cols-1"
         } gap-5 items-start`}
       >
         {/* LEFT PANE: Reading Passage / Attached HTML / PDF / Worksheet Images + Proofs */}
         {hasPassageMaterial && (
           <div
             className={`${
-              hasPassageMaterial ? "lg:col-span-7" : ""
-            } ${hasPassageMaterial && mobilePane !== "passage" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
+              hasPassageMaterial && showRightAnswerSheet ? "lg:col-span-7" : ""
+            } ${
+              hasPassageMaterial && showRightAnswerSheet && mobilePane !== "passage"
+                ? "hidden lg:block"
+                : "block"
+            } rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9] flex-wrap">
               <span className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
                 {parsed.skill === "reading" ? "Reading Material & Proofs" : "Task Material & Proofs"}
               </span>
               <div className="flex items-center gap-2 flex-wrap">
+                {isHtmlAttachment && parsed.questions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowHtmlAnswerSheet((v) => !v)}
+                    className="min-h-[34px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9] hover:border-[#D97736] transition"
+                  >
+                    <span>
+                      {showHtmlAnswerSheet
+                        ? "Hide Answer Sheet"
+                        : `Answer Sheet (${parsed.questions.length})`}
+                    </span>
+                  </button>
+                )}
                 {!isSubmitted && (
                   <button
                     type="button"
@@ -1036,8 +1062,12 @@ export default function StudentListeningReadingWorkspacePage() {
                   <iframe
                     srcDoc={htmlPassageContent}
                     title={assignment.file_original_name || "Reading Passage"}
-                    sandbox="allow-scripts allow-same-origin allow-forms"
-                    className="w-full h-[65vh] min-h-[420px] rounded-xl border border-[#E5DEC9] bg-white"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+                    className={`w-full ${
+                      showRightAnswerSheet
+                        ? "h-[65vh] min-h-[420px]"
+                        : "h-[76vh] min-h-[520px]"
+                    } rounded-xl border border-[#E5DEC9] bg-white`}
                   />
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
@@ -1184,37 +1214,144 @@ export default function StudentListeningReadingWorkspacePage() {
             )}
             </div>
 
-            {/* Proofs & Evidence Notes Pad (separate from final Answer Sheet, autosaved & submitted) */}
+            {/* Proofs & Evidence Notes Pad (collapsible for embedded HTML tests so iframe stays clean) */}
             {!isSubmitted && (
-              <div className="pt-3 border-t border-[#E5DEC9] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
-                    <StickyNote className="w-3.5 h-3.5 text-[#D97736]" />
-                    Proofs &amp; Evidence Notes (Optional)
-                  </label>
-                  {proofNotes.trim() && (
+              isHtmlAttachment ? (
+                <div className="pt-2 border-t border-[#E5DEC9] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => setProofNotes("")}
-                      className="text-[11px] font-semibold text-[#5A626A] hover:text-[#1F242B]"
+                      onClick={() => setShowProofNotes((v) => !v)}
+                      className="min-h-[34px] px-2.5 rounded-lg bg-[#F7F4EE] border border-[#E5DEC9] hover:border-[#D97736] text-xs font-semibold text-[#5A626A] hover:text-[#1F242B] inline-flex items-center gap-1.5 transition"
                     >
-                      Clear Proofs
+                      <StickyNote className="w-3.5 h-3.5 text-[#D97736]" />
+                      <span>
+                        {showProofNotes
+                          ? "Hide Proofs & Evidence Notes"
+                          : "Proofs & Evidence Notes (Optional)"}
+                      </span>
+                      {proofNotes.trim() && !showProofNotes && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#FDF1E8] text-[#BF6326] text-[10px] font-bold">
+                          Saved
+                        </span>
+                      )}
                     </button>
+                    {proofNotes.trim() && showProofNotes && (
+                      <button
+                        type="button"
+                        onClick={() => setProofNotes("")}
+                        className="text-[11px] font-semibold text-[#5A626A] hover:text-[#1F242B]"
+                      >
+                        Clear Proofs
+                      </button>
+                    )}
+                  </div>
+                  {showProofNotes && (
+                    <textarea
+                      rows={3}
+                      value={proofNotes}
+                      onChange={(e) => setProofNotes(e.target.value)}
+                      placeholder="Optional: jot down keyword proofs, timestamps, or evidence notes..."
+                      className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+                    />
                   )}
                 </div>
-                <textarea
-                  rows={3}
-                  value={proofNotes}
-                  onChange={(e) => setProofNotes(e.target.value)}
-                  placeholder="Write line numbers, keyword proofs, or paraphrases here (e.g. 'Q1: Para B, line 4 — rising costs') while keeping your final answers in the Answer Sheet..."
-                  className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
-                />
+              ) : (
+                <div className="pt-3 border-t border-[#E5DEC9] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
+                      <StickyNote className="w-3.5 h-3.5 text-[#D97736]" />
+                      Proofs &amp; Evidence Notes (Optional)
+                    </label>
+                    {proofNotes.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setProofNotes("")}
+                        className="text-[11px] font-semibold text-[#5A626A] hover:text-[#1F242B]"
+                      >
+                        Clear Proofs
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={proofNotes}
+                    onChange={(e) => setProofNotes(e.target.value)}
+                    placeholder="Write line numbers, keyword proofs, or paraphrases here (e.g. 'Q1: Para B, line 4 — rising costs') while keeping your final answers in the Answer Sheet..."
+                    className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+                  />
+                </div>
+              )
+            )}
+
+            {/* Compact Completion Bar for Full-Width Embedded HTML Tests (when right Answer Sheet is hidden) */}
+            {isHtmlAttachment && !showRightAnswerSheet && (
+              <div className="pt-3 border-t border-[#E5DEC9] flex flex-wrap items-center justify-between gap-3">
+                {!isSubmitted ? (
+                  <>
+                    <p className="text-xs text-[#5A626A]">
+                      Complete and check your answers inside the interactive test above, then mark it submitted here.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleSubmit}
+                      className="min-h-[44px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition"
+                    >
+                      {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                      <span>{submitting ? "Submitting..." : "Mark Completed / Submit"}</span>
+                    </button>
+                  </>
+                ) : (
+                  <div className="w-full rounded-2xl bg-[#EEF5F0] border border-[#C5DBCC] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs sm:text-sm font-bold text-[#3F7A5E]">
+                      Submitted successfully!
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {assignment.has_explanation_video && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            document
+                              .getElementById("lr-explanation-video")
+                              ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                          }
+                          className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1.5 hover:bg-[#F7F4EE]"
+                        >
+                          <PlayCircle className="w-4 h-4" />
+                          <span>Watch Explanation Video</span>
+                        </button>
+                      )}
+                      {nextTask ? (
+                        <Link
+                          to={`/student/listening-reading/${nextTask.id}`}
+                          className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <span>
+                            Next: {nextTask.title.slice(0, 26)}
+                            {nextTask.title.length > 26 ? "…" : ""}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      ) : (
+                        <Link
+                          to="/student/results"
+                          className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <span>My Results</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* RIGHT PANE: Dedicated Separate Answer Sheet */}
+        {/* RIGHT PANE: Dedicated Separate Answer Sheet (hidden by default for embedded HTML tests) */}
+        {showRightAnswerSheet && (
         <div
           className={`${
             hasPassageMaterial ? "lg:col-span-5 lg:sticky lg:top-4" : ""
@@ -1473,6 +1610,7 @@ export default function StudentListeningReadingWorkspacePage() {
             </div>
           )}
         </div>
+        )}
       </div>
         </>
       )}
