@@ -20,6 +20,7 @@ export default function LoginPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
@@ -29,9 +30,12 @@ export default function LoginPage() {
         user = await login(cleanUser, password);
       } catch (firstErr: any) {
         const st = firstErr?.response?.status;
-        const isTransient = !st || st === 502 || st === 503 || st === 504;
-        if (isTransient) {
-          await new Promise((r) => setTimeout(r, 1500));
+        // Only perform a single calm backoff retry on Render cold-start 502/503/504 (never retry 429/401/403/network loops)
+        const isColdStart = st === 502 || st === 503 || st === 504;
+        if (isColdStart) {
+          setErrorMessage("Server is waking up, retrying in a few seconds...");
+          await new Promise((r) => setTimeout(r, 3500));
+          setErrorMessage(null);
           user = await login(cleanUser, password);
         } else {
           throw firstErr;
@@ -46,8 +50,21 @@ export default function LoginPage() {
       }
     } catch (err) {
       if (err instanceof AxiosError) {
+        const status = err.response?.status;
+        if (status === 429) {
+          const msg = "Too many login attempts. Please wait a few seconds and try again.";
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+        if (status === 502 || status === 503 || status === 504 || !status) {
+          const msg = "Server is waking up. Please wait a few seconds and tap Login again.";
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
         if (err.code === "ECONNABORTED" || err.message?.includes("timeout")) {
-          const msg = "Connection timed out. Please check your internet connection and try again.";
+          const msg = "Server is waking up (connection timed out). Please wait a few seconds and try again.";
           setErrorMessage(msg);
           toast.error(msg);
           return;
@@ -76,7 +93,7 @@ export default function LoginPage() {
           return;
         }
       }
-      const genericMsg = "Server is waking up or connection dropped. Please tap Login again.";
+      const genericMsg = "Server is waking up. Please wait a few seconds and tap Login again.";
       setErrorMessage(genericMsg);
       toast.error(genericMsg);
     } finally {

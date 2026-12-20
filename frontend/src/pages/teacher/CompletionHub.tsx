@@ -811,11 +811,9 @@ export default function TeacherCompletionHubPage({
             disabled={loadingGroups}
             className="min-h-[44px] px-3.5 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-sm font-semibold text-[#1F242B] min-w-[200px]"
           >
-            {groups.length > 1 && (
-              <option value="__all__">
-                All Students ({groups.reduce((acc, g) => acc + (g.student_count || 0), 0)} students · All Groups)
-              </option>
-            )}
+            <option value="__all__">
+              All Students ({groups.reduce((acc, g) => acc + (g.student_count || 0), 0)} students · All Groups)
+            </option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name} ({g.student_count} students)

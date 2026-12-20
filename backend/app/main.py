@@ -92,10 +92,10 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# CORS middleware configured at app initialization to allow all origins including Vercel
+# CORS middleware configured at app initialization to echo requesting origin cleanly (including Vercel)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins including Vercel frontend
+    allow_origin_regex=".*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -228,19 +228,25 @@ def get_cors_headers(request: Request) -> dict[str, str]:
 
 
 # Catch-all OPTIONS middleware class: directly short-circuits any preflight request with 200 OK
+# and guarantees CORS headers are present even on error responses (429/500/503).
 class PreflightOptionsMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         if request.method == "OPTIONS":
-            origin = request.headers.get("origin") or "*"
+            origin = request.headers.get("origin")
             headers = {
-                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Origin": origin or "*",
                 "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS, PATCH, HEAD",
                 "Access-Control-Allow-Headers": request.headers.get("access-control-request-headers", "*"),
-                "Access-Control-Allow-Credentials": "true",
                 "Access-Control-Max-Age": "86400",
             }
+            if origin:
+                headers["Access-Control-Allow-Credentials"] = "true"
             return Response(status_code=200, headers=headers)
-        return await call_next(request)
+        response = await call_next(request)
+        if "access-control-allow-origin" not in {k.lower() for k in response.headers.keys()}:
+            for k, v in get_cors_headers(request).items():
+                response.headers[k] = v
+        return response
 
 
 @app.get("/api/docs", include_in_schema=False)

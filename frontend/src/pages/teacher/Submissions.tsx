@@ -613,12 +613,19 @@ function GradeModal({
           (() => {
             const titleL = (currentSub.assignment_title || "").toLowerCase();
             const typeL = (currentSub.assignment_type || "").toLowerCase();
+            const textBody = currentSub.text_answer.trim();
             const isExplicitWriting =
               titleL.includes("writing") ||
               titleL.includes("essay") ||
               titleL.includes("task 1") ||
               titleL.includes("task 2") ||
               typeL.includes("writing");
+            const looksLikeQAList =
+              /^Q\d+\./m.test(textBody) ||
+              textBody.includes("--- Interactive Test Answers ---") ||
+              textBody.includes("--- Proofs & Evidence Notes ---") ||
+              textBody.startsWith("Completed interactive HTML test") ||
+              textBody.startsWith("Completed annotated worksheet");
             const isNonWritingSkill =
               !isExplicitWriting &&
               (titleL.includes("listening") ||
@@ -632,9 +639,11 @@ function GradeModal({
                 typeL.includes("vocab") ||
                 isAudioFile ||
                 Boolean(currentSub.proofs_notes) ||
-                currentSub.text_answer.includes("--- Interactive Test Answers ---") ||
-                currentSub.text_answer.includes("--- Proofs & Evidence Notes ---"));
-            return !isNonWritingSkill;
+                looksLikeQAList);
+            if (isNonWritingSkill) return false;
+            // Never render an empty placeholder AI Writing box if there is no evaluation yet and it's not an explicit Writing task
+            if (!aiEval && !isExplicitWriting) return false;
+            return true;
           })() && (
           <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5DEC9]">
