@@ -39,6 +39,7 @@ import {
   MaterialProofOverlayCanvas,
   MaterialProofOverlayHandle,
 } from "@/components/MaterialProofOverlayCanvas";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 
 interface StructuredQuestion {
@@ -140,6 +141,14 @@ function formatTimer(sec: number): string {
 }
 
 export default function StudentListeningReadingWorkspacePage() {
+  return (
+    <ErrorBoundary>
+      <StudentListeningReadingWorkspaceInner />
+    </ErrorBoundary>
+  );
+}
+
+function StudentListeningReadingWorkspaceInner() {
   const { assignmentId } = useParams<{ assignmentId: string }>();
   const navigate = useNavigate();
 
@@ -701,6 +710,16 @@ export default function StudentListeningReadingWorkspacePage() {
     }
   };
 
+  // Compute responsive HTML doc BEFORE any early returns (strict React Rules of Hooks!)
+  const responsiveHtmlDoc = useMemo(() => {
+    if (!htmlPassageContent) return null;
+    const styleTag = `<style data-lms-responsive-html="true">html,body{max-width:100%!important;overflow-x:auto!important;box-sizing:border-box!important;}img,svg,canvas,video,audio,table{max-width:100%!important;}</style>`;
+    if (/<head[^>]*>/i.test(htmlPassageContent)) {
+      return htmlPassageContent.replace(/<head[^>]*>/i, (m) => `${m}\n${styleTag}`);
+    }
+    return `${styleTag}\n${htmlPassageContent}`;
+  }, [htmlPassageContent]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center gap-2 py-20 text-sm text-[#5A626A]">
@@ -755,15 +774,6 @@ export default function StudentListeningReadingWorkspacePage() {
   // Embedded .html Listening/Reading tests already include their own interactive inputs & check/submit UI,
   // so always hide the redundant right-hand Answer Sheet on desktop and mobile to give the iframe full clean width.
   const showRightAnswerSheet = !isHtmlAttachment;
-
-  const responsiveHtmlDoc = useMemo(() => {
-    if (!htmlPassageContent) return null;
-    const styleTag = `<style data-lms-responsive-html="true">html,body{max-width:100%!important;overflow-x:auto!important;box-sizing:border-box!important;}img,svg,canvas,video,audio,table{max-width:100%!important;}</style>`;
-    if (/<head[^>]*>/i.test(htmlPassageContent)) {
-      return htmlPassageContent.replace(/<head[^>]*>/i, (m) => `${m}\n${styleTag}`);
-    }
-    return `${styleTag}\n${htmlPassageContent}`;
-  }, [htmlPassageContent]);
 
   return (
     <div className={`${isHtmlAttachment ? "max-w-7xl" : "max-w-6xl"} mx-auto space-y-5 pb-10`}>
