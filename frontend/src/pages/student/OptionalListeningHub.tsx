@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Headphones,
+  BookOpen,
   Trophy,
   CheckCircle2,
   RotateCcw,
@@ -9,6 +10,9 @@ import {
   Lock,
   Loader2,
   Filter,
+  Search,
+  Video,
+  Eye,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -24,14 +28,18 @@ import {
 } from "@/services/practiceHubService";
 import { listGroups } from "@/services/lmsService";
 import { Group } from "@/types";
-import { OptionalHtmlRunnerModal } from "@/components/OptionalHtmlRunnerModal";
+import { InteractivePracticeRunnerModal } from "@/components/InteractivePracticeRunnerModal";
 
 export default function StudentOptionalListeningHubPage() {
-  const [activeTab, setActiveTab] = useState<PracticeBucket | "leaderboard">("part_1");
+  const [activeTab, setActiveTab] = useState<PracticeBucket | "all" | "leaderboard">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "not_done" | "done">("all");
+  const [skillFilter, setSkillFilter] = useState<"all" | "listening" | "reading">("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [tests, setTests] = useState<OptionalTestSummary[]>([]);
   const [loadingTests, setLoadingTests] = useState(true);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [activeRunnerTest, setActiveRunnerTest] = useState<OptionalTestDetail | null>(null);
+  const [runnerInitialMode, setRunnerInitialMode] = useState<"take" | "review">("take");
 
   // Leaderboard state
   const [leaderboard, setLeaderboard] = useState<ListeningLeaderboardItem[]>([]);
@@ -104,16 +112,25 @@ export default function StudentOptionalListeningHubPage() {
 
   const visibleTests = useMemo(() => {
     if (activeTab === "leaderboard") return [];
-    return tests.filter((t) => t.bucket === activeTab);
-  }, [tests, activeTab]);
+    const q = searchQuery.trim().toLowerCase();
+    return tests.filter((t) => {
+      if (activeTab !== "all" && t.bucket !== activeTab) return false;
+      if (skillFilter !== "all" && t.skill_type !== skillFilter) return false;
+      if (statusFilter === "done" && !t.completed) return false;
+      if (statusFilter === "not_done" && t.completed) return false;
+      if (q && !`${t.title} ${t.instructions} ${t.bucket_label}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [tests, activeTab, skillFilter, statusFilter, searchQuery]);
 
-  const handleOpenTest = async (testId: string) => {
+  const handleOpenTest = async (testId: string, mode: "take" | "review" = "take") => {
     setOpeningId(testId);
     try {
       const detail = await getOptionalTestDetail(testId);
+      setRunnerInitialMode(mode);
       setActiveRunnerTest(detail);
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail ?? "Could not open worksheet.");
+      toast.error(err?.response?.data?.detail ?? "Could not open test.");
     } finally {
       setOpeningId(null);
     }
@@ -217,8 +234,26 @@ export default function StudentOptionalListeningHubPage() {
         </div>
       )}
 
-      {/* 5-Bucket Tabs + Leaderboard Tab */}
+      {/* 5-Bucket Tabs + All + Leaderboard Tab */}
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#EFEAE0] border border-[#E5DEC9]">
+        <button
+          type="button"
+          onClick={() => setActiveTab("all")}
+          className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition ${
+            activeTab === "all"
+              ? "bg-[#D97736] text-white shadow-xs"
+              : "bg-transparent text-[#1F242B] hover:bg-[#FFFFFF]/80"
+          }`}
+        >
+          <span>All Tests</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+              activeTab === "all" ? "bg-white/20 text-white" : "bg-[#FFFFFF] text-[#5A626A] border border-[#E5DEC9]"
+            }`}
+          >
+            {tests.filter((t) => t.completed).length}/{tests.length}
+          </span>
+        </button>
         {PRACTICE_BUCKETS.map((b) => {
           const active = activeTab === b.id;
           const stats = bucketCounts[b.id];
@@ -259,6 +294,56 @@ export default function StudentOptionalListeningHubPage() {
           <span>Public Leaderboard</span>
         </button>
       </div>
+
+      {/* Global Search, Skill & Status Filter Bar */}
+      {activeTab !== "leaderboard" && (
+        <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-4 h-4 text-[#5A626A] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Reading & Listening tests..."
+              className="w-full min-h-[40px] pl-9 pr-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["all", "not_done", "done"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`min-h-[38px] px-3 rounded-xl text-xs font-bold border transition ${
+                  statusFilter === st
+                    ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
+                    : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9] hover:bg-[#EFEAE0]"
+                }`}
+              >
+                {st === "all" ? "All" : st === "not_done" ? "Not done" : "Done"}
+              </button>
+            ))}
+
+            {(["all", "listening", "reading"] as const).map((sk) => (
+              <button
+                key={sk}
+                type="button"
+                onClick={() => setSkillFilter(sk)}
+                className={`min-h-[38px] px-3 rounded-xl text-xs font-bold border capitalize inline-flex items-center gap-1 transition ${
+                  skillFilter === sk
+                    ? "bg-[#D97736] text-white border-[#D97736]"
+                    : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9] hover:bg-[#EFEAE0]"
+                }`}
+              >
+                {sk === "listening" && <Headphones className="w-3 h-3" />}
+                {sk === "reading" && <BookOpen className="w-3 h-3" />}
+                <span>{sk === "all" ? "All Skills" : sk}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* CONTENT: 5-BUCKET CARDS OR LEADERBOARD */}
       {activeTab === "leaderboard" ? (
@@ -383,10 +468,17 @@ export default function StudentOptionalListeningHubPage() {
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9]">
-                      {t.bucket_label}
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9] inline-flex items-center gap-1">
+                      {t.skill_type === "reading" ? <BookOpen className="w-2.5 h-2.5" /> : <Headphones className="w-2.5 h-2.5" />}
+                      {t.skill_type === "reading" ? "Reading" : "Listening"} · {t.bucket_label}
                     </span>
-                    {t.audio_lock_enabled && (
+                    {t.has_explanation_video && (
+                      <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F7F4EE] text-[#5A626A] border border-[#E5DEC9]">
+                        <Video className="w-2.5 h-2.5 text-[#D97736]" />
+                        Video
+                      </span>
+                    )}
+                    {t.skill_type === "listening" && t.audio_lock_enabled && (
                       <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F7F4EE] text-[#5A626A] border border-[#E5DEC9]">
                         <Lock className="w-2.5 h-2.5" />
                         Exam Audio
@@ -438,39 +530,53 @@ export default function StudentOptionalListeningHubPage() {
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={openingId === t.id}
-                onClick={() => handleOpenTest(t.id)}
-                className={`min-h-[42px] w-full px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
-                  t.completed
-                    ? "bg-[#F7F4EE] hover:bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9]"
-                    : "bg-[#D97736] hover:bg-[#BF6326] text-white"
-                }`}
-              >
-                {openingId === t.id ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : t.completed ? (
-                  <RotateCcw className="w-3.5 h-3.5" />
-                ) : (
-                  <Play className="w-3.5 h-3.5" />
+              <div className="flex items-center gap-2">
+                {t.completed && (
+                  <button
+                    type="button"
+                    disabled={openingId === t.id}
+                    onClick={() => handleOpenTest(t.id, "review")}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-[#EEF5F0] hover:bg-[#E2EFE6] text-[#3F7A5E] border border-[#C5DBCC] transition"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Review</span>
+                  </button>
                 )}
-                <span>{t.completed ? "Re-do Practice" : "Start Practice"}</span>
-              </button>
+                <button
+                  type="button"
+                  disabled={openingId === t.id}
+                  onClick={() => handleOpenTest(t.id, "take")}
+                  className={`min-h-[42px] flex-1 px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                    t.completed
+                      ? "bg-[#F7F4EE] hover:bg-[#EFEAE0] text-[#1F242B] border border-[#E5DEC9]"
+                      : "bg-[#D97736] hover:bg-[#BF6326] text-white"
+                  }`}
+                >
+                  {openingId === t.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : t.completed ? (
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  <span>{t.completed ? "Retake" : "Start"}</span>
+                </button>
+              </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Interactive Sandboxed HTML Runner Modal */}
+      {/* Flagship Interactive Reading & Listening Runner Modal (Zero Raw-HTML / Answer-Key Leak) */}
       {activeRunnerTest && (
-        <OptionalHtmlRunnerModal
+        <InteractivePracticeRunnerModal
           test={activeRunnerTest}
+          initialViewMode={runnerInitialMode}
           onClose={() => setActiveRunnerTest(null)}
           onCompleted={(res) => {
             setPracticeStars(res.practice_stars_balance);
-            setActiveRunnerTest(null);
             loadTests();
+            loadLeaderboard(lbGroupId, lbBucket);
           }}
         />
       )}

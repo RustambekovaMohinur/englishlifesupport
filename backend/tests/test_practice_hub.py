@@ -152,3 +152,42 @@ def test_sandboxed_html_audio_lock_and_fallback_contract():
     assert "External Audio — Honor Mode" in src
     # Responsive max-width constraint
     assert "max-width: 100% !important" in src
+
+
+def test_deterministic_grading_and_zero_answer_key_leak():
+    from app.api.routes.practice_hub import _sanitize_questions_for_student
+    from app.services.practice_test_ai import (
+        grade_answers_deterministically,
+        parse_raw_answer_key,
+    )
+
+    parsed_key = parse_raw_answer_key(
+        "1. library / bookshop | Para B, line 3\n"
+        "2. TRUE | Para A states solar output rose\n"
+        "3. NOT GIVEN | No cost mentioned\n"
+        "4. B | Speaker corrects Tuesday to Thursday\n"
+    )
+    assert parsed_key["1"].accepted == ["library", "bookshop"]
+    assert "Para B" in parsed_key["1"].proof_hint
+
+    questions = [
+        {"id": "q_1", "number": 1, "part": "Passage 1", "type": "gap_fill", "prompt": "Where did she study?", "answer": "SHOULD_STRIP"},
+        {"id": "q_2", "number": 2, "part": "Passage 1", "type": "tfng", "prompt": "Solar output rose.", "options": ["TRUE", "FALSE", "NOT GIVEN"]},
+        {"id": "q_3", "number": 3, "part": "Passage 1", "type": "tfng", "prompt": "Costs were halved.", "options": ["TRUE", "FALSE", "NOT GIVEN"]},
+        {"id": "q_4", "number": 4, "part": "Passage 1", "type": "mcq", "prompt": "Which day?", "options": ["A", "B", "C", "D"]},
+    ]
+    sanitized = _sanitize_questions_for_student(questions)
+    assert all("answer" not in q and "proof_hint" not in q for q in sanitized)
+
+    key_dict = {k: v.model_dump() for k, v in parsed_key.items()}
+    graded = grade_answers_deterministically(
+        questions,
+        key_dict,
+        {"q_1": "Bookshop.", "q_2": "t", "q_3": "FALSE", "q_4": "B. Thursday"},
+    )
+    assert graded["correct_answers"] == 3
+    assert graded["total_questions"] == 4
+    assert graded["score_percentage"] == 75.0
+    assert graded["items"][2]["is_correct"] is False
+    assert graded["items"][2]["correct_answer"] == "NOT GIVEN"
+

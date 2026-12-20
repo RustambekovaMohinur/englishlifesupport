@@ -1,9 +1,12 @@
 from datetime import datetime, timedelta
+import json
 import logging
 import uuid
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -20,7 +23,23 @@ from app.models.practice_hub import (
 )
 from app.models.student import StudentProfile
 from app.models.user import User, UserRole
+from app.services.practice_test_ai import (
+    AnswerKeyEntry,
+    PassageItem,
+    QuestionItem,
+    analyze_missed_questions_ai,
+    extract_structured_test_from_material,
+    grade_answers_deterministically,
+    parse_raw_answer_key,
+    strip_html_to_clean_text,
+)
 from app.utils.datetimes import ensure_utc, utcnow
+from app.utils.files import (
+    _compress_video_file,
+    get_upload_root,
+    resolve_submission_file_async,
+    save_file_blob,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +160,20 @@ async def ensure_practice_hub_schema(db: AsyncSession) -> None:
                     """
                 )
             )
+            # Additive idempotent columns for Structured Interactive Test Engine
+            for ddl in (
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS passages_json TEXT",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS questions_json TEXT",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS answer_key_json TEXT",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS audio_file_path VARCHAR(512)",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS audio_file_name VARCHAR(255)",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS audio_url VARCHAR(1024)",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS explanation_video_path VARCHAR(512)",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS explanation_video_name VARCHAR(255)",
+                "ALTER TABLE optional_listening_tests ADD COLUMN IF NOT EXISTS explanation_video_url VARCHAR(1024)",
+                "ALTER TABLE optional_listening_attempts ADD COLUMN IF NOT EXISTS review_json TEXT",
+            ):
+                await db.execute(text(ddl))
             await db.commit()
         _schema_ensured = True
     except Exception as exc:
@@ -220,12 +253,14 @@ async def award_practice_stars_atomic(
 
 
 class AttemptSubmitRequest(BaseModel):
-    correct_answers: int = Field(ge=0, le=500)
-    total_questions: int = Field(ge=1, le=500)
+    correct_answers: int | None = Field(default=None, ge=0, le=500)
+    total_questions: int | None = Field(default=None, ge=1, le=500)
     time_spent_seconds: int = Field(default=0, ge=0, le=86400)
     audio_lock_mode: str = Field(default="locked", max_length=32)
     idempotency_key: str | None = Field(default=None, max_length=128)
     answers_json: str | None = None
+    student_answers: dict[str, str] | None = None
+    proof_bookmarks: dict[str, str] | None = None
 
 
 class RedeemStickerRequest(BaseModel):
@@ -287,11 +322,84 @@ def _summarize_student_attempts(attempts: list[OptionalListeningAttempt]) -> dic
 # ============================================================================
 
 
+def _safe_json_loads(raw: str | None, fallback: Any) -> Any:
+    if not raw or not raw.strip():
+        return fallback
+    try:
+        return json.loads(raw)
+    except Exception:
+        return fallback
+
+
+def _sanitize_questions_for_student(raw_questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Strips any accidental answer/key/proof fields so students ONLY receive question prompts & options."""
+    cleaned: list[dict[str, Any]] = []
+    for idx, q in enumerate(raw_questions):
+        if not isinstance(q, dict):
+            continue
+        cleaned.append(
+            {
+                "id": str(q.get("id") or f"q_{idx + 1}"),
+                "number": int(q.get("number") or (idx + 1)),
+                "part": str(q.get("part") or "Part 1"),
+                "type": str(q.get("type") or "gap_fill"),
+                "prompt": str(q.get("prompt") or f"Question {idx + 1}"),
+                "options": [str(o) for o in (q.get("options") or []) if str(o).strip()],
+                "group_instruction": str(q.get("group_instruction") or ""),
+                "word_limit": str(q.get("word_limit") or ""),
+            }
+        )
+    return cleaned
+
+
+@router.post("/ai-import", dependencies=[Depends(require_teacher)])
+async def ai_import_practice_test(
+    skill_type: str = Form(default="reading"),
+    bucket: str = Form(default="part_1"),
+    raw_material: str = Form(default=""),
+    raw_answer_key: str = Form(default=""),
+    file: UploadFile | None = File(default=None),
+):
+    """
+    Teacher AI-Assisted Importer:
+    Uploads .html / .txt worksheet or pasted text + optional authoritative answer key,
+    extracts strictly validated structured passages, questions, and answer key for human review.
+    """
+    norm_skill = "reading" if (skill_type or "").strip().lower() == "reading" else "listening"
+    norm_bucket = _normalize_bucket(bucket)
+
+    material_text = (raw_material or "").strip()
+    if file is not None and file.filename:
+        raw_bytes = await file.read()
+        if len(raw_bytes) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds 5 MB limit")
+        try:
+            material_text = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            material_text = raw_bytes.decode("latin-1", errors="replace")
+
+    if not material_text and not (raw_answer_key or "").strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please upload a file, paste worksheet material, or provide an answer key.",
+        )
+
+    extracted = await extract_structured_test_from_material(
+        material_text,
+        skill_type=norm_skill,
+        bucket=norm_bucket,
+        raw_answer_key=raw_answer_key or "",
+    )
+    return extracted.model_dump()
+
+
 @router.get("/tests")
 async def list_optional_tests(
     bucket: str | None = Query(default=None),
     group_id: str | None = Query(default=None),
     skill_type: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -309,21 +417,22 @@ async def list_optional_tests(
     if skill_type and skill_type.strip().lower() in ("listening", "reading"):
         query = query.where(OptionalListeningTest.skill_type == skill_type.strip().lower())
 
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        query = query.where(
+            or_(
+                OptionalListeningTest.title.ilike(like),
+                OptionalListeningTest.instructions.ilike(like),
+            )
+        )
+
     student_profile: StudentProfile | None = None
     if current_user.role == UserRole.STUDENT:
+        # Global Non-Siloed Catalog: ALL published Reading & Listening tests are available to ALL students across levels
         student_profile = (
             await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
         ).scalar_one_or_none()
-        if student_profile and student_profile.group_id:
-            query = query.where(
-                or_(
-                    OptionalListeningTest.group_id.is_(None),
-                    OptionalListeningTest.group_id == student_profile.group_id,
-                )
-            )
-        else:
-            query = query.where(OptionalListeningTest.group_id.is_(None))
-    elif group_id and group_id.strip():
+    elif group_id and group_id.strip() and group_id.strip().lower() not in ("all", "__all__"):
         try:
             gid = uuid.UUID(group_id.strip())
             query = query.where(
@@ -352,7 +461,6 @@ async def list_optional_tests(
         for a in att_rows:
             attempts_by_test.setdefault(a.test_id, []).append(a)
 
-    # Also compute total distinct completions per test for teacher visibility
     completion_counts: dict[uuid.UUID, int] = {}
     if test_ids:
         cnt_rows = (
@@ -367,9 +475,17 @@ async def list_optional_tests(
         ).all()
         completion_counts = {tid: int(c) for tid, c in cnt_rows}
 
+    norm_status = (status_filter or "all").strip().lower()
     result = []
     for test, grp_name in rows:
         summary = _summarize_student_attempts(attempts_by_test.get(test.id, []))
+        if norm_status == "done" and not summary["completed"]:
+            continue
+        if norm_status in ("not_done", "not done", "pending") and summary["completed"]:
+            continue
+        has_structured = bool(test.questions_json and test.questions_json.strip() not in ("", "[]"))
+        has_audio = bool(test.audio_file_path or test.audio_url)
+        has_exp_video = bool(test.explanation_video_path or test.explanation_video_url)
         result.append(
             {
                 "id": str(test.id),
@@ -378,11 +494,14 @@ async def list_optional_tests(
                 "bucket_label": BUCKET_LABELS.get(test.bucket, test.bucket),
                 "skill_type": test.skill_type,
                 "group_id": str(test.group_id) if test.group_id else None,
-                "group_name": grp_name or "All Groups",
+                "group_name": grp_name or "All Students",
                 "instructions": test.instructions or "",
                 "file_original_name": test.file_original_name,
                 "total_questions": test.total_questions,
                 "audio_lock_enabled": bool(test.audio_lock_enabled),
+                "has_structured_questions": has_structured,
+                "has_audio": has_audio,
+                "has_explanation_video": has_exp_video,
                 "unique_students_completed": completion_counts.get(test.id, 0),
                 "created_at": ensure_utc(test.created_at).isoformat(),
                 **summary,
@@ -411,39 +530,199 @@ async def get_optional_test_detail(
 
     test, grp_name = row
     summary = _summarize_student_attempts([])
-    if current_user.role == UserRole.STUDENT:
+    latest_review: dict[str, Any] | None = None
+    attempt_history: list[dict[str, Any]] = []
+    is_student = current_user.role == UserRole.STUDENT
+
+    if is_student:
         sp = (
             await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
         ).scalar_one_or_none()
-        if test.group_id is not None and (sp is None or sp.group_id != test.group_id):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This test is scoped to another group")
         if sp:
             atts = (
                 await db.execute(
-                    select(OptionalListeningAttempt).where(
+                    select(OptionalListeningAttempt)
+                    .where(
                         OptionalListeningAttempt.test_id == test.id,
                         OptionalListeningAttempt.student_id == sp.id,
                     )
+                    .order_by(OptionalListeningAttempt.attempt_number.asc())
                 )
             ).scalars().all()
             summary = _summarize_student_attempts(list(atts))
+            for a in atts:
+                attempt_history.append(
+                    {
+                        "id": str(a.id),
+                        "attempt_number": a.attempt_number,
+                        "correct_answers": a.correct_answers,
+                        "total_questions": a.total_questions,
+                        "score_percentage": round(float(a.score_percentage), 1),
+                        "time_spent_seconds": a.time_spent_seconds,
+                        "completed_at": ensure_utc(a.completed_at).isoformat(),
+                        "has_review": bool(a.review_json),
+                    }
+                )
+            if atts and atts[-1].review_json:
+                latest_review = _safe_json_loads(atts[-1].review_json, None)
 
-    return {
+    passages = _safe_json_loads(test.passages_json, [])
+    questions_raw = _safe_json_loads(test.questions_json, [])
+
+    # Never leak raw uploaded HTML to student clients: if a legacy test only had html_content,
+    # synthesize clean plain-text passage server-side so raw HTML source is never sent to students.
+    if not passages and not questions_raw and test.html_content:
+        clean_legacy = strip_html_to_clean_text(test.html_content)
+        if clean_legacy:
+            passages = [
+                {
+                    "id": "p_1",
+                    "label": "Passage 1" if test.skill_type == "reading" else BUCKET_LABELS.get(test.bucket, "Part 1"),
+                    "title": test.title,
+                    "content": clean_legacy,
+                }
+            ]
+
+    audio_stream_url = f"/api/v1/practice-hub/tests/{test.id}/audio" if test.audio_file_path else None
+    has_exp_video = bool(test.explanation_video_path or test.explanation_video_url)
+    can_view_video = (not is_student) or bool(summary.get("completed"))
+
+    payload: dict[str, Any] = {
         "id": str(test.id),
         "title": test.title,
         "bucket": test.bucket,
         "bucket_label": BUCKET_LABELS.get(test.bucket, test.bucket),
         "skill_type": test.skill_type,
         "group_id": str(test.group_id) if test.group_id else None,
-        "group_name": grp_name or "All Groups",
+        "group_name": grp_name or "All Students",
         "instructions": test.instructions or "",
-        "html_content": test.html_content,
         "file_original_name": test.file_original_name,
         "total_questions": test.total_questions,
         "audio_lock_enabled": bool(test.audio_lock_enabled),
+        "passages": passages,
+        "questions": _sanitize_questions_for_student(questions_raw),
+        "has_structured_questions": len(questions_raw) > 0,
+        "has_audio": bool(test.audio_file_path or test.audio_url),
+        "audio_stream_url": audio_stream_url,
+        "audio_url": test.audio_url,
+        "has_explanation_video": has_exp_video,
+        "explanation_video_name": test.explanation_video_name,
+        "explanation_video_url": test.explanation_video_url if can_view_video else None,
+        "explanation_video_stream_url": (
+            f"/api/v1/practice-hub/tests/{test.id}/explanation-video"
+            if (can_view_video and test.explanation_video_path)
+            else None
+        ),
+        "attempt_history": attempt_history,
+        "latest_review": latest_review,
         "created_at": ensure_utc(test.created_at).isoformat(),
         **summary,
     }
+
+    # STRICT SECURITY: Only teachers ever receive answer_key (never students!)
+    if not is_student:
+        payload["answer_key"] = _safe_json_loads(test.answer_key_json, {})
+
+    return payload
+
+
+@router.get("/tests/{test_id}/audio")
+async def stream_practice_test_audio(
+    test_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_practice_hub_schema(db)
+    test = (
+        await db.execute(
+            select(OptionalListeningTest).where(
+                OptionalListeningTest.id == test_id,
+                OptionalListeningTest.is_active.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if not test or not test.audio_file_path:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Audio track not found")
+
+    path = await resolve_submission_file_async(
+        test.audio_file_path, db=db, fallback_name=test.audio_file_name or "audio.mp3"
+    )
+    ext = path.suffix.lower()
+    mime_map = {
+        ".mp3": "audio/mpeg",
+        ".wav": "audio/wav",
+        ".m4a": "audio/mp4",
+        ".ogg": "audio/ogg",
+        ".webm": "audio/webm",
+        ".aac": "audio/aac",
+    }
+    media_type = mime_map.get(ext, "audio/mpeg")
+    return FileResponse(
+        path=path,
+        media_type=media_type,
+        filename=test.audio_file_name or "listening_audio.mp3",
+        content_disposition_type="inline",
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=3600",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+        },
+    )
+
+
+@router.get("/tests/{test_id}/explanation-video")
+async def stream_practice_explanation_video(
+    test_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_practice_hub_schema(db)
+    test = (
+        await db.execute(
+            select(OptionalListeningTest).where(
+                OptionalListeningTest.id == test_id,
+                OptionalListeningTest.is_active.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if not test or not test.explanation_video_path:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Explanation video not found")
+
+    if current_user.role == UserRole.STUDENT:
+        sp = (
+            await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+        ).scalar_one_or_none()
+        has_att = False
+        if sp:
+            cnt = (
+                await db.execute(
+                    select(func.count(OptionalListeningAttempt.id)).where(
+                        OptionalListeningAttempt.test_id == test.id,
+                        OptionalListeningAttempt.student_id == sp.id,
+                    )
+                )
+            ).scalar_one()
+            has_att = int(cnt or 0) > 0
+        if not has_att:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Complete the test first to unlock the teacher's explanation video.",
+            )
+
+    path = await resolve_submission_file_async(
+        test.explanation_video_path, db=db, fallback_name=test.explanation_video_name or "explanation.mp4"
+    )
+    return FileResponse(
+        path=path,
+        media_type="video/mp4",
+        filename=test.explanation_video_name or "explanation.mp4",
+        content_disposition_type="inline",
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=3600",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+        },
+    )
 
 
 @router.post("/tests", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_teacher)])
@@ -456,7 +735,15 @@ async def create_optional_test(
     total_questions: int = Form(default=10),
     audio_lock_enabled: bool = Form(default=True),
     html_content: str | None = Form(default=None),
+    passages_json: str | None = Form(default=None),
+    questions_json: str | None = Form(default=None),
+    answer_key_json: str | None = Form(default=None),
+    raw_answer_key: str | None = Form(default=None),
+    audio_url: str | None = Form(default=None),
+    explanation_video_url: str | None = Form(default=None),
     file: UploadFile | None = File(default=None),
+    audio_file: UploadFile | None = File(default=None),
+    explanation_video_file: UploadFile | None = File(default=None),
     current_user: User = Depends(require_teacher),
     db: AsyncSession = Depends(get_db),
 ):
@@ -475,24 +762,88 @@ async def create_optional_test(
         orig_name = file.filename
         raw_bytes = await file.read()
         if len(raw_bytes) > 5 * 1024 * 1024:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="HTML file exceeds 5 MB limit")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file exceeds 5 MB limit")
         try:
             resolved_html = raw_bytes.decode("utf-8")
         except UnicodeDecodeError:
             resolved_html = raw_bytes.decode("latin-1", errors="replace")
 
-    if not resolved_html.strip():
+    # Validate structured passages, questions, and answer_key with Pydantic
+    validated_passages: list[dict[str, Any]] = []
+    if passages_json and passages_json.strip():
+        raw_p = _safe_json_loads(passages_json, [])
+        if isinstance(raw_p, list):
+            validated_passages = [PassageItem(**p).model_dump() for p in raw_p if isinstance(p, dict)]
+
+    validated_questions: list[dict[str, Any]] = []
+    if questions_json and questions_json.strip():
+        raw_q = _safe_json_loads(questions_json, [])
+        if isinstance(raw_q, list):
+            validated_questions = [QuestionItem(**q).model_dump() for q in raw_q if isinstance(q, dict)]
+
+    validated_key: dict[str, dict[str, Any]] = {}
+    if answer_key_json and answer_key_json.strip():
+        raw_k = _safe_json_loads(answer_key_json, {})
+        if isinstance(raw_k, dict):
+            for k, v in raw_k.items():
+                if isinstance(v, dict):
+                    validated_key[str(k)] = AnswerKeyEntry(**v).model_dump()
+                elif isinstance(v, str) and v.strip():
+                    validated_key[str(k)] = AnswerKeyEntry(accepted=[v.strip()]).model_dump()
+    elif raw_answer_key and raw_answer_key.strip():
+        parsed_k = parse_raw_answer_key(raw_answer_key)
+        validated_key = {k: v.model_dump() for k, v in parsed_k.items()}
+
+    if not validated_questions and not resolved_html.strip() and not validated_passages:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please upload an .html worksheet file or paste HTML content.",
+            detail="Please provide structured questions/passages or upload worksheet material.",
         )
 
+    # Save optional uploaded audio file to storage (B2 + DB fallback)
+    saved_audio_path: str | None = None
+    saved_audio_name: str | None = None
+    if audio_file is not None and audio_file.filename:
+        aud_dir = get_upload_root() / "practice_hub" / "audio"
+        aud_dir.mkdir(parents=True, exist_ok=True)
+        aud_ext = Path(audio_file.filename).suffix.lower() or ".mp3"
+        aud_dest = aud_dir / f"{uuid.uuid4().hex}{aud_ext}"
+        aud_bytes = await audio_file.read()
+        if len(aud_bytes) > 60 * 1024 * 1024:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Audio exceeds 60MB limit")
+        aud_dest.write_bytes(aud_bytes)
+        saved_audio_path = str(aud_dest.relative_to(get_upload_root())).replace("\\", "/")
+        saved_audio_name = Path(audio_file.filename).name
+        await save_file_blob(db, saved_audio_path, aud_bytes, audio_file.content_type or "audio/mpeg", saved_audio_name)
+
+    # Save optional uploaded explanation video (compressed via ffmpeg before B2/DB save)
+    saved_video_path: str | None = None
+    saved_video_name: str | None = None
+    if explanation_video_file is not None and explanation_video_file.filename:
+        vid_dir = get_upload_root() / "practice_hub" / "videos"
+        vid_dir.mkdir(parents=True, exist_ok=True)
+        vid_ext = Path(explanation_video_file.filename).suffix.lower() or ".mp4"
+        raw_vid_dest = vid_dir / f"{uuid.uuid4().hex}_raw{vid_ext}"
+        vid_bytes = await explanation_video_file.read()
+        if len(vid_bytes) > 200 * 1024 * 1024:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Video exceeds 200MB limit")
+        raw_vid_dest.write_bytes(vid_bytes)
+        final_vid, final_vid_name, final_vid_ct, _ = await _compress_video_file(
+            raw_vid_dest, vid_dir, Path(explanation_video_file.filename).name, explanation_video_file.content_type or "video/mp4"
+        )
+        saved_video_path = str(final_vid.relative_to(get_upload_root())).replace("\\", "/")
+        saved_video_name = final_vid_name
+        await save_file_blob(db, saved_video_path, final_vid.read_bytes(), final_vid_ct, final_vid_name)
+
+    # Global Non-Siloed Catalog by default (group_id = None -> All Students)
     parsed_gid: uuid.UUID | None = None
-    if group_id and group_id.strip() and group_id.strip().lower() not in ("all", "null", "none"):
+    if group_id and group_id.strip() and group_id.strip().lower() not in ("all", "__all__", "null", "none"):
         try:
             parsed_gid = uuid.UUID(group_id.strip())
         except ValueError:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid group_id")
+
+    resolved_total_q = len(validated_questions) if validated_questions else max(1, min(200, int(total_questions or 10)))
 
     test = OptionalListeningTest(
         title=clean_title,
@@ -501,9 +852,18 @@ async def create_optional_test(
         group_id=parsed_gid,
         instructions=(instructions or "").strip(),
         html_content=resolved_html,
-        file_original_name=orig_name or f"{norm_bucket}_worksheet.html",
-        total_questions=max(1, min(200, int(total_questions or 10))),
+        file_original_name=orig_name or f"{norm_bucket}_structured.json",
+        total_questions=resolved_total_q,
         audio_lock_enabled=bool(audio_lock_enabled),
+        passages_json=json.dumps(validated_passages, ensure_ascii=False) if validated_passages else None,
+        questions_json=json.dumps(validated_questions, ensure_ascii=False) if validated_questions else None,
+        answer_key_json=json.dumps(validated_key, ensure_ascii=False) if validated_key else None,
+        audio_file_path=saved_audio_path,
+        audio_file_name=saved_audio_name,
+        audio_url=(audio_url or "").strip() or None,
+        explanation_video_path=saved_video_path,
+        explanation_video_name=saved_video_name,
+        explanation_video_url=(explanation_video_url or "").strip() or None,
         created_by=current_user.id,
         is_active=True,
     )
@@ -518,9 +878,13 @@ async def create_optional_test(
         "bucket_label": BUCKET_LABELS.get(test.bucket, test.bucket),
         "skill_type": test.skill_type,
         "group_id": str(test.group_id) if test.group_id else None,
+        "group_name": "All Students",
         "file_original_name": test.file_original_name,
         "total_questions": test.total_questions,
         "audio_lock_enabled": bool(test.audio_lock_enabled),
+        "has_structured_questions": len(validated_questions) > 0,
+        "has_audio": bool(saved_audio_path or test.audio_url),
+        "has_explanation_video": bool(saved_video_path or test.explanation_video_url),
         "created_at": ensure_utc(test.created_at).isoformat(),
     }
 
@@ -534,7 +898,6 @@ async def delete_optional_test(
     test = (await db.execute(select(OptionalListeningTest).where(OptionalListeningTest.id == test_id))).scalar_one_or_none()
     if test is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Optional practice test not found")
-    # Soft-delete so historical student attempts & leaderboard audit trails are never destroyed
     test.is_active = False
     await db.commit()
     return {"success": True, "id": str(test_id)}
@@ -548,9 +911,10 @@ async def submit_optional_attempt(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Records a student's 1st try or Re-do attempt on an Optional Practice Hub test.
-    - Completely isolated from mandatory Assignments & formal grades.
-    - Preserves full attempt history and computes both best and latest metrics.
+    Records a student's 1st try or Retake attempt on a Reading/Listening Practice Hub test.
+    - When structured questions + authoritative answer_key exist, grades DETERMINISTICALLY on the server
+      and runs AI Mistake Analysis STRICTLY on missed/incorrect items (zero Writing rubric leakage).
+    - Preserves full attempt history and unlocks the teacher's explanation video.
     - Enforces idempotency_key + anti-farm Practice Star caps.
     """
     await ensure_practice_hub_schema(db)
@@ -565,9 +929,6 @@ async def submit_optional_attempt(
     ).scalar_one_or_none()
     if test is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Optional practice test not found")
-
-    if test.group_id is not None and profile.group_id != test.group_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This test is scoped to another group")
 
     idem_key = (body.idempotency_key or "").strip() or None
     if idem_key:
@@ -593,6 +954,12 @@ async def submit_optional_attempt(
                 "idempotent_replay": True,
                 "stars_awarded": 0,
                 "practice_stars_balance": int(getattr(profile, "practice_stars", 0) or 0),
+                "review": _safe_json_loads(existing_att.review_json, None),
+                "explanation_video_url": test.explanation_video_url,
+                "explanation_video_stream_url": (
+                    f"/api/v1/practice-hub/tests/{test.id}/explanation-video" if test.explanation_video_path else None
+                ),
+                "explanation_video_name": test.explanation_video_name,
                 **summary,
             }
 
@@ -608,10 +975,41 @@ async def submit_optional_attempt(
     ).scalars().all()
 
     attempt_num = len(prev_attempts) + 1
-    total_q = max(1, int(body.total_questions or test.total_questions or 10))
-    correct_q = max(0, min(total_q, int(body.correct_answers)))
-    score_pct = round((correct_q / total_q) * 100.0, 1)
     now = utcnow()
+
+    # Deterministic server-side grading when structured questions + answer_key exist
+    questions_list = _safe_json_loads(test.questions_json, [])
+    answer_key_map = _safe_json_loads(test.answer_key_json, {})
+    passages_list = _safe_json_loads(test.passages_json, [])
+
+    review_payload: dict[str, Any] | None = None
+    stored_answers_json = body.answers_json
+
+    if questions_list and answer_key_map and body.student_answers is not None:
+        graded = grade_answers_deterministically(questions_list, answer_key_map, body.student_answers)
+        graded_items = await analyze_missed_questions_ai(
+            skill_type=test.skill_type or "listening",
+            passages=passages_list,
+            graded_items=graded["items"],
+        )
+        correct_q = int(graded["correct_answers"])
+        total_q = int(graded["total_questions"])
+        score_pct = float(graded["score_percentage"])
+        review_payload = {
+            "correct_answers": correct_q,
+            "total_questions": total_q,
+            "score_percentage": score_pct,
+            "items": graded_items,
+            "proof_bookmarks": body.proof_bookmarks or {},
+        }
+        stored_answers_json = json.dumps(
+            {"student_answers": body.student_answers, "proof_bookmarks": body.proof_bookmarks or {}},
+            ensure_ascii=False,
+        )
+    else:
+        total_q = max(1, int(body.total_questions or test.total_questions or 10))
+        correct_q = max(0, min(total_q, int(body.correct_answers or 0)))
+        score_pct = round((correct_q / total_q) * 100.0, 1)
 
     # Anti-farm Practice Stars calculation
     stars_to_award = 0
@@ -658,7 +1056,8 @@ async def submit_optional_attempt(
         audio_lock_mode=(body.audio_lock_mode or "locked")[:32],
         stars_awarded=stars_to_award,
         idempotency_key=idem_key,
-        answers_json=body.answers_json,
+        answers_json=stored_answers_json,
+        review_json=json.dumps(review_payload, ensure_ascii=False) if review_payload else None,
         completed_at=now,
     )
     db.add(attempt)
@@ -690,6 +1089,12 @@ async def submit_optional_attempt(
         "idempotent_replay": False,
         "stars_awarded": awarded,
         "practice_stars_balance": int(getattr(profile, "practice_stars", 0) or 0),
+        "review": review_payload,
+        "explanation_video_url": test.explanation_video_url,
+        "explanation_video_stream_url": (
+            f"/api/v1/practice-hub/tests/{test.id}/explanation-video" if test.explanation_video_path else None
+        ),
+        "explanation_video_name": test.explanation_video_name,
         **summary,
     }
 

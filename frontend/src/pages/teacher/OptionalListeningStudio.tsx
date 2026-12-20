@@ -9,6 +9,10 @@ import {
   Loader2,
   Lock,
   Filter,
+  Sparkles,
+  Video,
+  Music,
+  CheckCircle2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -17,6 +21,11 @@ import {
   OptionalTestSummary,
   TeacherActivityItem,
   ListeningLeaderboardItem,
+  PracticePassage,
+  PracticeQuestion,
+  AnswerKeyEntry,
+  QuestionType,
+  aiImportPracticeTest,
   listOptionalTests,
   createOptionalTest,
   deleteOptionalTest,
@@ -33,16 +42,26 @@ export default function TeacherOptionalListeningStudioPage() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [students, setStudents] = useState<StudentListItem[]>([]);
 
-  // Create form state
+  // Create / AI Test Studio form state
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
   const [bucket, setBucket] = useState<PracticeBucket>("part_1");
   const [skillType, setSkillType] = useState<"listening" | "reading">("listening");
-  const [groupId, setGroupId] = useState("");
   const [totalQuestions, setTotalQuestions] = useState(10);
   const [instructions, setInstructions] = useState("");
   const [audioLockEnabled, setAudioLockEnabled] = useState(true);
   const [htmlFile, setHtmlFile] = useState<File | null>(null);
+  const [rawMaterial, setRawMaterial] = useState("");
+  const [rawAnswerKey, setRawAnswerKey] = useState("");
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioUrl, setAudioUrl] = useState("");
+  const [explanationVideoFile, setExplanationVideoFile] = useState<File | null>(null);
+  const [explanationVideoUrl, setExplanationVideoUrl] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [passages, setPassages] = useState<PracticePassage[]>([]);
+  const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
+  const [answerKey, setAnswerKey] = useState<Record<string, AnswerKeyEntry>>({});
+  const [aiWarnings, setAiWarnings] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
 
   // Teacher Activity filters
@@ -121,10 +140,71 @@ export default function TeacherOptionalListeningStudioPage() {
     if (tab === "leaderboard") loadLeaderboard();
   }, [tab, lbGroupId, lbBucket]);
 
+  const handleAiExtract = async () => {
+    if (!htmlFile && !rawMaterial.trim() && !rawAnswerKey.trim()) {
+      toast.error("Upload a worksheet (.html/.txt), paste material, or paste an Answer Key first.");
+      return;
+    }
+    setExtracting(true);
+    setAiWarnings([]);
+    try {
+      const fd = new FormData();
+      fd.append("skill_type", skillType);
+      fd.append("bucket", bucket);
+      if (rawMaterial.trim()) fd.append("raw_material", rawMaterial.trim());
+      if (rawAnswerKey.trim()) fd.append("raw_answer_key", rawAnswerKey.trim());
+      if (htmlFile) fd.append("file", htmlFile);
+
+      const draft = await aiImportPracticeTest(fd);
+      if (draft.title && !title.trim()) setTitle(draft.title);
+      setPassages(draft.passages || []);
+      setQuestions(draft.questions || []);
+      setAnswerKey(draft.answer_key || {});
+      if (draft.questions?.length) setTotalQuestions(draft.questions.length);
+      setAiWarnings(draft.warnings || []);
+      toast.success(
+        draft.ai_used
+          ? `AI extracted ${draft.questions.length} structured questions! Review & publish below.`
+          : `Parsed ${draft.questions.length} questions — review & edit below before publishing.`
+      );
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail ?? "AI extraction failed.");
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleAddEmptyQuestion = () => {
+    const nextNum = questions.length > 0 ? Math.max(...questions.map((q) => q.number)) + 1 : 1;
+    const partLabel = skillType === "reading" ? "Passage 1" : bucket.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    setQuestions((prev) => [
+      ...prev,
+      {
+        id: `q_${nextNum}`,
+        number: nextNum,
+        part: partLabel,
+        type: "gap_fill",
+        prompt: `Question ${nextNum}: _____`,
+        options: [],
+        group_instruction: "",
+        word_limit: "",
+      },
+    ]);
+    setAnswerKey((prev) => ({
+      ...prev,
+      [String(nextNum)]: prev[String(nextNum)] || { accepted: [""], proof_hint: "" },
+    }));
+    setTotalQuestions(questions.length + 1);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !htmlFile) {
-      toast.error("Please enter a title and attach an .html worksheet file.");
+    if (!title.trim()) {
+      toast.error("Please enter a test title.");
+      return;
+    }
+    if (questions.length === 0 && !htmlFile && !rawMaterial.trim()) {
+      toast.error("Extract or add structured questions, or attach worksheet material.");
       return;
     }
     setCreating(true);
@@ -133,17 +213,38 @@ export default function TeacherOptionalListeningStudioPage() {
       fd.append("title", title.trim());
       fd.append("bucket", bucket);
       fd.append("skill_type", skillType);
-      if (groupId) fd.append("group_id", groupId);
-      fd.append("total_questions", String(totalQuestions));
+      fd.append("total_questions", String(questions.length > 0 ? questions.length : totalQuestions));
       fd.append("instructions", instructions.trim());
       fd.append("audio_lock_enabled", String(audioLockEnabled));
-      fd.append("file", htmlFile);
+      if (passages.length > 0) fd.append("passages_json", JSON.stringify(passages));
+      if (questions.length > 0) fd.append("questions_json", JSON.stringify(questions));
+      if (Object.keys(answerKey).length > 0) {
+        fd.append("answer_key_json", JSON.stringify(answerKey));
+      } else if (rawAnswerKey.trim()) {
+        fd.append("raw_answer_key", rawAnswerKey.trim());
+      }
+      if (htmlFile) fd.append("file", htmlFile);
+      else if (rawMaterial.trim() && questions.length === 0) fd.append("html_content", rawMaterial.trim());
+      if (audioFile) fd.append("audio_file", audioFile);
+      if (audioUrl.trim()) fd.append("audio_url", audioUrl.trim());
+      if (explanationVideoFile) fd.append("explanation_video_file", explanationVideoFile);
+      if (explanationVideoUrl.trim()) fd.append("explanation_video_url", explanationVideoUrl.trim());
 
       await createOptionalTest(fd);
-      toast.success("Optional .html practice test published!");
+      toast.success("Interactive test published to ALL students!");
       setTitle("");
       setInstructions("");
       setHtmlFile(null);
+      setRawMaterial("");
+      setRawAnswerKey("");
+      setAudioFile(null);
+      setAudioUrl("");
+      setExplanationVideoFile(null);
+      setExplanationVideoUrl("");
+      setPassages([]);
+      setQuestions([]);
+      setAnswerKey({});
+      setAiWarnings([]);
       setShowForm(false);
       loadTests();
     } catch (err: any) {
@@ -217,33 +318,58 @@ export default function TeacherOptionalListeningStudioPage() {
         })}
       </div>
 
-      {/* Upload Form */}
+      {/* Teacher AI Test Studio Form */}
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 space-y-4 shadow-xs"
+          className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 space-y-5 shadow-xs"
         >
-          <h2 className="text-sm font-bold text-[#1F242B]">Publish Optional .html Practice Test</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
             <div>
-              <label className="label">Title *</label>
+              <h2 className="text-sm sm:text-base font-bold text-[#1F242B] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#D97736]" />
+                <span>AI Test Studio — Reading &amp; Listening Publisher</span>
+              </h2>
+              <p className="text-xs text-[#5A626A] mt-0.5">
+                Published globally to <strong>All Students</strong>. Raw files &amp; answer keys stay strictly server-side.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-[#EEF5F0] border border-[#C5DBCC] text-[11px] font-bold text-[#3F7A5E]">
+              Global Catalog (All Levels)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="sm:col-span-2">
+              <label className="label">Test Title *</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Cambridge 18 Test 2 — Part 1"
+                placeholder="e.g., Cambridge 18 Test 2 — Reading Passage 1"
                 className="input"
               />
             </div>
             <div>
-              <label className="label">Bucket (Part 1–4 / Full) *</label>
+              <label className="label">Skill Type *</label>
+              <select
+                value={skillType}
+                onChange={(e) => setSkillType(e.target.value as "listening" | "reading")}
+                className="input"
+              >
+                <option value="listening">Listening (Leaderboard Eligible)</option>
+                <option value="reading">Reading (Split-Screen Runner)</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Part / Bucket *</label>
               <select
                 value={bucket}
                 onChange={(e) => {
                   const val = e.target.value as PracticeBucket;
                   setBucket(val);
-                  setTotalQuestions(val === "full" ? 40 : 10);
+                  if (questions.length === 0) setTotalQuestions(val === "full" ? 40 : 10);
                 }}
                 className="input"
               >
@@ -254,74 +380,323 @@ export default function TeacherOptionalListeningStudioPage() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="label">Target Group</label>
-              <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className="input">
-                <option value="">All Groups (Public Practice)</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label">Skill Type</label>
-              <select
-                value={skillType}
-                onChange={(e) => setSkillType(e.target.value as "listening" | "reading")}
-                className="input"
-              >
-                <option value="listening">Listening (Counts on Leaderboard)</option>
-                <option value="reading">Reading Practice</option>
-              </select>
-            </div>
-            <div>
-              <label className="label">Total Questions</label>
-              <input
-                type="number"
-                min={1}
-                max={200}
-                value={totalQuestions}
-                onChange={(e) => setTotalQuestions(Number(e.target.value) || 10)}
-                className="input"
-              />
-            </div>
-            <div className="flex items-end pb-2">
-              <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1F242B] cursor-pointer">
+          </div>
+
+          {/* Step 1: Source Material + Authoritative Answer Key */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9]">
+            <div className="space-y-2.5">
+              <label className="label">1. Source Worksheet (.html / .txt upload or paste text)</label>
+              <label className="min-h-[42px] px-3.5 py-2 rounded-xl border border-dashed border-[#D97736]/50 bg-[#FFFFFF] hover:bg-[#FDF1E8] flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
+                <FileUp className="w-4 h-4 text-[#D97736]" />
+                <span className="truncate">{htmlFile ? htmlFile.name : "Upload .html / .htm / .txt file (optional)..."}</span>
                 <input
-                  type="checkbox"
-                  checked={audioLockEnabled}
-                  onChange={(e) => setAudioLockEnabled(e.target.checked)}
-                  className="rounded border-[#E5DEC9] text-[#D97736]"
+                  type="file"
+                  accept=".html,.htm,.txt,text/html,text/plain"
+                  className="hidden"
+                  onChange={(e) => setHtmlFile(e.target.files?.[0] || null)}
                 />
-                <Lock className="w-3.5 h-3.5 text-[#3F7A5E]" />
-                <span>Enforce Exam-Style Audio Lock</span>
               </label>
+              <textarea
+                rows={4}
+                value={rawMaterial}
+                onChange={(e) => setRawMaterial(e.target.value)}
+                placeholder="Or paste reading passage & questions here for Gemini AI extraction..."
+                className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-xs text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+              />
+            </div>
+
+            <div className="space-y-2.5">
+              <label className="label">2. Authoritative Answer Key + Optional Proof Hints (Server-Only)</label>
+              <textarea
+                rows={6}
+                value={rawAnswerKey}
+                onChange={(e) => setRawAnswerKey(e.target.value)}
+                placeholder={"1. library / bookshop | Para B, line 3\n2. TRUE | Paragraph A states...\n3. NOT GIVEN | No cost mentioned\n4. B | 01:42 speaker corrects date"}
+                className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-xs font-mono text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-[#5A626A]">
+                  Use <code>/</code> for alternative answers and <code>|</code> for proof hints.
+                </span>
+                <button
+                  type="button"
+                  disabled={extracting}
+                  onClick={handleAiExtract}
+                  className="min-h-[38px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                >
+                  {extracting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span>{extracting ? "Extracting..." : "Extract with AI"}</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          <div>
-            <label className="label">Attach Interactive .html Worksheet *</label>
-            <label className="min-h-[46px] px-4 py-3 rounded-xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
-              <FileUp className="w-4 h-4 text-[#D97736]" />
-              <span>{htmlFile ? htmlFile.name : "Choose .html / .htm file..."}</span>
+          {/* Optional Audio Track (for Listening) & Explanation Video */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
+                  <Music className="w-4 h-4 text-[#D97736]" />
+                  Listening Audio Track (Optional)
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3F7A5E] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={audioLockEnabled}
+                    onChange={(e) => setAudioLockEnabled(e.target.checked)}
+                    className="rounded border-[#E5DEC9] text-[#D97736]"
+                  />
+                  <Lock className="w-3 h-3" />
+                  <span>Exam Audio Lock</span>
+                </label>
+              </div>
+              <label className="min-h-[38px] px-3 py-2 rounded-xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
+                <FileUp className="w-3.5 h-3.5 text-[#D97736]" />
+                <span className="truncate">{audioFile ? audioFile.name : "Upload audio (.mp3, .m4a, .wav, .ogg)..."}</span>
+                <input
+                  type="file"
+                  accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm"
+                  className="hidden"
+                  onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
+                />
+              </label>
               <input
-                type="file"
-                accept=".html,.htm,text/html"
-                className="hidden"
-                onChange={(e) => setHtmlFile(e.target.files?.[0] || null)}
+                type="url"
+                value={audioUrl}
+                onChange={(e) => setAudioUrl(e.target.value)}
+                placeholder="Or paste external audio URL (https://...)"
+                className="input text-xs"
               />
-            </label>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] space-y-2.5">
+              <span className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
+                <Video className="w-4 h-4 text-[#D97736]" />
+                Teacher Explanation Video (Unlocked After Submit)
+              </span>
+              <label className="min-h-[38px] px-3 py-2 rounded-xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
+                <FileUp className="w-3.5 h-3.5 text-[#D97736]" />
+                <span className="truncate">
+                  {explanationVideoFile ? explanationVideoFile.name : "Upload explanation video (.mp4, .mov, .webm)..."}
+                </span>
+                <input
+                  type="file"
+                  accept="video/*,.mp4,.mov,.webm,.mkv"
+                  className="hidden"
+                  onChange={(e) => setExplanationVideoFile(e.target.files?.[0] || null)}
+                />
+              </label>
+              <input
+                type="url"
+                value={explanationVideoUrl}
+                onChange={(e) => setExplanationVideoUrl(e.target.value)}
+                placeholder="Or paste YouTube / Loom / Vimeo explanation URL"
+                className="input text-xs"
+              />
+            </div>
+          </div>
+
+          {/* Step 2: Human-in-the-Loop Structured Review Editor */}
+          <div className="space-y-3 p-4 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE]/60">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#3F7A5E]" />
+                <span className="text-xs sm:text-sm font-bold text-[#1F242B]">
+                  Structured Review ({passages.length} Passage{passages.length === 1 ? "" : "s"} · {questions.length} Question{questions.length === 1 ? "" : "s"})
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPassages((prev) => [
+                      ...prev,
+                      {
+                        id: `p_${prev.length + 1}`,
+                        label: skillType === "reading" ? `Passage ${prev.length + 1}` : `Part ${prev.length + 1}`,
+                        title: "",
+                        content: "",
+                      },
+                    ])
+                  }
+                  className="min-h-[34px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-bold text-[#1F242B] hover:border-[#D97736]"
+                >
+                  + Add Passage
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddEmptyQuestion}
+                  className="min-h-[34px] px-3 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-bold text-[#1F242B] hover:border-[#D97736]"
+                >
+                  + Add Question
+                </button>
+              </div>
+            </div>
+
+            {aiWarnings.length > 0 && (
+              <div className="p-2.5 rounded-lg bg-[#FDF1E8] border border-[#D97736]/30 text-[11px] text-[#BF6326]">
+                {aiWarnings.join(" ")}
+              </div>
+            )}
+
+            {passages.length > 0 && (
+              <div className="space-y-2">
+                {passages.map((p, idx) => (
+                  <div key={p.id} className="p-3 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] space-y-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={p.label}
+                        onChange={(e) =>
+                          setPassages((prev) => prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))
+                        }
+                        className="input text-xs w-32"
+                        placeholder="Passage 1"
+                      />
+                      <input
+                        type="text"
+                        value={p.title}
+                        onChange={(e) =>
+                          setPassages((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))
+                        }
+                        className="input text-xs flex-1"
+                        placeholder="Passage / Section Title"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPassages((prev) => prev.filter((_, i) => i !== idx))}
+                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={p.content}
+                      onChange={(e) =>
+                        setPassages((prev) => prev.map((x, i) => (i === idx ? { ...x, content: e.target.value } : x)))
+                      }
+                      placeholder="Clean passage text (never raw HTML)..."
+                      className="w-full p-2.5 rounded-lg border border-[#E5DEC9] bg-[#F7F4EE] text-xs text-[#1F242B]"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {questions.length > 0 && (
+              <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                {questions.map((q, idx) => {
+                  const keyStr = String(q.number);
+                  const kEntry = answerKey[keyStr] || { accepted: [""], proof_hint: "" };
+                  return (
+                    <div key={q.id + idx} className="p-3 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <span className="sm:col-span-1 text-xs font-mono font-bold text-[#D97736]">
+                          Q{q.number}
+                        </span>
+                        <select
+                          value={q.type}
+                          onChange={(e) => {
+                            const nextType = e.target.value as QuestionType;
+                            setQuestions((prev) =>
+                              prev.map((x, i) =>
+                                i === idx
+                                  ? {
+                                      ...x,
+                                      type: nextType,
+                                      options:
+                                        nextType === "tfng"
+                                          ? ["TRUE", "FALSE", "NOT GIVEN"]
+                                          : nextType === "ynng"
+                                            ? ["YES", "NO", "NOT GIVEN"]
+                                            : nextType === "mcq" && x.options.length === 0
+                                              ? ["A", "B", "C", "D"]
+                                              : x.options,
+                                    }
+                                  : x
+                              )
+                            );
+                          }}
+                          className="sm:col-span-2 input text-xs py-1.5"
+                        >
+                          <option value="gap_fill">Gap Fill</option>
+                          <option value="tfng">T/F/NG</option>
+                          <option value="ynng">Y/N/NG</option>
+                          <option value="mcq">MCQ</option>
+                          <option value="matching">Matching</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={q.part}
+                          onChange={(e) =>
+                            setQuestions((prev) => prev.map((x, i) => (i === idx ? { ...x, part: e.target.value } : x)))
+                          }
+                          className="sm:col-span-2 input text-xs py-1.5"
+                          placeholder="Part 1"
+                        />
+                        <input
+                          type="text"
+                          value={q.prompt}
+                          onChange={(e) =>
+                            setQuestions((prev) => prev.map((x, i) => (i === idx ? { ...x, prompt: e.target.value } : x)))
+                          }
+                          className="sm:col-span-6 input text-xs py-1.5"
+                          placeholder="Question prompt..."
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                          className="sm:col-span-1 p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg justify-self-end"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={(kEntry.accepted || []).join(" / ")}
+                          onChange={(e) => {
+                            const acc = e.target.value
+                              .split("/")
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+                            setAnswerKey((prev) => ({
+                              ...prev,
+                              [keyStr]: { accepted: acc, proof_hint: kEntry.proof_hint || "" },
+                            }));
+                          }}
+                          className="input text-xs py-1.5 font-mono"
+                          placeholder="Answer Key (e.g., library / bookshop)"
+                        />
+                        <input
+                          type="text"
+                          value={kEntry.proof_hint || ""}
+                          onChange={(e) =>
+                            setAnswerKey((prev) => ({
+                              ...prev,
+                              [keyStr]: { accepted: kEntry.accepted || [], proof_hint: e.target.value },
+                            }))
+                          }
+                          className="input text-xs py-1.5"
+                          placeholder="Proof / Passage / Timestamp Hint (for AI Mistake Analysis)"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div>
-            <label className="label">Short Note / Instructions (Optional)</label>
+            <label className="label">Instructions for Students (Optional)</label>
             <input
               type="text"
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="e.g., Listen once without pausing and enter your checked score below."
+              placeholder="e.g., Write ONE WORD AND/OR A NUMBER for each answer."
               className="input"
             />
           </div>
@@ -337,10 +712,10 @@ export default function TeacherOptionalListeningStudioPage() {
             <button
               type="submit"
               disabled={creating}
-              className="min-h-[40px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+              className="min-h-[42px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5"
             >
-              {creating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Publish to Hub</span>
+              {creating && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>Publish to All Students</span>
             </button>
           </div>
         </form>

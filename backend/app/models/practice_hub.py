@@ -23,10 +23,20 @@ class OptionalListeningTest(UUIDPKMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True
     )
     instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
-    html_content: Mapped[str] = mapped_column(Text, nullable=False)
+    html_content: Mapped[str] = mapped_column(Text, default="", nullable=False)
     file_original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     total_questions: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     audio_lock_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Structured Interactive Test Engine fields (answer_key_json is strictly server/teacher-only)
+    passages_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    questions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    answer_key_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    audio_file_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    audio_file_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    audio_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    explanation_video_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    explanation_video_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    explanation_video_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -56,6 +66,7 @@ class OptionalListeningAttempt(UUIDPKMixin, Base):
     stars_awarded: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True, index=True)
     answers_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
