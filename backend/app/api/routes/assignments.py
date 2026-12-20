@@ -662,7 +662,8 @@ async def list_assignments(
 @router.post("", response_model=AssignmentOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_teacher)])
 @router.post("/", response_model=AssignmentOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_teacher)], include_in_schema=False)
 async def create_assignment(
-    group_id: str = Form(...),
+    group_id: str | None = Form(default=None),
+    scope: str | None = Form(default=None),
     title: str = Form(...),
     description: str = Form(default="[]"),
     deadline: str = Form(...),
@@ -678,20 +679,44 @@ async def create_assignment(
     current_user: User = Depends(require_teacher),
 ):
     """
-    Creates an assignment for a group.
-    - Default status is 'published'.
-    - Rejects creating assignments for archived groups.
-    - Accepts optional homework attachment file (up to 10MB).
-    - Accepts optional vocabulary CSV file (word,translation format).
-    - Accepts up to 10 assignment images (up to 10MB each). Image #11 is rejected with 400.
+    Creates an assignment for a single group OR across all active groups when
+    group_id is omitted/'all'/'__all__' or scope='all'.
     """
-    try:
-        group_uuid = uuid.UUID(group_id.strip())
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid group_id format: '{group_id}'",
+    raw_gid = (group_id or "").strip()
+    is_all_groups = (
+        (scope or "").strip().lower() == "all"
+        or raw_gid.lower() in ("", "all", "__all__", "null", "none")
+    )
+
+    target_groups: list[Group] = []
+    if is_all_groups:
+        target_groups = list(
+            (await db.execute(select(Group).where(Group.is_active.is_(True)).order_by(Group.created_at.asc()))).scalars().all()
         )
+        if not target_groups:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No active groups available to publish to.",
+            )
+        group_uuid = target_groups[0].id
+        group = target_groups[0]
+    else:
+        try:
+            group_uuid = uuid.UUID(raw_gid)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid group_id format: '{group_id}'",
+            )
+        group = (await db.execute(select(Group).where(Group.id == group_uuid))).scalar_one_or_none()
+        if group is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Group not found")
+        if not group.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot create assignments for an archived group",
+            )
+        target_groups = [group]
 
     clean_title = (title or "").strip()
     if not clean_title:
@@ -741,15 +766,6 @@ async def create_assignment(
                 detail="Prerequisite assignment not found",
             )
 
-    group = (await db.execute(select(Group).where(Group.id == group_uuid))).scalar_one_or_none()
-    if group is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Group not found")
-    if not group.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot create assignments for an archived group",
-        )
-
     valid_images = [img for img in (images or []) if img.filename]
     if len(valid_images) > 10:
         raise HTTPException(
@@ -774,40 +790,49 @@ async def create_assignment(
             except Exception as exc:
                 logger.warning("Could not embed HTML task content in description: %s", exc)
 
-    assignment = Assignment(
-        group_id=group_uuid,
-        title=clean_title,
-        description=clean_description,
-        deadline=parsed_deadline,
-        is_hard_deadline=is_hard_deadline,
-        status=assign_status,
-        order_index=order_index,
-        cycle_number=getattr(group, "current_cycle", 1) or 1,
-        prerequisite_id=prereq_uuid,
-        file_path=file_path,
-        file_original_name=file_orig_name,
-        file_content_type=file_content_type,
-        file_size_bytes=file_size,
-        created_by=current_user.id,
-    )
-    db.add(assignment)
+    created_assignments: list[Assignment] = []
+    for grp in target_groups:
+        a_row = Assignment(
+            group_id=grp.id,
+            title=clean_title,
+            description=clean_description,
+            deadline=parsed_deadline,
+            is_hard_deadline=is_hard_deadline,
+            status=assign_status,
+            order_index=order_index,
+            cycle_number=getattr(grp, "current_cycle", 1) or 1,
+            prerequisite_id=prereq_uuid if grp.id == group_uuid else None,
+            file_path=file_path,
+            file_original_name=file_orig_name,
+            file_content_type=file_content_type,
+            file_size_bytes=file_size,
+            created_by=current_user.id,
+        )
+        db.add(a_row)
+        created_assignments.append(a_row)
     await db.flush()
+    assignment = created_assignments[0]
 
-    # Save images if provided
+    # Save images ONCE and attach references to all created assignments
     from app.models.assignment import AssignmentImage
     from app.utils.files import save_assignment_image
 
+    saved_img_metas: list[tuple[str, str, str, int, int]] = []
     for idx, img_file in enumerate(valid_images):
         img_path, img_orig_name, img_content_type, img_size = await save_assignment_image(img_file, assignment.id, db=db)
-        assign_img = AssignmentImage(
-            assignment_id=assignment.id,
-            file_path=img_path,
-            file_original_name=img_orig_name,
-            file_content_type=img_content_type,
-            file_size_bytes=img_size,
-            order_index=idx,
-        )
-        db.add(assign_img)
+        saved_img_metas.append((img_path, img_orig_name, img_content_type, img_size, idx))
+
+    for a_row in created_assignments:
+        for img_path, img_orig_name, img_content_type, img_size, idx in saved_img_metas:
+            assign_img = AssignmentImage(
+                assignment_id=a_row.id,
+                file_path=img_path,
+                file_original_name=img_orig_name,
+                file_content_type=img_content_type,
+                file_size_bytes=img_size,
+                order_index=idx,
+            )
+            db.add(assign_img)
 
     vocab_words = []
     if vocab_file is not None and vocab_file.filename:

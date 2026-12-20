@@ -32,6 +32,7 @@ import {
 } from "@/services/practiceHubService";
 import { getAuthenticatedImageUrl } from "@/services/api";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 
 interface InteractivePracticeRunnerModalProps {
   test: OptionalTestDetail;
@@ -62,15 +63,21 @@ function toEmbedVideoUrl(url: string): string | null {
   return null;
 }
 
-export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerModalProps> = ({
+export const InteractivePracticeRunnerModal: React.FC<InteractivePracticeRunnerModalProps> = (props) => (
+  <ErrorBoundary>
+    <InteractivePracticeRunnerInner {...props} />
+  </ErrorBoundary>
+);
+
+const InteractivePracticeRunnerInner: React.FC<InteractivePracticeRunnerModalProps> = ({
   test,
   initialViewMode = "take",
   onClose,
   onCompleted,
 }) => {
-  const isReading = test.skill_type === "reading";
-  const passages = test.passages || [];
-  const questions = test.questions || [];
+  const isReading = test?.skill_type === "reading";
+  const passages = Array.isArray(test?.passages) ? test.passages : [];
+  const questions = Array.isArray(test?.questions) ? test.questions : [];
 
   const [nightMode, setNightMode] = useState(false);
   const [fontScale, setFontScale] = useState<FontScale>("base");

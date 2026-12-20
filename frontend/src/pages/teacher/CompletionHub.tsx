@@ -654,18 +654,19 @@ export default function TeacherCompletionHubPage({
 
   const handleQuickCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedGroupId || selectedGroupId === "__all__" || !newTitle.trim()) {
-      toast.error(
-        selectedGroupId === "__all__"
-          ? "Please select a specific group before creating a new module."
-          : "Please select a group and enter a title."
-      );
+    if (!newTitle.trim()) {
+      toast.error("Please enter a title.");
       return;
     }
     setCreating(true);
     try {
       const formData = new FormData();
-      formData.append("group_id", selectedGroupId);
+      if (!selectedGroupId || selectedGroupId === "__all__") {
+        formData.append("group_id", "all");
+        formData.append("scope", "all");
+      } else {
+        formData.append("group_id", selectedGroupId);
+      }
       const rawTitle = newTitle.trim();
       let finalTitle = rawTitle;
       if (activeSection === "challenges" && !rawTitle.toLowerCase().includes("challenge")) {
