@@ -392,7 +392,8 @@ export const submitHomework = (
   tab_switch_count?: number,
   verification_code?: string | null,
   blur_count?: number,
-  copy_paste_count?: number
+  copy_paste_count?: number,
+  proofs_notes?: string | null
 ) => {
   const formData = new FormData();
   formData.append("assignment_id", String(assignment_id));
@@ -401,6 +402,10 @@ export const submitHomework = (
   if (textContent) {
     formData.append("content", textContent);
     formData.append("text_answer", textContent);
+  }
+  const proofsContent = (proofs_notes || "").trim();
+  if (proofsContent) {
+    formData.append("proofs_notes", proofsContent);
   }
 
   if (tab_switch_count !== undefined && tab_switch_count > 0) {

@@ -98,6 +98,7 @@ class SubmissionOut(BaseModel):
     student_id: uuid.UUID
     student_name: str
     text_answer: str | None
+    proofs_notes: str | None = None
     file_url: str | None
     file_original_name: str | None
     images: list[SubmissionImageOut] = []

@@ -314,6 +314,12 @@ def _submission_to_out(
 
     expose_dup = not hide_duplicate_flags
 
+    extracted_proofs: str | None = None
+    if sub.text_answer and "--- Proofs & Evidence Notes ---" in sub.text_answer:
+        parts = sub.text_answer.split("--- Proofs & Evidence Notes ---", 1)
+        if len(parts) == 2 and parts[1].strip():
+            extracted_proofs = parts[1].strip()
+
     return SubmissionOut(
         id=sub.id,
         assignment_id=sub.assignment_id,
@@ -321,6 +327,7 @@ def _submission_to_out(
         student_id=sub.student_id,
         student_name=sub.student.full_name if sub.student else "",
         text_answer=sub.text_answer,
+        proofs_notes=extracted_proofs,
         file_url=primary_file_url,
         file_original_name=sub.file_original_name,
         images=images_out,
@@ -364,6 +371,7 @@ async def submit_homework(
     assignment_id: str = Form(...),
     text_answer: str | None = Form(default=None),
     content: str | None = Form(default=None),
+    proofs_notes: str | None = Form(default=None),
     file: UploadFile | None = File(default=None),
     voice_file: UploadFile | None = File(default=None),
     audio_file: UploadFile | None = File(default=None),
@@ -426,8 +434,15 @@ async def submit_homework(
             detail=f"Task is locked: {lock_reason or 'This lesson has not been unlocked yet.'}",
         )
 
-    # Harmonize text answer from content or text_answer
+    # Harmonize text answer from content or text_answer + optional explicit proofs_notes
     raw_text = (content or text_answer or "").strip() or None
+    clean_proofs = (proofs_notes or "").strip() or None
+    if clean_proofs:
+        if raw_text:
+            if "--- Proofs & Evidence Notes ---" not in raw_text:
+                raw_text = f"{raw_text}\n\n--- Proofs & Evidence Notes ---\n{clean_proofs}"
+        else:
+            raw_text = f"--- Proofs & Evidence Notes ---\n{clean_proofs}"
 
     # Collect and validate all image uploads across all potential form field keys
     all_images: list[UploadFile] = []

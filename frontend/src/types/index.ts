@@ -669,6 +669,7 @@ export interface SubmissionOut {
   student_id: string;
   student_name: string;
   text_answer: string | null;
+  proofs_notes?: string | null;
   file_url: string | null;
   file_original_name: string | null;
   file_content_type?: string | null;
