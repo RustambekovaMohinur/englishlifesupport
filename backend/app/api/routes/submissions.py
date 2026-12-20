@@ -314,6 +314,12 @@ def _submission_to_out(
 
     expose_dup = not hide_duplicate_flags
 
+    extracted_proofs: str | None = None
+    if sub.text_answer and "--- Proofs & Evidence Notes ---" in sub.text_answer:
+        parts = sub.text_answer.split("--- Proofs & Evidence Notes ---", 1)
+        if len(parts) == 2 and parts[1].strip():
+            extracted_proofs = parts[1].strip()
+
     return SubmissionOut(
         id=sub.id,
         assignment_id=sub.assignment_id,
@@ -321,6 +327,7 @@ def _submission_to_out(
         student_id=sub.student_id,
         student_name=sub.student.full_name if sub.student else "",
         text_answer=sub.text_answer,
+        proofs_notes=extracted_proofs,
         file_url=primary_file_url,
         file_original_name=sub.file_original_name,
         images=images_out,
@@ -364,6 +371,7 @@ async def submit_homework(
     assignment_id: str = Form(...),
     text_answer: str | None = Form(default=None),
     content: str | None = Form(default=None),
+    proofs_notes: str | None = Form(default=None),
     file: UploadFile | None = File(default=None),
     voice_file: UploadFile | None = File(default=None),
     audio_file: UploadFile | None = File(default=None),
@@ -426,8 +434,15 @@ async def submit_homework(
             detail=f"Task is locked: {lock_reason or 'This lesson has not been unlocked yet.'}",
         )
 
-    # Harmonize text answer from content or text_answer
+    # Harmonize text answer from content or text_answer + optional explicit proofs_notes
     raw_text = (content or text_answer or "").strip() or None
+    clean_proofs = (proofs_notes or "").strip() or None
+    if clean_proofs:
+        if raw_text:
+            if "--- Proofs & Evidence Notes ---" not in raw_text:
+                raw_text = f"{raw_text}\n\n--- Proofs & Evidence Notes ---\n{clean_proofs}"
+        else:
+            raw_text = f"--- Proofs & Evidence Notes ---\n{clean_proofs}"
 
     # Collect and validate all image uploads across all potential form field keys
     all_images: list[UploadFile] = []
@@ -717,7 +732,7 @@ async def submit_homework(
             await record_file_blob(
                 db, img_path, img_size, img_content_type, img_orig_name,
                 storage_backend=img_backend,
-                data=img_bytes if img_backend != "b2" else None,
+                data=img_bytes,
             )
 
             sub_img = SubmissionImage(
@@ -859,6 +874,34 @@ async def submit_homework(
                     # Check Perfect Week
                     if profile.group_id:
                         await check_and_award_perfect_week(db, profile.id, profile.group_id)
+
+                    # Award Practice Stars (strictly separate from formal grades) for Writing Challenges & Reading/Listening modules
+                    try:
+                        from app.api.routes.assignments import _extract_mock_meta
+                        from app.api.routes.practice_hub import award_practice_stars_atomic
+                        _meta = _extract_mock_meta(assignment)
+                        if _meta.get("is_challenge"):
+                            await award_practice_stars_atomic(
+                                db,
+                                student_id=profile.id,
+                                source_type="writing_challenge",
+                                source_id=str(assignment.id),
+                                amount=20,
+                                reason=f"Writing Challenge completed: {assignment.title}",
+                                idempotency_key=f"sub_practice:{submission.id}",
+                            )
+                        elif _meta.get("lr_module_type") in ("reading", "listening"):
+                            await award_practice_stars_atomic(
+                                db,
+                                student_id=profile.id,
+                                source_type=str(_meta.get("lr_module_type")),
+                                source_id=str(assignment.id),
+                                amount=15,
+                                reason=f"{str(_meta.get('lr_module_type')).capitalize()} practice completed: {assignment.title}",
+                                idempotency_key=f"sub_practice:{submission.id}",
+                            )
+                    except Exception as ps_exc:
+                        logger.warning("Non-fatal practice star award error: %s", ps_exc)
             else:
                 # On resubmission/update, maintain streak without duplicating stars/XP
                 await update_student_streak(db, profile.id, now.strftime("%Y-%m-%d"))
@@ -945,7 +988,19 @@ async def submit_homework(
             detail="Submission not found after creation",
         )
 
-    if has_text or has_audio:
+    # Only trigger background AI Writing evaluation for Writing tasks (never Listening/Reading answer sheets or proof notes)
+    assign_title_l = (assignment.title or "").lower()
+    assign_desc_l = (assignment.description or "").lower()
+    is_lr_assignment = (
+        '"lr_module_type"' in assign_desc_l
+        or '"type": "listening_reading"' in assign_desc_l
+        or '"type":"listening_reading"' in assign_desc_l
+        or (
+            any(k in assign_title_l for k in ("listening", "reading"))
+            and "writing" not in assign_title_l
+        )
+    )
+    if has_audio or (has_text and not is_lr_assignment):
         background_tasks.add_task(evaluate_submission_background, submission_id)
 
     # Silent for student: never expose duplicate/anti-cheat flags in student response

@@ -1,6 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { CheckmarkShopCard } from "@/components/CheckmarkShopCard";
+import { PracticeStickerStoreCard } from "@/components/PracticeStickerStoreCard";
 import { PremiumBadge } from "@/components/PremiumBadge";
 import toast from "react-hot-toast";
 import { LoadingRows, StatCard } from "@/components/ui";
@@ -35,6 +36,12 @@ export default function StudentProfilePage() {
   const [showStudentQR, setShowStudentQR] = useState(false);
   const [isStudentCopied, setIsStudentCopied] = useState(false);
   const [isUnlinkingStudent, setIsUnlinkingStudent] = useState(false);
+  const [activeNameplate, setActiveNameplate] = useState<{
+    emoji: string | null;
+    label: string | null;
+    expiresAt: string | null;
+  }>({ emoji: null, label: null, expiresAt: null });
+
   const [isLoading, setIsLoading] = useState(true);
 
   // Edit modal state
@@ -310,8 +317,19 @@ export default function StudentProfilePage() {
 
 
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold text-zinc-900 dark:text-white">{profile.full_name} <PremiumBadge plan={premiumStatus?.premium_plan} custom_badge={premiumStatus?.custom_badge} className="text-lg" /></h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-xl font-bold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
+                  {activeNameplate.emoji && (
+                    <span
+                      title={activeNameplate.label || "Active 7-Day Nameplate Sticker"}
+                      className="text-xl leading-none"
+                    >
+                      {activeNameplate.emoji}
+                    </span>
+                  )}
+                  <span>{profile.full_name}</span>
+                  <PremiumBadge plan={premiumStatus?.premium_plan} custom_badge={premiumStatus?.custom_badge} className="text-lg" />
+                </h2>
                 <span className="badge bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 capitalize">{profile.role}</span>
               </div>
               <p className="text-sm font-medium text-brand-600 dark:text-brand-400">@{profile.username}</p>
@@ -419,6 +437,15 @@ export default function StudentProfilePage() {
             <span className="text-zinc-500 dark:text-zinc-400">Candidate ID</span>
             <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500 break-all">{profile.user_id}</span>
           </div>
+        </div>
+
+        {/* Practice Stars & 7-Day Nameplate Sticker Store (500 Practice Stars) */}
+        <div className="pt-4 border-t border-[#E5DEC9]">
+          <PracticeStickerStoreCard
+            onStickerUpdated={(emoji, label, expiresAt) =>
+              setActiveNameplate({ emoji, label, expiresAt })
+            }
+          />
         </div>
 
         {/* 500-Star Verified Checkmark Shop (7-Day Duration) */}

@@ -478,18 +478,18 @@ api.interceptors.response.use(
       skipUrl.endsWith("/auth/register") ||
       skipUrl.endsWith("/register")
     );
-    // Silent 1-time auto-retry for idempotent GET requests on transient cold-start timeouts / 502-504
+    // Silent 1-time auto-retry for idempotent GET requests on transient cold-start timeouts / 502-504 (never on 429 or auth endpoints)
     const isGetReq = (originalRequest.method || "get").toLowerCase() === "get";
     const statusCode = error.response?.status;
     const isTransientErr =
-      error.code === "ECONNABORTED" ||
-      !statusCode ||
-      statusCode === 502 ||
-      statusCode === 503 ||
-      statusCode === 504;
-    if (isGetReq && isTransientErr && !(originalRequest as any)._getRetried) {
+      statusCode !== 429 &&
+      (error.code === "ECONNABORTED" ||
+        statusCode === 502 ||
+        statusCode === 503 ||
+        statusCode === 504);
+    if (isGetReq && !isTokenEndpoint && isTransientErr && !(originalRequest as any)._getRetried) {
       (originalRequest as any)._getRetried = true;
-      await new Promise((r) => setTimeout(r, 900));
+      await new Promise((r) => setTimeout(r, 1500));
       return api(originalRequest);
     }
 

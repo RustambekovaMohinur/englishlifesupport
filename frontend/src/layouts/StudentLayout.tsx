@@ -33,6 +33,7 @@ const sidebarNavItems = [
   { to: "/student", label: "Dashboard", icon: LayoutDashboard, end: true, hasBadge: false },
   { to: "/student/assignments", label: "My Assignments", icon: BookOpen, hasBadge: false },
   { to: "/student/listening-reading", label: "Listening & Reading", icon: Headphones, hasBadge: false },
+  { to: "/student/optional-listening", label: "Listening Hub", icon: Trophy, hasBadge: false },
   { to: "/student/mocks", label: "IELTS Mocks", icon: ShieldCheck, hasBadge: false },
   { to: "/student/writing-challenge", label: "Writing Challenge", icon: PenTool, hasBadge: false },
   { to: "/student/vocabulary", label: "Vocabulary Decks", icon: Layers, hasBadge: false },

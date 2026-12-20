@@ -270,24 +270,26 @@ async def student_dashboard(
         except Exception:
             pass
 
-        submissions = []
+        # Lightweight submissions + grade scores query (avoids transferring heavy text_answer/AI JSON blobs)
+        sub_rows = []
         try:
-            submissions = (
-                (
-                    await db.execute(
-                        select(Submission)
-                        .options(selectinload(Submission.grade))
-                        .where(Submission.student_id == profile.id)
+            sub_rows = (
+                await db.execute(
+                    select(
+                        Submission.id,
+                        Submission.assignment_id,
+                        Submission.is_archived,
+                        Grade.score,
                     )
+                    .outerjoin(Grade, Grade.submission_id == Submission.id)
+                    .where(Submission.student_id == profile.id)
                 )
-                .scalars()
-                .all()
-            )
+            ).all()
         except Exception:
             pass
 
-        graded = [s for s in submissions if s.grade is not None]
-        average_score = round(sum(s.grade.score for s in graded) / len(graded), 2) if graded else None
+        graded_scores = [sc for _, _, _, sc in sub_rows if sc is not None]
+        average_score = round(sum(graded_scores) / len(graded_scores), 2) if graded_scores else None
 
         total_assignments = 0
         completed_assignments = 0
@@ -298,19 +300,23 @@ async def student_dashboard(
         submitted_cycle_ids: set[uuid.UUID] = set()
 
         if profile.group_id:
-            group_obj = (await db.execute(select(Group).where(Group.id == profile.group_id))).scalar_one_or_none()
-            current_cycle = getattr(group_obj, "current_cycle", 1) or 1
-
-            # All published assignments for the student's current cohort (consistent with GroupDetail & Student Stats)
+            # Reuse `group` already fetched above (eliminates duplicate Group query)
+            # Fetch ONLY lightweight Assignment columns (never bulky description/html_content blobs)
             cycle_assignments = (
                 await db.execute(
-                    select(Assignment)
-                    .where(
+                    select(
+                        Assignment.id,
+                        Assignment.title,
+                        Assignment.deadline,
+                        Assignment.order_index,
+                        Assignment.created_at,
+                        Assignment.prerequisite_id,
+                    ).where(
                         Assignment.group_id == profile.group_id,
                         Assignment.status == AssignmentStatus.PUBLISHED,
                     )
                 )
-            ).scalars().all()
+            ).all()
 
             # Query task lock overrides to exclude exempted tasks from progress denominator
             from app.models.gamification import TaskLockOverride
@@ -327,29 +333,21 @@ async def student_dashboard(
 
             # Active, non-archived submissions for non-exempt current cycle tasks
             submitted_cycle_assign_ids = {
-                s.assignment_id for s in submissions
-                if s.assignment_id in cycle_assign_ids
-                and not getattr(s, "is_archived", False)
+                aid for _, aid, is_arch, _ in sub_rows
+                if aid in cycle_assign_ids and not bool(is_arch)
             }
             completed_assignments = len(submitted_cycle_assign_ids)
             submitted_cycle_ids = submitted_cycle_assign_ids | exempted_ids
 
-            upcoming_assignments = (
-                await db.execute(
-                    select(Assignment)
-                    .where(
-                        Assignment.group_id == profile.group_id,
-                        Assignment.status == AssignmentStatus.PUBLISHED,
-                        Assignment.deadline >= now_dt,
-                    )
-                    .order_by(Assignment.deadline)
-                    .limit(5)
-                )
-            ).scalars().all()
+            # Compute upcoming assignments in memory from cycle_assignments (saves an extra DB round-trip)
+            upcoming_assignments = sorted(
+                [a for a in cycle_assignments if a.deadline and as_utc(a.deadline) >= now_dt],
+                key=lambda x: as_utc(x.deadline),
+            )[:5]
 
             all_cycle_sorted = sorted(
                 cycle_assignments,
-                key=lambda x: (getattr(x, "order_index", 0) or 0, x.deadline, x.created_at),
+                key=lambda x: ((x.order_index or 0), as_utc(x.deadline), as_utc(x.created_at)),
             )
             override_map = {o.assignment_id: o for o in overrides}
 
@@ -395,18 +393,18 @@ async def student_dashboard(
             pub_ids = set(all_published_res.scalars().all())
             if pub_ids:
                 total_assignments = len(pub_ids)
-                completed_assignments = len({s.assignment_id for s in submissions if s.assignment_id in pub_ids and not getattr(s, "is_archived", False)})
+                completed_assignments = len({aid for _, aid, is_arch, _ in sub_rows if aid in pub_ids and not bool(is_arch)})
             else:
-                completed_assignments = len({s.assignment_id for s in submissions if not getattr(s, "is_archived", False)})
+                completed_assignments = len({aid for _, aid, is_arch, _ in sub_rows if not bool(is_arch)})
                 total_assignments = max(completed_assignments, 0)
 
         recent_grades = []
         try:
             recent_grades_query = (
                 await db.execute(
-                    select(Grade, Submission)
+                    select(Grade.score, Grade.stars, Grade.graded_at, Assignment.title)
                     .join(Submission, Grade.submission_id == Submission.id)
-                    .options(selectinload(Submission.assignment))
+                    .outerjoin(Assignment, Submission.assignment_id == Assignment.id)
                     .where(Submission.student_id == profile.id)
                     .order_by(Grade.graded_at.desc())
                     .limit(5)
@@ -415,13 +413,12 @@ async def student_dashboard(
 
             recent_grades = [
                 RecentGradeItem(
-                    assignment_title=submission.assignment.title if submission and submission.assignment else "Assignment",
-                    score=grade.score,
-                    stars=grade.stars,
-                    graded_at=grade.graded_at,
+                    assignment_title=a_title or "Assignment",
+                    score=g_score,
+                    stars=g_stars,
+                    graded_at=g_at,
                 )
-                for grade, submission in recent_grades_query
-                if submission
+                for g_score, g_stars, g_at, a_title in recent_grades_query
             ]
         except Exception:
             pass

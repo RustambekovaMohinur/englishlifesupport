@@ -62,6 +62,10 @@ class StudentListItem(BaseModel):
     approval_status: str = "approved"
     total_stars: int = 0
     total_lightning: int = 0
+    practice_stars: int = 0
+    active_nameplate_sticker: str | None = None
+    active_nameplate_label: str | None = None
+    nameplate_sticker_expires_at: datetime | None = None
     avatar_url: str | None = None
     group_id: uuid.UUID | None = None
     group_name: str | None = "Unassigned"

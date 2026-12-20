@@ -169,7 +169,18 @@ def get_upload_root() -> Path:
 from app.services.storage import StorageError, get_storage_service
 
 _FILE_BLOB_DATA_COL_READY = False
-MAX_DB_BLOB_FALLBACK_BYTES = 4 * 1024 * 1024  # 4MB safety cap for DB fallback when B2 is unavailable
+MAX_DB_BLOB_FALLBACK_BYTES = 512 * 1024  # 512KB strict cap for DB image fallback only (never audio/video/HTML)
+
+
+def _is_db_blob_allowed(content_type: str | None, file_name: str | None) -> bool:
+    """Strictly disallow storing audio, video, or HTML binaries in PostgreSQL file_blobs.data."""
+    ct = (content_type or "").lower().split(";")[0].strip()
+    name = (file_name or "").lower()
+    if ct.startswith(("audio/", "video/", "text/html", "application/xhtml")):
+        return False
+    if any(name.endswith(ext) for ext in (".mp3", ".wav", ".m4a", ".ogg", ".webm", ".aac", ".flac", ".opus", ".mp4", ".mov", ".mkv", ".html", ".htm")):
+        return False
+    return ct.startswith("image/") or any(name.endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp", ".gif"))
 
 
 async def _ensure_file_blob_data_column(db: AsyncSession) -> None:
@@ -216,7 +227,12 @@ async def save_file_blob(
             storage_backend = "local"
 
     db_bytes: bytes | None = None
-    if storage_backend != "b2" and data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES:
+    if (
+        storage_backend != "b2"
+        and data
+        and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES
+        and _is_db_blob_allowed(content_type, file_name)
+    ):
         db_bytes = data
         storage_backend = "db"
 
@@ -361,8 +377,16 @@ async def save_assignment_file(
                 )
             out_file.write(chunk)
 
-    relative_path = str(destination.relative_to(get_upload_root())).replace("\\", "/")
     original_name = Path(file.filename or "assignment_file").name
+
+    is_video = extension in ALLOWED_VIDEO_EXTENSIONS or content_type.lower().startswith("video/")
+    if is_video:
+        destination, original_name, content_type, _compressed = await _compress_video_file(
+            destination, group_dir, original_name, content_type
+        )
+        total_size = destination.stat().st_size
+
+    relative_path = str(destination.relative_to(get_upload_root())).replace("\\", "/")
 
     if db is not None:
         data = destination.read_bytes()
@@ -806,9 +830,10 @@ async def record_file_blob(
     norm_path = relative_path.replace("\\", "/").lstrip("/")
     db_bytes: bytes | None = None
     effective_backend = storage_backend
-    if effective_backend != "b2" and data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES:
+    if data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES and _is_db_blob_allowed(content_type, file_name):
         db_bytes = data
-        effective_backend = "db"
+        if effective_backend != "b2":
+            effective_backend = "db"
 
     existing = (
         await db.execute(select(FileBlob).where(FileBlob.file_path == norm_path))
@@ -943,19 +968,213 @@ async def process_submission_image_concurrent(
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".mkv", ".m4v"}
 
 
+async def _compress_audio_file(
+    raw_dest: Path,
+    output_dir: Path,
+    orig_name: str,
+    raw_ct: str,
+    timeout_seconds: float = 60.0,
+) -> tuple[Path, str, str, bool]:
+    """
+    Compresses speech audio to 64 kbps mono MP3 via ffmpeg when available.
+    Falls back safely to original if ffmpeg is unavailable or output is not smaller.
+    """
+    import asyncio
+    import shutil
+
+    final_ct = raw_ct if raw_ct and raw_ct.startswith("audio/") else "audio/mpeg"
+    orig_size = raw_dest.stat().st_size if raw_dest.is_file() else 0
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        logger.info(
+            "Audio compression skipped (ffmpeg not installed); keeping original '%s' (%d bytes).",
+            orig_name,
+            orig_size,
+        )
+        return raw_dest, orig_name, final_ct, False
+
+    compressed_dest = output_dir / f"{uuid.uuid4().hex}.mp3"
+    proc = None
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            ffmpeg_bin,
+            "-y",
+            "-i",
+            str(raw_dest),
+            "-ac",
+            "1",
+            "-b:a",
+            "64k",
+            "-c:a",
+            "libmp3lame",
+            str(compressed_dest),
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await asyncio.wait_for(proc.wait(), timeout=timeout_seconds)
+        if proc.returncode == 0 and compressed_dest.is_file():
+            comp_size = compressed_dest.stat().st_size
+            if comp_size > 0 and (orig_size == 0 or comp_size < orig_size):
+                saved_pct = ((orig_size - comp_size) / orig_size * 100.0) if orig_size > 0 else 0.0
+                logger.info(
+                    "Audio compressed via ffmpeg: '%s' (%d -> %d bytes, %.1f%% saved).",
+                    orig_name,
+                    orig_size,
+                    comp_size,
+                    saved_pct,
+                )
+                raw_dest.unlink(missing_ok=True)
+                return compressed_dest, f"{Path(orig_name).stem}.mp3", "audio/mpeg", True
+            compressed_dest.unlink(missing_ok=True)
+            return raw_dest, orig_name, final_ct, False
+        compressed_dest.unlink(missing_ok=True)
+        return raw_dest, orig_name, final_ct, False
+    except asyncio.TimeoutError:
+        if proc is not None and proc.returncode is None:
+            try:
+                proc.kill()
+                await proc.wait()
+            except Exception:
+                pass
+        compressed_dest.unlink(missing_ok=True)
+        return raw_dest, orig_name, final_ct, False
+    except Exception:
+        compressed_dest.unlink(missing_ok=True)
+        return raw_dest, orig_name, final_ct, False
+
+
+async def _compress_video_file(
+    raw_dest: Path,
+    output_dir: Path,
+    orig_name: str,
+    raw_ct: str,
+    timeout_seconds: float = 120.0,
+) -> tuple[Path, str, str, bool]:
+    """
+    Server-side video transcoding/compression via ffmpeg (H.264/AAC MP4, max 720p, capped bitrate).
+    - Runs BEFORE B2 upload / DB metadata save.
+    - Kills subprocess cleanly on timeout.
+    - Keeps compressed output ONLY if smaller than the original; otherwise falls back to original.
+    - Falls back safely to original if ffmpeg is unavailable.
+    Returns (final_path, final_name, final_content_type, was_compressed).
+    """
+    import asyncio
+    import shutil
+
+    final_ct = raw_ct if raw_ct and raw_ct.startswith("video/") else "video/mp4"
+    orig_size = raw_dest.stat().st_size if raw_dest.is_file() else 0
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        logger.info(
+            "Video compression skipped (ffmpeg not installed on host); storing original '%s' (%d bytes).",
+            orig_name,
+            orig_size,
+        )
+        return raw_dest, orig_name, final_ct, False
+
+    compressed_dest = output_dir / f"{uuid.uuid4().hex}.mp4"
+    proc = None
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            ffmpeg_bin,
+            "-y",
+            "-i",
+            str(raw_dest),
+            "-vf",
+            "scale=-2:'min(720,ih)'",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "28",
+            "-maxrate",
+            "1200k",
+            "-bufsize",
+            "2400k",
+            "-preset",
+            "veryfast",
+            "-movflags",
+            "+faststart",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "96k",
+            str(compressed_dest),
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await asyncio.wait_for(proc.wait(), timeout=timeout_seconds)
+
+        if proc.returncode == 0 and compressed_dest.is_file():
+            comp_size = compressed_dest.stat().st_size
+            if comp_size > 0 and (orig_size == 0 or comp_size < orig_size):
+                saved_pct = ((orig_size - comp_size) / orig_size * 100.0) if orig_size > 0 else 0.0
+                logger.info(
+                    "Video compressed via ffmpeg: '%s' (%d -> %d bytes, %.1f%% saved).",
+                    orig_name,
+                    orig_size,
+                    comp_size,
+                    saved_pct,
+                )
+                raw_dest.unlink(missing_ok=True)
+                return compressed_dest, f"{Path(orig_name).stem}.mp4", "video/mp4", True
+            logger.info(
+                "Compressed video (%d bytes) not smaller than original (%d bytes) for '%s'; keeping original.",
+                comp_size,
+                orig_size,
+                orig_name,
+            )
+            compressed_dest.unlink(missing_ok=True)
+            return raw_dest, orig_name, final_ct, False
+
+        logger.warning(
+            "ffmpeg exited with code %s for '%s'; keeping original (%d bytes).",
+            proc.returncode,
+            orig_name,
+            orig_size,
+        )
+        compressed_dest.unlink(missing_ok=True)
+        return raw_dest, orig_name, final_ct, False
+    except asyncio.TimeoutError:
+        logger.warning(
+            "ffmpeg timed out after %.0fs for '%s'; terminating and keeping original (%d bytes).",
+            timeout_seconds,
+            orig_name,
+            orig_size,
+        )
+        if proc is not None and proc.returncode is None:
+            try:
+                proc.kill()
+                await proc.wait()
+            except Exception:
+                pass
+        compressed_dest.unlink(missing_ok=True)
+        return raw_dest, orig_name, final_ct, False
+    except Exception as comp_exc:
+        logger.warning(
+            "ffmpeg compression skipped/failed (%s) for '%s'; keeping original (%d bytes).",
+            type(comp_exc).__name__,
+            orig_name,
+            orig_size,
+        )
+        compressed_dest.unlink(missing_ok=True)
+        return raw_dest, orig_name, final_ct, False
+
+
 async def save_explanation_video(
     file: UploadFile,
     group_id: uuid.UUID,
     db: AsyncSession | None = None,
 ) -> tuple[str, str, str, int]:
     """
-    Validates, optionally compresses (via ffmpeg to compact 720p H.264/AAC MP4 if available,
-    with safe fallback), and uploads a teacher explanation video to Backblaze B2 storage.
+    Validates, compresses via ffmpeg (720p H.264/AAC MP4, capped bitrate, fallback to original
+    if ffmpeg is unavailable or output is not smaller), and uploads a teacher explanation video
+    to Backblaze B2 storage BEFORE saving metadata to DB.
     Served exclusively through authenticated/gated backend routes (never raw public URLs).
     """
-    import asyncio
-    import shutil
-
     orig_name = Path(file.filename or "explanation.mp4").name
     _assert_safe_extension(orig_name)
     ext = Path(orig_name).suffix.lower()
@@ -988,47 +1207,9 @@ async def save_explanation_video(
                 )
             out_file.write(chunk)
 
-    final_dest = raw_dest
-    final_ct = raw_ct if raw_ct.startswith("video/") else "video/mp4"
-
-    ffmpeg_bin = shutil.which("ffmpeg")
-    if ffmpeg_bin:
-        compressed_dest = exp_dir / f"{uuid.uuid4().hex}.mp4"
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                ffmpeg_bin,
-                "-y",
-                "-i",
-                str(raw_dest),
-                "-vf",
-                "scale=-2:'min(720,ih)'",
-                "-c:v",
-                "libx264",
-                "-crf",
-                "28",
-                "-preset",
-                "veryfast",
-                "-movflags",
-                "+faststart",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "96k",
-                str(compressed_dest),
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-            await asyncio.wait_for(proc.wait(), timeout=120.0)
-            if proc.returncode == 0 and compressed_dest.is_file() and compressed_dest.stat().st_size > 0:
-                raw_dest.unlink(missing_ok=True)
-                final_dest = compressed_dest
-                final_ct = "video/mp4"
-                orig_name = f"{Path(orig_name).stem}.mp4"
-            else:
-                compressed_dest.unlink(missing_ok=True)
-        except Exception as comp_exc:
-            logger.warning("ffmpeg compression skipped/failed (%s); storing original video.", comp_exc)
-            compressed_dest.unlink(missing_ok=True)
+    final_dest, orig_name, final_ct, _compressed = await _compress_video_file(
+        raw_dest, exp_dir, orig_name, raw_ct
+    )
 
     final_size = final_dest.stat().st_size
     relative_path = str(final_dest.relative_to(get_upload_root())).replace("\\", "/")

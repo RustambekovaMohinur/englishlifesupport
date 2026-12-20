@@ -236,6 +236,8 @@ async def list_students(
                 english_level=grp_level.value if hasattr(grp_level, "value") else str(grp_level) if grp_level else "beginner",
             )
 
+        from app.api.routes.practice_hub import get_active_nameplate
+        _sticker, _sticker_label, _sticker_exp = get_active_nameplate(profile)
         items.append(
             StudentListItem(
                 id=profile.id,
@@ -250,6 +252,10 @@ async def list_students(
                 approval_status=appr_status.value if hasattr(appr_status, "value") else str(appr_status) if appr_status else "approved",
                 total_stars=profile.total_stars or 0,
                 total_lightning=getattr(profile, "total_lightning", 0) or 0,
+                practice_stars=int(getattr(profile, "practice_stars", 0) or 0),
+                active_nameplate_sticker=_sticker,
+                active_nameplate_label=_sticker_label,
+                nameplate_sticker_expires_at=_sticker_exp,
                 group_id=grp_id,
                 group_name=display_group_name,
                 level=grp_level.value if hasattr(grp_level, "value") else str(grp_level) if grp_level else None,

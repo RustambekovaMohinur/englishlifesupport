@@ -44,14 +44,12 @@ from app.schemas.wordlist import WordDetailPreview
 logger = logging.getLogger(__name__)
 
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = (os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip().strip("\"'") or "gemini-3.5-flash-lite"
 SUPPORTED_FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
-    "gemini-1.5-flash",
-    "gemini-2.0-flash",
-    "gemini-3.8-flash",
     "gemini-2.5-pro",
-    "gemini-1.5-pro",
+    "gemini-2.0-flash",
 ]
 _DISCOVERED_MODELS_CACHE: list[str] = []
 
@@ -216,15 +214,17 @@ async def discover_active_gemini_models(api_key: str | None = None) -> list[str]
             if valid_models:
                 def model_sort_key(m: str) -> tuple[int, int, str]:
                     m_lower = m.lower()
-                    if m_lower == "gemini-3.8-flash":
+                    if m_lower == DEFAULT_GEMINI_MODEL.lower() or m_lower == "gemini-3.5-flash-lite":
                         return (0, 0, m)
-                    if "3.8" in m_lower and "flash" in m_lower:
+                    if "3.5" in m_lower and "flash" in m_lower:
                         return (1, 0, m)
-                    if "flash" in m_lower:
+                    if "2.5" in m_lower and "flash" in m_lower:
                         return (2, 0, m)
-                    if "pro" in m_lower:
+                    if "flash" in m_lower:
                         return (3, 0, m)
-                    return (4, 0, m)
+                    if "pro" in m_lower:
+                        return (4, 0, m)
+                    return (5, 0, m)
 
                 valid_models.sort(key=model_sort_key)
                 _DISCOVERED_MODELS_CACHE = valid_models

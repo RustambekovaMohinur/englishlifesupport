@@ -24,6 +24,12 @@ from app.models.refresh_token import RefreshToken  # noqa: F401
 from app.models.teacher import TeacherProfile  # noqa: F401
 from app.models.group import Group, EnglishLevel  # noqa: F401
 from app.models.student import StudentProfile  # noqa: F401
+from app.models.practice_hub import (  # noqa: F401
+    OptionalListeningAttempt,
+    OptionalListeningTest,
+    PracticeStarLedger,
+    StickerRedemption,
+)
 from app.models.notification import ParentHomeworkNotification  # noqa: F401
 from app.models.curriculum import CurriculumTemplate, CurriculumItem  # noqa: F401
 from app.models.assignment import Assignment, AssignmentComment, AssignmentImage, SpinPrompt  # noqa: F401

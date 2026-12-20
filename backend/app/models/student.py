@@ -21,6 +21,10 @@ class StudentProfile(UUIDPKMixin, TimestampMixin, Base):
     )
     total_stars: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_lightning: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    practice_stars: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    active_nameplate_sticker: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    active_nameplate_label: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    nameplate_sticker_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     bio: Mapped[str | None] = mapped_column(String, nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
 

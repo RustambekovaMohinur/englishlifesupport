@@ -165,6 +165,8 @@ export default function StudentListeningReadingWorkspacePage() {
   const [annotatedFiles, setAnnotatedFiles] = useState<File[]>([]);
   const [proofDrawActive, setProofDrawActive] = useState(false);
   const proofOverlayRef = useRef<MaterialProofOverlayHandle | null>(null);
+  const htmlIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const proofNotesRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Answers & Proofs state (persisted to localStorage automatically for crash safety)
   const draftKey = `lms_lr_draft_${assignmentId || "unknown"}`;
@@ -234,29 +236,6 @@ export default function StudentListeningReadingWorkspacePage() {
     [assignment]
   );
 
-  const isHtmlAttachment = Boolean(
-    assignment?.file_url && /\.(html?)$/i.test(assignment.file_original_name || assignment.file_url || "")
-  );
-  const isPdfAttachment = Boolean(
-    assignment?.file_url && /\.pdf(\?.*)?$/i.test(assignment.file_original_name || assignment.file_url || "")
-  );
-  const isAudioAttachment = Boolean(
-    assignment?.file_url &&
-      !isHtmlAttachment &&
-      !isPdfAttachment &&
-      (parsed?.skill === "listening" ||
-        /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(assignment.file_original_name || ""))
-  );
-  const isImageAttachment = Boolean(
-    assignment?.file_url &&
-      !isHtmlAttachment &&
-      !isPdfAttachment &&
-      !isAudioAttachment &&
-      /\.(jpe?g|jfif|png|webp|gif|bmp|heic|heif|avif)(\?.*)?$/i.test(
-        assignment.file_original_name || assignment.file_url || ""
-      )
-  );
-
   const embeddedHtmlFallback = useMemo(() => {
     const raw = (assignment?.description || "").trim();
     if (!raw.startsWith("[") && !raw.startsWith("{")) return null;
@@ -275,15 +254,55 @@ export default function StudentListeningReadingWorkspacePage() {
     return null;
   }, [assignment?.description]);
 
+  const rawPassageIsHtml = Boolean(
+    parsed?.passage && /^\s*(<!doctype\s+html|<html[\s>])/i.test(parsed.passage)
+  );
+
+  const isHtmlAttachment = Boolean(
+    embeddedHtmlFallback ||
+      htmlPassageContent ||
+      rawPassageIsHtml ||
+      (assignment?.file_original_name && /\.html?$/i.test(assignment.file_original_name.trim())) ||
+      (assignment?.file_url && /\.html?(\?|#|$)/i.test(assignment.file_url.trim())) ||
+      ((assignment as any)?.file_content_type &&
+        /text\/html|application\/xhtml/i.test(String((assignment as any).file_content_type))) ||
+      ((assignment as any)?.content_type &&
+        /text\/html|application\/xhtml/i.test(String((assignment as any).content_type)))
+  );
+  const isPdfAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      /\.pdf(\?|#|$)/i.test((assignment.file_original_name || assignment.file_url || "").trim())
+  );
+  const isAudioAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      !isPdfAttachment &&
+      (parsed?.skill === "listening" ||
+        /\.(mp3|wav|m4a|ogg|aac|webm)(\?|#|$)/i.test(
+          (assignment.file_original_name || assignment.file_url || "").trim()
+        ))
+  );
+  const isImageAttachment = Boolean(
+    assignment?.file_url &&
+      !isHtmlAttachment &&
+      !isPdfAttachment &&
+      !isAudioAttachment &&
+      /\.(jpe?g|jfif|png|webp|gif|bmp|heic|heif|avif)(\?|#|$)/i.test(
+        (assignment.file_original_name || assignment.file_url || "").trim()
+      )
+  );
+
   // Load attached HTML passage directly inside the Reading pane with retry + fallback (never a Writing Task 1 box!)
   useEffect(() => {
+    const inlineHtml = embeddedHtmlFallback || (rawPassageIsHtml ? parsed?.passage || null : null);
     if (!assignment?.file_url || !isHtmlAttachment) {
-      setHtmlPassageContent(embeddedHtmlFallback);
+      setHtmlPassageContent(inlineHtml);
       return;
     }
     let active = true;
-    if (embeddedHtmlFallback) {
-      setHtmlPassageContent(embeddedHtmlFallback);
+    if (inlineHtml) {
+      setHtmlPassageContent(inlineHtml);
       setLoadingHtml(false);
     } else {
       setLoadingHtml(true);
@@ -522,27 +541,69 @@ export default function StudentListeningReadingWorkspacePage() {
     }
   };
 
+  const extractHtmlIframeAnswers = (iframe: HTMLIFrameElement | null): string => {
+    try {
+      const doc = iframe?.contentDocument;
+      if (!doc) return "";
+      const entries: string[] = [];
+      const seenRadios = new Set<string>();
+      const controls = doc.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        "input, select, textarea"
+      );
+      let idx = 0;
+      controls.forEach((el) => {
+        if (el instanceof HTMLInputElement) {
+          const t = (el.type || "text").toLowerCase();
+          if (["hidden", "submit", "button", "reset", "file", "image"].includes(t)) return;
+          if (t === "radio") {
+            const key = el.name || el.id || `radio_${idx}`;
+            if (!el.checked || seenRadios.has(key)) return;
+            seenRadios.add(key);
+            idx += 1;
+            const label = el.getAttribute("aria-label") || el.name || el.id || `Q${idx}`;
+            entries.push(`${label}: ${el.value}`);
+            return;
+          }
+          if (t === "checkbox") {
+            if (!el.checked) return;
+            idx += 1;
+            const label = el.getAttribute("aria-label") || el.name || el.id || `Q${idx}`;
+            entries.push(`${label}: ${el.value || "checked"}`);
+            return;
+          }
+          const val = (el.value || "").trim();
+          if (!val) return;
+          idx += 1;
+          const label = el.getAttribute("aria-label") || el.name || el.id || el.placeholder || `Q${idx}`;
+          entries.push(`${label}: ${val}`);
+          return;
+        }
+        const val = (el.value || "").trim();
+        if (!val) return;
+        idx += 1;
+        const label = el.getAttribute("aria-label") || el.name || el.id || `Q${idx}`;
+        entries.push(`${label}: ${val}`);
+      });
+
+      const scoreEl = doc.querySelector<HTMLElement>(
+        '[id*="score" i], [class*="score" i], [id*="result" i]'
+      );
+      const scoreText = (scoreEl?.innerText || "").trim();
+      const lines: string[] = [];
+      if (entries.length > 0) {
+        lines.push("--- Interactive Test Answers ---", ...entries);
+      }
+      if (scoreText && scoreText.length <= 200) {
+        lines.push(`Test Score / Summary: ${scoreText.replace(/\s+/g, " ")}`);
+      }
+      return lines.join("\n");
+    } catch {
+      return "";
+    }
+  };
+
   const handleSubmit = async () => {
     if (!assignment || !parsed || submitting) return;
-    let compiledText = "";
-    if (parsed.questions.length > 0) {
-      const lines = parsed.questions.map((q, idx) => {
-        const val = (answersMap[q.id] || "").trim();
-        return `Q${idx + 1}. ${q.prompt}: ${val || "(no answer)"}`;
-      });
-      if (freeResponse.trim()) {
-        lines.push("", `Additional Notes: ${freeResponse.trim()}`);
-      }
-      if (proofNotes.trim()) {
-        lines.push("", "--- Proofs & Evidence Notes ---", proofNotes.trim());
-      }
-      compiledText = lines.join("\n");
-    } else {
-      const parts: string[] = [];
-      if (freeResponse.trim()) parts.push(freeResponse.trim());
-      if (proofNotes.trim()) parts.push(`--- Proofs & Evidence Notes ---\n${proofNotes.trim()}`);
-      compiledText = parts.join("\n\n");
-    }
 
     // Auto-capture any proof markings drawn directly on the Reading/Listening material surface
     const finalAnnotatedFiles = [...annotatedFiles];
@@ -552,6 +613,42 @@ export default function StudentListeningReadingWorkspacePage() {
         finalAnnotatedFiles.push(overlayFile);
       }
     } catch {}
+
+    const trimmedProofs = proofNotes.trim();
+    if (isHtmlAttachment && !trimmedProofs && finalAnnotatedFiles.length === 0) {
+      toast.error("Please write your Proofs & Evidence Notes explaining why you chose each answer before submitting.");
+      proofNotesRef.current?.focus();
+      proofNotesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    let compiledText = "";
+    if (isHtmlAttachment) {
+      const iframeAnswers = extractHtmlIframeAnswers(htmlIframeRef.current);
+      const parts: string[] = [];
+      parts.push(iframeAnswers || "Completed interactive HTML test");
+      if (trimmedProofs) {
+        parts.push(`--- Proofs & Evidence Notes ---\n${trimmedProofs}`);
+      }
+      compiledText = parts.join("\n\n");
+    } else if (parsed.questions.length > 0) {
+      const lines = parsed.questions.map((q, idx) => {
+        const val = (answersMap[q.id] || "").trim();
+        return `Q${idx + 1}. ${q.prompt}: ${val || "(no answer)"}`;
+      });
+      if (freeResponse.trim()) {
+        lines.push("", `Additional Notes: ${freeResponse.trim()}`);
+      }
+      if (trimmedProofs) {
+        lines.push("", "--- Proofs & Evidence Notes ---", trimmedProofs);
+      }
+      compiledText = lines.join("\n");
+    } else {
+      const parts: string[] = [];
+      if (freeResponse.trim()) parts.push(freeResponse.trim());
+      if (trimmedProofs) parts.push(`--- Proofs & Evidence Notes ---\n${trimmedProofs}`);
+      compiledText = parts.join("\n\n");
+    }
 
     if (!compiledText && finalAnnotatedFiles.length === 0) {
       toast.error("Please enter your answers or mark proofs before submitting.");
@@ -564,7 +661,16 @@ export default function StudentListeningReadingWorkspacePage() {
         assignment.id,
         compiledText || "Completed annotated worksheet & proof markings",
         null,
-        finalAnnotatedFiles.length > 0 ? finalAnnotatedFiles : undefined
+        finalAnnotatedFiles.length > 0 ? finalAnnotatedFiles : undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        trimmedProofs || null
       );
       setExistingSub(sub);
       setAssignment((prev) =>
@@ -646,8 +752,21 @@ export default function StudentListeningReadingWorkspacePage() {
       parsed.externalLink
   );
 
+  // Embedded .html Listening/Reading tests already include their own interactive inputs & check/submit UI,
+  // so always hide the redundant right-hand Answer Sheet on desktop and mobile to give the iframe full clean width.
+  const showRightAnswerSheet = !isHtmlAttachment;
+
+  const responsiveHtmlDoc = useMemo(() => {
+    if (!htmlPassageContent) return null;
+    const styleTag = `<style data-lms-responsive-html="true">html,body{max-width:100%!important;overflow-x:auto!important;box-sizing:border-box!important;}img,svg,canvas,video,audio,table{max-width:100%!important;}</style>`;
+    if (/<head[^>]*>/i.test(htmlPassageContent)) {
+      return htmlPassageContent.replace(/<head[^>]*>/i, (m) => `${m}\n${styleTag}`);
+    }
+    return `${styleTag}\n${htmlPassageContent}`;
+  }, [htmlPassageContent]);
+
   return (
-    <div className="max-w-6xl mx-auto space-y-5 pb-10">
+    <div className={`${isHtmlAttachment ? "max-w-7xl" : "max-w-6xl"} mx-auto space-y-5 pb-10`}>
       {/* Top Sticky Bar */}
       <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -923,7 +1042,7 @@ export default function StudentListeningReadingWorkspacePage() {
           )}
 
           {/* Mobile Material & Proofs / Answer Sheet Toggle */}
-      {hasPassageMaterial && (
+      {hasPassageMaterial && showRightAnswerSheet && (
         <div className="grid grid-cols-2 gap-2 lg:hidden sticky top-2 z-20 bg-[#F7F4EE]/95 py-1">
           <button
             type="button"
@@ -953,15 +1072,19 @@ export default function StudentListeningReadingWorkspacePage() {
       {/* MAIN SPLIT-SCREEN WORKSPACE (Left: Material & Proofs | Right: Dedicated Answer Sheet) */}
       <div
         className={`grid grid-cols-1 ${
-          hasPassageMaterial ? "lg:grid-cols-12" : "lg:grid-cols-1"
+          hasPassageMaterial && showRightAnswerSheet ? "lg:grid-cols-12" : "lg:grid-cols-1"
         } gap-5 items-start`}
       >
         {/* LEFT PANE: Reading Passage / Attached HTML / PDF / Worksheet Images + Proofs */}
         {hasPassageMaterial && (
           <div
             className={`${
-              hasPassageMaterial ? "lg:col-span-7" : ""
-            } ${hasPassageMaterial && mobilePane !== "passage" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
+              hasPassageMaterial && showRightAnswerSheet ? "lg:col-span-7" : ""
+            } ${
+              hasPassageMaterial && showRightAnswerSheet && mobilePane !== "passage"
+                ? "hidden lg:block"
+                : "block"
+            } rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9] flex-wrap">
               <span className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
@@ -1004,13 +1127,12 @@ export default function StudentListeningReadingWorkspacePage() {
               </div>
             </div>
 
-            <div className="relative space-y-4">
-              <MaterialProofOverlayCanvas
-                ref={proofOverlayRef}
-                storageKey={`lms_lr_proof_overlay_${assignment.id}`}
-                active={proofDrawActive}
-                passageText={parsed.passage || parsed.instructions}
-              />
+            <MaterialProofOverlayCanvas
+              ref={proofOverlayRef}
+              storageKey={`lms_lr_proof_overlay_${assignment.id}`}
+              active={proofDrawActive}
+              passageText={parsed.passage || parsed.instructions}
+            >
 
             {parsed.instructions && parsed.instructions !== parsed.passage && (
               <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-3.5 text-xs sm:text-sm text-[#1F242B]">
@@ -1018,7 +1140,7 @@ export default function StudentListeningReadingWorkspacePage() {
               </div>
             )}
 
-            {parsed.passage && (
+            {parsed.passage && !rawPassageIsHtml && (
               <div className={`text-[#1F242B] whitespace-pre-wrap font-serif sm:font-sans ${proseSizeClass}`}>
                 {parsed.passage}
               </div>
@@ -1032,12 +1154,17 @@ export default function StudentListeningReadingWorkspacePage() {
                     <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
                     <span>Loading reading passage...</span>
                   </div>
-                ) : htmlPassageContent ? (
+                ) : responsiveHtmlDoc ? (
                   <iframe
-                    srcDoc={htmlPassageContent}
+                    ref={htmlIframeRef}
+                    srcDoc={responsiveHtmlDoc}
                     title={assignment.file_original_name || "Reading Passage"}
-                    sandbox="allow-scripts allow-same-origin allow-forms"
-                    className="w-full h-[65vh] min-h-[420px] rounded-xl border border-[#E5DEC9] bg-white"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+                    className={`w-full ${
+                      showRightAnswerSheet
+                        ? "h-[65vh] min-h-[420px]"
+                        : "h-[78vh] min-h-[540px]"
+                    } rounded-xl border border-[#E5DEC9] bg-white`}
                   />
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
@@ -1182,15 +1309,25 @@ export default function StudentListeningReadingWorkspacePage() {
                 Open Attached Resource Link
               </a>
             )}
-            </div>
+            </MaterialProofOverlayCanvas>
 
-            {/* Proofs & Evidence Notes Pad (separate from final Answer Sheet, autosaved & submitted) */}
+            {/* Proofs & Evidence Notes Pad (always visible; required for embedded HTML tests so teacher sees why each answer was chosen) */}
             {!isSubmitted && (
               <div className="pt-3 border-t border-[#E5DEC9] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5">
-                    <StickyNote className="w-3.5 h-3.5 text-[#D97736]" />
-                    Proofs &amp; Evidence Notes (Optional)
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label
+                    htmlFor="lr-proofs-notes"
+                    className="text-xs sm:text-sm font-bold text-[#1F242B] inline-flex items-center gap-1.5"
+                  >
+                    <StickyNote className="w-4 h-4 text-[#D97736]" />
+                    <span>
+                      Proofs &amp; Evidence Notes{" "}
+                      {isHtmlAttachment ? (
+                        <span className="text-[#D97736]">(Required)</span>
+                      ) : (
+                        <span className="text-[#5A626A] font-semibold">(Optional)</span>
+                      )}
+                    </span>
                   </label>
                   {proofNotes.trim() && (
                     <button
@@ -1202,19 +1339,95 @@ export default function StudentListeningReadingWorkspacePage() {
                     </button>
                   )}
                 </div>
+                {isHtmlAttachment && (
+                  <p className="text-xs text-[#5A626A]">
+                    Explain why you chose each answer in the test above (keywords, line numbers, paraphrases, or audio cues). Both your test answers and your proofs will be sent to your teacher.
+                  </p>
+                )}
                 <textarea
-                  rows={3}
+                  id="lr-proofs-notes"
+                  ref={proofNotesRef}
+                  rows={isHtmlAttachment ? 4 : 3}
                   value={proofNotes}
                   onChange={(e) => setProofNotes(e.target.value)}
-                  placeholder="Write line numbers, keyword proofs, or paraphrases here (e.g. 'Q1: Para B, line 4 — rising costs') while keeping your final answers in the Answer Sheet..."
+                  placeholder={
+                    isHtmlAttachment
+                      ? "Explain why you chose each answer (e.g. 'Q1: Para B, line 4 — rising costs; Q2: speaker corrected Tuesday to Thursday')..."
+                      : "Write line numbers, keyword proofs, or paraphrases here (e.g. 'Q1: Para B, line 4 — rising costs') while keeping your final answers in the Answer Sheet..."
+                  }
                   className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
                 />
+              </div>
+            )}
+
+            {/* Compact Completion Bar for Full-Width Embedded HTML Tests (when right Answer Sheet is hidden) */}
+            {isHtmlAttachment && !showRightAnswerSheet && (
+              <div className="pt-3 border-t border-[#E5DEC9] flex flex-wrap items-center justify-between gap-3">
+                {!isSubmitted ? (
+                  <>
+                    <p className="text-xs text-[#5A626A]">
+                      Complete your answers inside the test above and write your Proofs &amp; Evidence Notes, then submit to your teacher.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleSubmit}
+                      className="min-h-[44px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition"
+                    >
+                      {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                      <span>{submitting ? "Submitting..." : "Submit Test & Proofs"}</span>
+                    </button>
+                  </>
+                ) : (
+                  <div className="w-full rounded-2xl bg-[#EEF5F0] border border-[#C5DBCC] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs sm:text-sm font-bold text-[#3F7A5E]">
+                      Submitted successfully!
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {assignment.has_explanation_video && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            document
+                              .getElementById("lr-explanation-video")
+                              ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                          }
+                          className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1.5 hover:bg-[#F7F4EE]"
+                        >
+                          <PlayCircle className="w-4 h-4" />
+                          <span>Watch Explanation Video</span>
+                        </button>
+                      )}
+                      {nextTask ? (
+                        <Link
+                          to={`/student/listening-reading/${nextTask.id}`}
+                          className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <span>
+                            Next: {nextTask.title.slice(0, 26)}
+                            {nextTask.title.length > 26 ? "…" : ""}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      ) : (
+                        <Link
+                          to="/student/results"
+                          className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          <span>My Results</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* RIGHT PANE: Dedicated Separate Answer Sheet */}
+        {/* RIGHT PANE: Dedicated Separate Answer Sheet (hidden by default for embedded HTML tests) */}
+        {showRightAnswerSheet && (
         <div
           className={`${
             hasPassageMaterial ? "lg:col-span-5 lg:sticky lg:top-4" : ""
@@ -1473,6 +1686,7 @@ export default function StudentListeningReadingWorkspacePage() {
             </div>
           )}
         </div>
+        )}
       </div>
         </>
       )}

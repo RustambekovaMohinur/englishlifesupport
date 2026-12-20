@@ -548,6 +548,11 @@ export default function GroupDetailPage() {
                         />
                         <div className="min-w-0">
                           <div className="font-semibold text-zinc-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate max-w-[140px] sm:max-w-none">
+                            {student.active_nameplate_sticker && (
+                              <span title={student.active_nameplate_label || "Active 7-Day Nameplate Sticker"} className="mr-1">
+                                {student.active_nameplate_sticker}
+                              </span>
+                            )}
                             {student.full_name}
                           </div>
                           <div className="text-xs font-mono text-zinc-500 dark:text-zinc-400 truncate max-w-[130px] sm:max-w-none">
@@ -735,6 +740,11 @@ export default function GroupDetailPage() {
                     />
                     <div className="min-w-0">
                       <h3 className="font-bold text-zinc-900 dark:text-white text-sm group-hover:text-brand-600 dark:group-hover:text-brand-400 transition truncate">
+                        {student.active_nameplate_sticker && (
+                          <span title={student.active_nameplate_label || "Active 7-Day Nameplate Sticker"} className="mr-1">
+                            {student.active_nameplate_sticker}
+                          </span>
+                        )}
                         {student.full_name}
                       </h3>
                       <p className="text-xs text-zinc-400 dark:text-zinc-500 font-mono truncate">@{student.username}</p>

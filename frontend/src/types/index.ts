@@ -67,6 +67,10 @@ export interface StudentListItem {
   approval_status?: string;
   total_stars: number;
   total_lightning?: number;
+  practice_stars?: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
+  nameplate_sticker_expires_at?: string | null;
   avatar_url?: string | null;
   group_id?: string | null;
   group_name: string | null;
@@ -127,6 +131,8 @@ export interface GroupStudentDetail {
   bio?: string | null;
   total_stars: number;
   total_lightning: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
   completed_assignments_count?: number;
   total_assignments_count?: number;
   overall_completion_percentage: number;
@@ -237,6 +243,8 @@ export interface PeerProfileOut {
   level?: string | null;
   total_stars: number;
   total_lightning: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
   total_assignments_completed: number;
   total_vocabulary_completed: number;
   weekly_badge?: string | null;
@@ -252,6 +260,8 @@ export interface StudentHistoryOut {
   group_name: string | null;
   total_stars: number;
   total_lightning: number;
+  active_nameplate_sticker?: string | null;
+  active_nameplate_label?: string | null;
   total_assignments?: number;
   completed_assignments?: number;
   cycle_completed_tasks?: number;
@@ -659,6 +669,7 @@ export interface SubmissionOut {
   student_id: string;
   student_name: string;
   text_answer: string | null;
+  proofs_notes?: string | null;
   file_url: string | null;
   file_original_name: string | null;
   file_content_type?: string | null;

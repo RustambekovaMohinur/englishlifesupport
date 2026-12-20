@@ -608,8 +608,43 @@ function GradeModal({
           </div>
         )}
 
-        {/* AI Writing Examiner Card */}
-        {currentSub.text_answer && (
+        {/* AI Writing Examiner Card (strictly for Writing / Essay tasks — never Listening, Reading, Speaking, or Vocab) */}
+        {currentSub.text_answer &&
+          (() => {
+            const titleL = (currentSub.assignment_title || "").toLowerCase();
+            const typeL = (currentSub.assignment_type || "").toLowerCase();
+            const textBody = currentSub.text_answer.trim();
+            const isExplicitWriting =
+              titleL.includes("writing") ||
+              titleL.includes("essay") ||
+              titleL.includes("task 1") ||
+              titleL.includes("task 2") ||
+              typeL.includes("writing");
+            const looksLikeQAList =
+              /^Q\d+\./m.test(textBody) ||
+              textBody.includes("--- Interactive Test Answers ---") ||
+              textBody.includes("--- Proofs & Evidence Notes ---") ||
+              textBody.startsWith("Completed interactive HTML test") ||
+              textBody.startsWith("Completed annotated worksheet");
+            const isNonWritingSkill =
+              !isExplicitWriting &&
+              (titleL.includes("listening") ||
+                titleL.includes("reading") ||
+                titleL.includes("speaking") ||
+                titleL.includes("vocab") ||
+                titleL.includes("wordlist") ||
+                typeL.includes("listening") ||
+                typeL.includes("reading") ||
+                typeL.includes("speaking") ||
+                typeL.includes("vocab") ||
+                isAudioFile ||
+                Boolean(currentSub.proofs_notes) ||
+                looksLikeQAList);
+            if (isNonWritingSkill) return false;
+            // Never render an empty placeholder AI Writing box if there is no evaluation yet and it's not an explicit Writing task
+            if (!aiEval && !isExplicitWriting) return false;
+            return true;
+          })() && (
           <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5DEC9]">
               <div className="flex items-center gap-2.5">
@@ -849,26 +884,51 @@ function GradeModal({
           }}
         />
 
-        {/* Text answer & Interactive correction */}
-        {currentSub.text_answer && (
+        {/* Text answer, Proofs & Evidence Notes, & Interactive correction */}
+        {(currentSub.text_answer || currentSub.proofs_notes) && (() => {
+          const rawAns = currentSub.text_answer || "";
+          const marker = "--- Proofs & Evidence Notes ---";
+          const hasMarker = rawAns.includes(marker);
+          const [mainAnswersPart, embeddedProofsPart] = hasMarker
+            ? rawAns.split(marker, 2)
+            : [rawAns, ""];
+          const mainText = mainAnswersPart.trim();
+          const proofsText = (currentSub.proofs_notes || embeddedProofsPart || "").trim();
+
+          return (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-                Student Text Answer
-              </label>
-              <button
-                type="button"
-                onClick={handleCaptureSelection}
-                className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 bg-brand-50 dark:bg-brand-950/40 hover:bg-brand-100 dark:hover:bg-brand-900/40 px-2.5 py-1 rounded transition"
-              >
-                ✏️ Correct Highlighted Text
-              </button>
-            </div>
-            <div
-              className="whitespace-pre-wrap rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4 text-sm text-zinc-800 dark:text-zinc-200 selection:bg-brand-200 selection:text-brand-900 dark:selection:bg-brand-900 dark:selection:text-brand-100 leading-relaxed"
-            >
-              {currentSub.text_answer}
-            </div>
+            {mainText && (
+              <>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                    {proofsText ? "Submitted Test / Student Answers" : "Student Text Answer"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleCaptureSelection}
+                    className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 bg-brand-50 dark:bg-brand-950/40 hover:bg-brand-100 dark:hover:bg-brand-900/40 px-2.5 py-1 rounded transition"
+                  >
+                    ✏️ Correct Highlighted Text
+                  </button>
+                </div>
+                <div
+                  className="whitespace-pre-wrap rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4 text-sm text-zinc-800 dark:text-zinc-200 selection:bg-brand-200 selection:text-brand-900 dark:selection:bg-brand-900 dark:selection:text-brand-100 leading-relaxed"
+                >
+                  {mainText}
+                </div>
+              </>
+            )}
+
+            {proofsText && (
+              <div className="rounded-xl border border-[#E5DEC9] bg-[#FDF1E8]/60 p-4 space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#BF6326]">
+                  Proofs &amp; Evidence Notes
+                </p>
+                <div className="whitespace-pre-wrap text-sm text-[#1F242B] leading-relaxed">
+                  {proofsText}
+                </div>
+              </div>
+            )}
 
             {/* Error Marking Section */}
             <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 space-y-3">
@@ -967,7 +1027,8 @@ function GradeModal({
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* 1. Attached Images: Interactive High-Res Inline Preview & Gallery */}
         {allImages.length > 0 && (
