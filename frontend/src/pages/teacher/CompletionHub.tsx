@@ -233,10 +233,65 @@ export default function TeacherCompletionHubPage({
       .finally(() => setLoadingGroups(false));
   }, []);
 
-  const loadDetail = (gid: string, fresh = true) => {
+  const loadDetail = (gid: string, fresh = true, activeGroupsOverride?: Group[]) => {
     if (!gid) return;
     const reqId = ++detailRequestIdRef.current;
     setLoadingDetail(true);
+
+    if (gid === "__all__") {
+      const targetGroups = activeGroupsOverride || groups;
+      if (targetGroups.length === 0) {
+        setGroupDetail(null);
+        setLoadingDetail(false);
+        return;
+      }
+      Promise.all(
+        targetGroups.map((g) =>
+          (fresh ? getGroupDetailFresh(g.id) : getGroupDetail(g.id)).catch(() => null)
+        )
+      )
+        .then((details) => {
+          if (detailRequestIdRef.current !== reqId) return;
+          const valid = details.filter((d): d is GroupDetailOut => Boolean(d));
+          if (valid.length === 0) {
+            setGroupDetail(null);
+            return;
+          }
+          const assignmentMap = new Map<string, GroupAssignmentHeader>();
+          const studentMap = new Map<string, any>();
+          for (const d of valid) {
+            for (const a of d.assignments || []) {
+              if (!assignmentMap.has(a.id)) {
+                assignmentMap.set(a.id, a);
+              }
+            }
+            for (const st of d.students || []) {
+              if (!studentMap.has(st.student_id)) {
+                studentMap.set(st.student_id, st);
+              }
+            }
+          }
+          const base = valid[0];
+          setGroupDetail({
+            ...base,
+            id: "__all__",
+            name: "All Students (All Groups)",
+            assignments: Array.from(assignmentMap.values()),
+            students: Array.from(studentMap.values()),
+          });
+        })
+        .catch(() => {
+          if (detailRequestIdRef.current !== reqId) return;
+          toast.error("Failed to load all students.");
+        })
+        .finally(() => {
+          if (detailRequestIdRef.current === reqId) {
+            setLoadingDetail(false);
+          }
+        });
+      return;
+    }
+
     const fetcher = fresh ? getGroupDetailFresh(gid) : getGroupDetail(gid);
     fetcher
       .then((detail) => {
@@ -294,7 +349,7 @@ export default function TeacherCompletionHubPage({
     setLoadingInspect(true);
     try {
       const res = await listSubmissions({
-        group_id: selectedGroupId || undefined,
+        group_id: selectedGroupId && selectedGroupId !== "__all__" ? selectedGroupId : undefined,
         student_id: studentId,
         page_size: 50,
       });
@@ -531,8 +586,12 @@ export default function TeacherCompletionHubPage({
 
   const handleQuickCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedGroupId || !newTitle.trim()) {
-      toast.error("Please select a group and enter a title.");
+    if (!selectedGroupId || selectedGroupId === "__all__" || !newTitle.trim()) {
+      toast.error(
+        selectedGroupId === "__all__"
+          ? "Please select a specific group before creating a new module."
+          : "Please select a group and enter a title."
+      );
       return;
     }
     setCreating(true);
@@ -752,6 +811,11 @@ export default function TeacherCompletionHubPage({
             disabled={loadingGroups}
             className="min-h-[44px] px-3.5 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-sm font-semibold text-[#1F242B] min-w-[200px]"
           >
+            {groups.length > 1 && (
+              <option value="__all__">
+                All Students ({groups.reduce((acc, g) => acc + (g.student_count || 0), 0)} students · All Groups)
+              </option>
+            )}
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name} ({g.student_count} students)

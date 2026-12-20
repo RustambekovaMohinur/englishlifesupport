@@ -732,7 +732,7 @@ async def submit_homework(
             await record_file_blob(
                 db, img_path, img_size, img_content_type, img_orig_name,
                 storage_backend=img_backend,
-                data=img_bytes if img_backend != "b2" else None,
+                data=img_bytes,
             )
 
             sub_img = SubmissionImage(
@@ -988,7 +988,19 @@ async def submit_homework(
             detail="Submission not found after creation",
         )
 
-    if has_text or has_audio:
+    # Only trigger background AI Writing evaluation for Writing tasks (never Listening/Reading answer sheets or proof notes)
+    assign_title_l = (assignment.title or "").lower()
+    assign_desc_l = (assignment.description or "").lower()
+    is_lr_assignment = (
+        '"lr_module_type"' in assign_desc_l
+        or '"type": "listening_reading"' in assign_desc_l
+        or '"type":"listening_reading"' in assign_desc_l
+        or (
+            any(k in assign_title_l for k in ("listening", "reading"))
+            and "writing" not in assign_title_l
+        )
+    )
+    if has_audio or (has_text and not is_lr_assignment):
         background_tasks.add_task(evaluate_submission_background, submission_id)
 
     # Silent for student: never expose duplicate/anti-cheat flags in student response

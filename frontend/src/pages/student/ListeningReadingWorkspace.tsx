@@ -756,8 +756,17 @@ export default function StudentListeningReadingWorkspacePage() {
   // so always hide the redundant right-hand Answer Sheet on desktop and mobile to give the iframe full clean width.
   const showRightAnswerSheet = !isHtmlAttachment;
 
+  const responsiveHtmlDoc = useMemo(() => {
+    if (!htmlPassageContent) return null;
+    const styleTag = `<style data-lms-responsive-html="true">html,body{max-width:100%!important;overflow-x:auto!important;box-sizing:border-box!important;}img,svg,canvas,video,audio,table{max-width:100%!important;}</style>`;
+    if (/<head[^>]*>/i.test(htmlPassageContent)) {
+      return htmlPassageContent.replace(/<head[^>]*>/i, (m) => `${m}\n${styleTag}`);
+    }
+    return `${styleTag}\n${htmlPassageContent}`;
+  }, [htmlPassageContent]);
+
   return (
-    <div className="max-w-6xl mx-auto space-y-5 pb-10">
+    <div className={`${isHtmlAttachment ? "max-w-7xl" : "max-w-6xl"} mx-auto space-y-5 pb-10`}>
       {/* Top Sticky Bar */}
       <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -1118,13 +1127,12 @@ export default function StudentListeningReadingWorkspacePage() {
               </div>
             </div>
 
-            <div className="relative space-y-4">
-              <MaterialProofOverlayCanvas
-                ref={proofOverlayRef}
-                storageKey={`lms_lr_proof_overlay_${assignment.id}`}
-                active={proofDrawActive}
-                passageText={parsed.passage || parsed.instructions}
-              />
+            <MaterialProofOverlayCanvas
+              ref={proofOverlayRef}
+              storageKey={`lms_lr_proof_overlay_${assignment.id}`}
+              active={proofDrawActive}
+              passageText={parsed.passage || parsed.instructions}
+            >
 
             {parsed.instructions && parsed.instructions !== parsed.passage && (
               <div className="rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] p-3.5 text-xs sm:text-sm text-[#1F242B]">
@@ -1146,16 +1154,16 @@ export default function StudentListeningReadingWorkspacePage() {
                     <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
                     <span>Loading reading passage...</span>
                   </div>
-                ) : htmlPassageContent ? (
+                ) : responsiveHtmlDoc ? (
                   <iframe
                     ref={htmlIframeRef}
-                    srcDoc={htmlPassageContent}
+                    srcDoc={responsiveHtmlDoc}
                     title={assignment.file_original_name || "Reading Passage"}
                     sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
                     className={`w-full ${
                       showRightAnswerSheet
                         ? "h-[65vh] min-h-[420px]"
-                        : "h-[76vh] min-h-[520px]"
+                        : "h-[78vh] min-h-[540px]"
                     } rounded-xl border border-[#E5DEC9] bg-white`}
                   />
                 ) : (
@@ -1301,7 +1309,7 @@ export default function StudentListeningReadingWorkspacePage() {
                 Open Attached Resource Link
               </a>
             )}
-            </div>
+            </MaterialProofOverlayCanvas>
 
             {/* Proofs & Evidence Notes Pad (always visible; required for embedded HTML tests so teacher sees why each answer was chosen) */}
             {!isSubmitted && (

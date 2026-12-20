@@ -930,8 +930,13 @@ export function AuthenticatedImage({
     );
   }
 
+  const usesContain = /\bobject-contain\b/.test(className);
+
   return (
-    <div className={`relative ${className} overflow-hidden`} onClick={onClick}>
+    <div
+      className={`relative ${className} ${loading ? "min-w-[120px] min-h-[120px]" : ""} overflow-hidden`}
+      onClick={onClick}
+    >
       {loading && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#EFEAE0] animate-pulse">
           <Spinner className="h-4 w-4 text-[#D97736]" />
@@ -940,12 +945,12 @@ export function AuthenticatedImage({
       <img
         src={src}
         alt={alt}
-        className={`w-full h-full object-cover transition-opacity duration-200 ${
+        className={`w-full h-full ${usesContain ? "object-contain" : "object-cover"} transition-opacity duration-200 ${
           loading ? "opacity-0" : "opacity-100"
         }`}
         onLoad={handleLoad}
         onError={handleError}
-        loading="lazy"
+        loading="eager"
         decoding="async"
       />
     </div>

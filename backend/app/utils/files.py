@@ -814,9 +814,13 @@ async def record_file_blob(
     norm_path = relative_path.replace("\\", "/").lstrip("/")
     db_bytes: bytes | None = None
     effective_backend = storage_backend
-    if effective_backend != "b2" and data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES:
-        db_bytes = data
-        effective_backend = "db"
+    if data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES:
+        if effective_backend != "b2":
+            db_bytes = data
+            effective_backend = "db"
+        elif len(data) <= 2 * 1024 * 1024 and (content_type or "").startswith("image/"):
+            # Durable secondary copy for compact images (proof markings / scans) so previews never break
+            db_bytes = data
 
     existing = (
         await db.execute(select(FileBlob).where(FileBlob.file_path == norm_path))

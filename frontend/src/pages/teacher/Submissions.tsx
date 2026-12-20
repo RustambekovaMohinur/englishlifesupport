@@ -608,8 +608,34 @@ function GradeModal({
           </div>
         )}
 
-        {/* AI Writing Examiner Card */}
-        {currentSub.text_answer && (
+        {/* AI Writing Examiner Card (strictly for Writing / Essay tasks — never Listening, Reading, Speaking, or Vocab) */}
+        {currentSub.text_answer &&
+          (() => {
+            const titleL = (currentSub.assignment_title || "").toLowerCase();
+            const typeL = (currentSub.assignment_type || "").toLowerCase();
+            const isExplicitWriting =
+              titleL.includes("writing") ||
+              titleL.includes("essay") ||
+              titleL.includes("task 1") ||
+              titleL.includes("task 2") ||
+              typeL.includes("writing");
+            const isNonWritingSkill =
+              !isExplicitWriting &&
+              (titleL.includes("listening") ||
+                titleL.includes("reading") ||
+                titleL.includes("speaking") ||
+                titleL.includes("vocab") ||
+                titleL.includes("wordlist") ||
+                typeL.includes("listening") ||
+                typeL.includes("reading") ||
+                typeL.includes("speaking") ||
+                typeL.includes("vocab") ||
+                isAudioFile ||
+                Boolean(currentSub.proofs_notes) ||
+                currentSub.text_answer.includes("--- Interactive Test Answers ---") ||
+                currentSub.text_answer.includes("--- Proofs & Evidence Notes ---"));
+            return !isNonWritingSkill;
+          })() && (
           <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5DEC9]">
               <div className="flex items-center gap-2.5">

@@ -10,6 +10,7 @@ interface MaterialProofOverlayProps {
   storageKey: string;
   active: boolean;
   passageText?: string;
+  children?: React.ReactNode;
 }
 
 interface OverlayStroke {
@@ -29,7 +30,8 @@ const COLORS = [
 export const MaterialProofOverlayCanvas = forwardRef<
   MaterialProofOverlayHandle,
   MaterialProofOverlayProps
->(function MaterialProofOverlayCanvas({ storageKey, active, passageText }, ref) {
+>(function MaterialProofOverlayCanvas({ storageKey, active, passageText, children }, ref) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [tool, setTool] = useState<"pen" | "highlighter" | "eraser">("highlighter");
   const [color, setColor] = useState<string>("#D97736");
@@ -101,7 +103,15 @@ export const MaterialProofOverlayCanvas = forwardRef<
     redraw(strokes);
     const onResize = () => redraw(strokes);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+      ro = new ResizeObserver(() => redraw(strokes));
+      ro.observe(containerRef.current);
+    }
+    return () => {
+      window.removeEventListener("resize", onResize);
+      ro?.disconnect();
+    };
   }, [strokes, active]);
 
   useImperativeHandle(
@@ -111,8 +121,11 @@ export const MaterialProofOverlayCanvas = forwardRef<
       exportProofFile: async (title?: string) => {
         if (strokes.length === 0) return null;
         const srcCanvas = canvasRef.current;
-        const outW = Math.max(800, srcCanvas?.width || 1000);
-        const outH = Math.max(600, srcCanvas?.height || 800);
+        const rawW = Math.max(800, srcCanvas?.width || 1000);
+        const rawH = Math.max(600, srcCanvas?.height || 800);
+        const scale = rawW > 1400 ? 1400 / rawW : 1;
+        const outW = Math.round(rawW * scale);
+        const outH = Math.round(rawH * scale);
         const off = document.createElement("canvas");
         off.width = outW;
         off.height = outH;
@@ -168,6 +181,9 @@ export const MaterialProofOverlayCanvas = forwardRef<
           for (let i = 1; i < s.points.length; i++) {
             ctx.lineTo(s.points[i].x * outW, s.points[i].y * outH);
           }
+          if (s.points.length === 1) {
+            ctx.lineTo(s.points[0].x * outW + 1, s.points[0].y * outH + 1);
+          }
           ctx.stroke();
           ctx.restore();
         }
@@ -177,10 +193,10 @@ export const MaterialProofOverlayCanvas = forwardRef<
             (blob) => {
               if (!blob) return resolve(null);
               const base = (title || "material").replace(/[^a-z0-9_-]+/gi, "_").slice(0, 40);
-              resolve(new File([blob], `${base}_proof_markings.png`, { type: "image/png" }));
+              resolve(new File([blob], `${base}_proof_markings.jpg`, { type: "image/jpeg" }));
             },
-            "image/png",
-            0.9
+            "image/jpeg",
+            0.88
           );
         });
       },
@@ -248,9 +264,12 @@ export const MaterialProofOverlayCanvas = forwardRef<
   };
 
   return (
-    <>
+    <div className="space-y-3">
       {active && (
-        <div className="mb-2 flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-[#FDF1E8] border border-[#D97736]/40">
+        <div className="relative z-20 flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-[#FDF1E8] border border-[#D97736]/40 shadow-2xs">
+          <span className="px-2 py-1 rounded-lg bg-[#D97736] text-white text-[10px] font-extrabold uppercase tracking-wider">
+            Draw Mode
+          </span>
           <button
             type="button"
             onClick={() => setTool("highlighter")}
@@ -323,17 +342,25 @@ export const MaterialProofOverlayCanvas = forwardRef<
         </div>
       )}
 
-      <canvas
-        ref={canvasRef}
-        onPointerDown={handleDown}
-        onPointerMove={handleMove}
-        onPointerUp={handleUp}
-        onPointerCancel={handleUp}
-        style={{ touchAction: active ? "none" : "auto" }}
-        className={`absolute inset-0 w-full h-full z-10 rounded-xl ${
-          active ? "pointer-events-auto cursor-crosshair" : "pointer-events-none"
-        }`}
-      />
-    </>
+      {/* Scoped worksheet/content container: canvas is strictly bounded BELOW the toolbar */}
+      <div ref={containerRef} className="relative space-y-4">
+        {children}
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handleDown}
+          onPointerMove={handleMove}
+          onPointerUp={handleUp}
+          onPointerCancel={handleUp}
+          style={{ touchAction: active ? "none" : "auto" }}
+          className={`absolute inset-0 w-full h-full z-10 rounded-xl ${
+            active
+              ? tool === "eraser"
+                ? "pointer-events-auto cursor-cell ring-2 ring-[#D97736]/30"
+                : "pointer-events-auto cursor-crosshair ring-2 ring-[#D97736]/30"
+              : "pointer-events-none"
+          }`}
+        />
+      </div>
+    </div>
   );
 });

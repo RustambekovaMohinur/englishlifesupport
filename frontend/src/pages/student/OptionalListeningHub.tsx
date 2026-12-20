@@ -72,6 +72,7 @@ export default function StudentOptionalListeningHubPage() {
 
   useEffect(() => {
     loadTests();
+    loadLeaderboard("", "all");
     getMyPracticeEconomy()
       .then((e) => setPracticeStars(e.practice_stars || 0))
       .catch(() => {});
@@ -144,6 +145,77 @@ export default function StudentOptionalListeningHubPage() {
           </div>
         </div>
       </div>
+
+      {/* Prominent Live Competition Podium Banner (always visible above buckets) */}
+      {activeTab !== "leaderboard" && (
+        <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2">
+              <span className="text-base leading-none">🏆</span>
+              <span className="text-xs sm:text-sm font-bold text-[#1F242B]">
+                Live Listening Competition — Top Performers
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("leaderboard")}
+              className="min-h-[34px] px-3 rounded-xl bg-[#FDF1E8] hover:bg-[#EFEAE0] border border-[#E5DEC9] text-xs font-bold text-[#BF6326] transition"
+            >
+              View Full Leaderboard →
+            </button>
+          </div>
+
+          {loadingLeaderboard && leaderboard.length === 0 ? (
+            <div className="flex items-center gap-2 text-xs text-[#5A626A] py-1">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97736]" />
+              <span>Loading live rankings...</span>
+            </div>
+          ) : leaderboard.length === 0 ? (
+            <p className="text-xs text-[#5A626A]">
+              Complete any Optional Listening test below to claim #1 on the leaderboard!
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {leaderboard.slice(0, 3).map((row) => (
+                <div
+                  key={row.student_id}
+                  className="rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] px-3 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-mono font-black text-[#D97736] shrink-0">
+                        {row.rank === 1 ? "🥇 #1" : row.rank === 2 ? "🥈 #2" : "🥉 #3"}
+                      </span>
+                      {row.active_nameplate_sticker && (
+                        <span
+                          title={row.active_nameplate_label || "Active 7-Day Nameplate Sticker"}
+                          className="text-sm leading-none shrink-0"
+                        >
+                          {row.active_nameplate_sticker}
+                        </span>
+                      )}
+                      <span className="text-xs font-bold text-[#1F242B] truncate">
+                        {row.full_name}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#5A626A] truncate mt-0.5">
+                      {row.group_name || "No Group"}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xs font-mono font-extrabold text-[#3F7A5E]">
+                      {row.total_correct_answers}✓
+                    </p>
+                    <p className="text-[10px] text-[#5A626A] font-mono">
+                      {row.tests_completed} tests
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 5-Bucket Tabs + Leaderboard Tab */}
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#EFEAE0] border border-[#E5DEC9]">
