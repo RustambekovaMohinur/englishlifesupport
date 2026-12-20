@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminProtectedRoute from "@/components/AdminProtectedRoute";
 import { PageLoadingFallback } from "@/components/common/PageLoadingFallback";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 
 // Eager layouts for instant shell rendering
 import TeacherLayout from "@/layouts/TeacherLayout";
@@ -68,8 +69,9 @@ export default function App() {
     <AuthProvider>
       <div className="w-full max-w-full overflow-x-clip min-h-screen">
         <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
-        <Suspense fallback={<PageLoadingFallback />}>
-          <Routes>
+        <ErrorBoundary onReset={() => window.location.reload()}>
+          <Suspense fallback={<PageLoadingFallback />}>
+            <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -129,8 +131,9 @@ export default function App() {
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        </Suspense>
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </AuthProvider>
   );
