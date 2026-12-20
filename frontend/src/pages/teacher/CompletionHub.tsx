@@ -126,6 +126,7 @@ export default function TeacherCompletionHubPage({
     return toLocalDateTimeInput(d);
   });
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [worksheetImages, setWorksheetImages] = useState<File[]>([]);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const [lrQuestionsText, setLrQuestionsText] = useState("");
   const [questionEditorMode, setQuestionEditorMode] = useState<"builder" | "bulk">("builder");
@@ -611,6 +612,11 @@ export default function TeacherCompletionHubPage({
       if (attachedFile) {
         formData.append("file", attachedFile);
       }
+      if (worksheetImages.length > 0) {
+        worksheetImages.forEach((img) => {
+          if (img && img.size > 0) formData.append("images", img);
+        });
+      }
 
       const created = await createAssignment(formData);
 
@@ -645,6 +651,7 @@ export default function TeacherCompletionHubPage({
       setLrVideoLink("");
       setLrVideoFile(null);
       setAttachedFile(null);
+      setWorksheetImages([]);
       setShowCreateForm(false);
       loadDetail(selectedGroupId, true);
     } catch (err: any) {
@@ -1207,6 +1214,33 @@ export default function TeacherCompletionHubPage({
                   </div>
                 </div>
               </>
+            )}
+
+            {/* Worksheet Images (Optional — attach PNG/JPG/WebP alongside Listening Audio or Reading Passage for in-app Pen/Highlighter Canvas) */}
+            {activeSection === "listening-reading" && (
+              <div>
+                <label className="label">
+                  Attach Worksheet Image(s) for Student Drawing / Highlighting (PNG, JPG, WebP — Optional)
+                </label>
+                <label className="min-h-[44px] px-4 py-3 rounded-xl border border-dashed border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] flex items-center justify-between gap-2 cursor-pointer text-xs font-semibold text-[#1F242B]">
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <FileUp className="w-4 h-4 text-[#3F7A5E] shrink-0" />
+                    {worksheetImages.length > 0
+                      ? `${worksheetImages.length} worksheet image(s): ${worksheetImages.map((f) => f.name).join(", ")}`
+                      : "Choose worksheet image(s) alongside audio/passage..."}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      const list = Array.from(e.target.files || []).slice(0, 6);
+                      setWorksheetImages(list);
+                    }}
+                  />
+                </label>
+              </div>
             )}
 
             {/* File Attachment (for Reading, Challenges, Mocks — Listening audio is already placed prominently above) */}
