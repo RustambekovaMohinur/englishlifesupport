@@ -20,6 +20,8 @@ import {
   Video,
   ExternalLink,
   Play,
+  Volume2,
+  VolumeX,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -114,6 +116,10 @@ const InteractivePracticeRunnerInner: React.FC<InteractivePracticeRunnerModalPro
   const [audioEnded, setAudioEnded] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [audioRetryTick, setAudioRetryTick] = useState(0);
+  const [audioCurrentTime, setAudioCurrentTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const [audioMuted, setAudioMuted] = useState(false);
+  const [audioVolume, setAudioVolume] = useState(1);
 
   const passageContainerRef = useRef<HTMLDivElement | null>(null);
   const idempotencyKeyRef = useRef<string>(
@@ -179,6 +185,10 @@ const InteractivePracticeRunnerInner: React.FC<InteractivePracticeRunnerModalPro
         maxAudioReachedRef.current = el.currentTime;
       }
       if (el.playbackRate !== 1.0) el.playbackRate = 1.0;
+      setAudioCurrentTime(el.currentTime || 0);
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        setAudioDuration(el.duration);
+      }
     };
     const onSeeking = () => {
       if (audioStarted && Math.abs(el.currentTime - maxAudioReachedRef.current) > 0.75) {
@@ -718,6 +728,100 @@ const InteractivePracticeRunnerInner: React.FC<InteractivePracticeRunnerModalPro
                     <RefreshCw className="w-3 h-3" />
                     Retry
                   </button>
+                </div>
+              ) : test.audio_lock_enabled ? (
+                <div className="flex flex-wrap items-center gap-3 flex-1 max-w-2xl">
+                  <audio
+                    ref={audioRef}
+                    src={resolvedAudioSrc}
+                    preload="auto"
+                    onLoadedMetadata={(e) => {
+                      if (Number.isFinite(e.currentTarget.duration)) {
+                        setAudioDuration(e.currentTarget.duration);
+                      }
+                    }}
+                    className="hidden"
+                  />
+                  {!audioStarted && !audioEnded && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = audioRef.current;
+                        if (!el) return;
+                        el.playbackRate = 1.0;
+                        el.play().catch(() => setAudioError(true));
+                      }}
+                      className="min-h-[36px] px-3.5 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Play Audio (One-Shot)</span>
+                    </button>
+                  )}
+                  <div className="flex-1 min-w-[140px] space-y-1">
+                    <div className="w-full h-2 rounded-full bg-[#EFEAE0] overflow-hidden pointer-events-none select-none">
+                      <div
+                        className="h-full bg-[#D97736] transition-all duration-300"
+                        style={{
+                          width: `${
+                            audioDuration > 0
+                              ? Math.min(100, Math.round((audioCurrentTime / audioDuration) * 100))
+                              : 0
+                          }%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[10px] font-mono opacity-75">
+                      <span>
+                        {`${String(Math.floor(audioCurrentTime / 60)).padStart(2, "0")}:${String(
+                          Math.floor(audioCurrentTime % 60)
+                        ).padStart(2, "0")}`}
+                      </span>
+                      <span>
+                        {audioDuration > 0
+                          ? `${String(Math.floor(audioDuration / 60)).padStart(2, "0")}:${String(
+                              Math.floor(audioDuration % 60)
+                            ).padStart(2, "0")}`
+                          : "--:--"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextMuted = !audioMuted;
+                        setAudioMuted(nextMuted);
+                        if (audioRef.current) audioRef.current.muted = nextMuted;
+                      }}
+                      className={`min-h-[32px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 ${bgSubtle}`}
+                      title={audioMuted ? "Unmute" : "Mute"}
+                    >
+                      {audioMuted || audioVolume === 0 ? (
+                        <VolumeX className="w-3.5 h-3.5 text-[#D97736]" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5 text-[#D97736]" />
+                      )}
+                      <span className="hidden sm:inline">{audioMuted || audioVolume === 0 ? "Muted" : "Vol"}</span>
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={audioMuted ? 0 : audioVolume}
+                      aria-label="Audio volume"
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setAudioVolume(v);
+                        setAudioMuted(v === 0);
+                        if (audioRef.current) {
+                          audioRef.current.volume = v;
+                          audioRef.current.muted = v === 0;
+                        }
+                      }}
+                      className="w-16 accent-[#D97736] cursor-pointer"
+                    />
+                  </div>
                 </div>
               ) : (
                 <audio

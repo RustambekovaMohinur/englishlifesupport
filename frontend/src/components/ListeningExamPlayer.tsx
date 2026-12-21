@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Headphones, Play, Clock, CheckCircle2, Lock, AlertCircle, Volume2, Loader2 } from "lucide-react";
+import { Headphones, Play, Clock, CheckCircle2, Lock, AlertCircle, Volume2, VolumeX, Loader2 } from "lucide-react";
 import { api, getAuthenticatedImageUrl } from "@/services/api";
 
 interface ListeningExamPlayerProps {
@@ -63,6 +63,8 @@ export function ListeningExamPlayer({
   const [duration, setDuration] = useState<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [antiSeekNotice, setAntiSeekNotice] = useState<string | null>(null);
+  const [muted, setMuted] = useState<boolean>(false);
+  const [volume, setVolume] = useState<number>(1);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastAllowedTimeRef = useRef<number>(examState.maxTimeReached || 0);
@@ -358,7 +360,7 @@ export function ListeningExamPlayer({
             Once started, the audio plays continuously at <strong>1.0x</strong> speed. Pausing, rewinding, and skipping forward are disabled.
           </div>
 
-          {/* Non-interactive locked progress bar */}
+          {/* Non-interactive locked progress bar + Volume/Mute only */}
           <div className="space-y-1.5">
             <div className="w-full h-2.5 rounded-full bg-[#EFEAE0] overflow-hidden pointer-events-none select-none">
               <div
@@ -366,9 +368,43 @@ export function ListeningExamPlayer({
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-[#5A626A]">
-              <span>{formatSeconds(currentTime)}</span>
-              <span>{duration > 0 ? formatSeconds(duration) : "--:--"}</span>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#5A626A] flex-wrap">
+              <span>
+                {formatSeconds(currentTime)} / {duration > 0 ? formatSeconds(duration) : "--:--"}
+              </span>
+              <div className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextMuted = !muted;
+                    setMuted(nextMuted);
+                    if (audioRef.current) audioRef.current.muted = nextMuted;
+                  }}
+                  className="min-h-[30px] px-2 rounded-lg border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-[#1F242B] inline-flex items-center gap-1 font-sans text-[11px] font-semibold"
+                  title={muted ? "Unmute" : "Mute"}
+                >
+                  {muted || volume === 0 ? <VolumeX className="w-3.5 h-3.5 text-[#D97736]" /> : <Volume2 className="w-3.5 h-3.5 text-[#D97736]" />}
+                  <span>{muted || volume === 0 ? "Muted" : "Volume"}</span>
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={muted ? 0 : volume}
+                  aria-label="Audio volume"
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setVolume(v);
+                    setMuted(v === 0);
+                    if (audioRef.current) {
+                      audioRef.current.volume = v;
+                      audioRef.current.muted = v === 0;
+                    }
+                  }}
+                  className="w-20 accent-[#D97736] cursor-pointer"
+                />
+              </div>
             </div>
           </div>
 
