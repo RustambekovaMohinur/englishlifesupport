@@ -1474,6 +1474,9 @@ async def list_my_assignments(
                     or_(
                         Assignment.group_id == profile.group_id,
                         Assignment.description.ilike('%"all_groups": true%'),
+                        Assignment.description.ilike('%"all_groups":true%'),
+                        Assignment.description.ilike('%"scope": "all"%'),
+                        Assignment.description.ilike('%"scope":"all"%'),
                     ),
                     Assignment.status == AssignmentStatus.PUBLISHED,
                     Assignment.deadline >= now,
@@ -1528,6 +1531,9 @@ async def list_past_deadline_assignments(
                     or_(
                         Assignment.group_id == profile.group_id,
                         Assignment.description.ilike('%"all_groups": true%'),
+                        Assignment.description.ilike('%"all_groups":true%'),
+                        Assignment.description.ilike('%"scope": "all"%'),
+                        Assignment.description.ilike('%"scope":"all"%'),
                     ),
                     Assignment.status == AssignmentStatus.PUBLISHED,
                     Assignment.deadline < now,

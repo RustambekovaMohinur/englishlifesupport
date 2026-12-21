@@ -1331,8 +1331,8 @@ function StudentListeningReadingWorkspaceInner() {
                   <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#FDF1E8] border border-[#E5DEC9] text-xs text-[#5A626A]">
                     <span>
                       {parsed.questions.length > 0
-                        ? "Attached HTML sheet is temporarily unavailable on storage — your structured questions and answer inputs are ready in the Answer Sheet."
-                        : "Could not load attached HTML material. Please ask your teacher to re-upload it or tap Retry."}
+                        ? `Attached HTML worksheet is missing from storage (${htmlFetchError || "HTTP 404"}) — please ask your teacher to re-upload the HTML file. Your structured Answer Sheet (Q1–Q${parsed.questions.length}) is ready.`
+                        : `Attached HTML material could not be loaded (${htmlFetchError || "HTTP 404"}). Please ask your teacher to re-upload the HTML file or tap Retry.`}
                     </span>
                     <button
                       type="button"

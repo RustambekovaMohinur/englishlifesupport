@@ -473,6 +473,9 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
             or_(
                 Assignment.group_id == group_id,
                 Assignment.description.ilike('%"all_groups": true%'),
+                Assignment.description.ilike('%"all_groups":true%'),
+                Assignment.description.ilike('%"scope": "all"%'),
+                Assignment.description.ilike('%"scope":"all"%'),
             ),
             Assignment.status == AssignmentStatus.PUBLISHED,
         )

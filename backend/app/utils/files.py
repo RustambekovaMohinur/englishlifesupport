@@ -169,23 +169,14 @@ def get_upload_root() -> Path:
 from app.services.storage import StorageError, get_storage_service
 
 _FILE_BLOB_DATA_COL_READY = False
-MAX_DB_BLOB_FALLBACK_BYTES = 512 * 1024  # 512KB strict cap for DB image fallback only (never audio/video/HTML)
 
 
 def _is_db_blob_allowed(content_type: str | None, file_name: str | None) -> bool:
-    """Strictly disallow storing audio or video binaries in PostgreSQL file_blobs.data.
-    Allow compact images and compact HTML worksheets (<= MAX_DB_BLOB_FALLBACK_BYTES)
-    as a durable fallback only when Backblaze B2 is unavailable.
+    """When Backblaze B2 is unavailable/fails, allow durable DB fallback for all uploaded
+    assignments/media so files never disappear on ephemeral container restarts.
+    When B2 succeeds, bytes live in B2 (db_bytes=None) and PostgreSQL stays lean.
     """
-    ct = (content_type or "").lower().split(";")[0].strip()
-    name = (file_name or "").lower()
-    if ct.startswith(("audio/", "video/")):
-        return False
-    if any(name.endswith(ext) for ext in (".mp3", ".wav", ".m4a", ".ogg", ".webm", ".aac", ".flac", ".opus", ".mp4", ".mov", ".mkv")):
-        return False
-    if ct.startswith(("text/html", "application/xhtml")) or name.endswith((".html", ".htm")):
-        return True
-    return ct.startswith("image/") or any(name.endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp", ".gif"))
+    return True
 
 
 async def _ensure_file_blob_data_column(db: AsyncSession) -> None:
@@ -235,7 +226,6 @@ async def save_file_blob(
     if (
         storage_backend != "b2"
         and data
-        and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES
         and _is_db_blob_allowed(content_type, file_name)
     ):
         db_bytes = data
@@ -835,10 +825,9 @@ async def record_file_blob(
     norm_path = relative_path.replace("\\", "/").lstrip("/")
     db_bytes: bytes | None = None
     effective_backend = storage_backend
-    if data and len(data) <= MAX_DB_BLOB_FALLBACK_BYTES and _is_db_blob_allowed(content_type, file_name):
+    if effective_backend != "b2" and data and _is_db_blob_allowed(content_type, file_name):
         db_bytes = data
-        if effective_backend != "b2":
-            effective_backend = "db"
+        effective_backend = "db"
 
     existing = (
         await db.execute(select(FileBlob).where(FileBlob.file_path == norm_path))
