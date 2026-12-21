@@ -88,6 +88,13 @@ export function ListeningExamPlayer({
     const loadAudio = async () => {
       setLoadingAudio(true);
       setLoadError(null);
+      if (audioUrl.startsWith("data:") || audioUrl.startsWith("blob:")) {
+        if (active) {
+          setBlobUrl(audioUrl);
+          setLoadingAudio(false);
+        }
+        return;
+      }
       const path = normalizeApiPath(audioUrl);
       const sep = path.includes("?") ? "&" : "?";
       const streamPath = path.includes("redirect=") ? path : `${path}${sep}redirect=false`;
