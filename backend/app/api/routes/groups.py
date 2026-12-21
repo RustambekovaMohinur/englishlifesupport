@@ -466,10 +466,16 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
     """Builds GroupDetailOut including student details and assignment completion matrix."""
     group_id = group.id
 
-    # Fetch published assignments for this group ordered by deadline/order_index
+    # Fetch published assignments for this group (plus shared all-groups assignments) ordered by created_at
     assignments_res = await db.execute(
         select(Assignment)
-        .where(Assignment.group_id == group_id, Assignment.status == AssignmentStatus.PUBLISHED)
+        .where(
+            or_(
+                Assignment.group_id == group_id,
+                Assignment.description.ilike('%"all_groups": true%'),
+            ),
+            Assignment.status == AssignmentStatus.PUBLISHED,
+        )
         .order_by(Assignment.created_at.asc())
     )
     assignments = assignments_res.scalars().all()

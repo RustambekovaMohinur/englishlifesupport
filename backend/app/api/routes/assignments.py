@@ -445,12 +445,51 @@ def _matches_module_scope(assignment: Assignment, scope: str | None) -> bool:
     return True
 
 
+def _is_all_groups_assignment(assignment: Assignment) -> bool:
+    """Returns True if the assignment was published with all-groups / global scope."""
+    raw = (assignment.description or "").strip()
+    if not raw or ("all_groups" not in raw and '"scope"' not in raw):
+        return False
+    try:
+        parsed = json.loads(raw)
+        blocks = parsed if isinstance(parsed, list) else ([parsed] if isinstance(parsed, dict) else [])
+        for blk in blocks:
+            if isinstance(blk, dict) and (
+                blk.get("all_groups") is True
+                or str(blk.get("scope") or "").strip().lower() == "all"
+            ):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def _embed_all_groups_meta_in_description(raw_desc: str) -> str:
+    """Appends an all_groups scope marker to the assignment description JSON."""
+    marker = {"type": "scope_meta", "all_groups": True, "scope": "all"}
+    try:
+        parsed = json.loads(raw_desc) if raw_desc else []
+        if isinstance(parsed, list):
+            if not any(isinstance(b, dict) and b.get("all_groups") is True for b in parsed):
+                parsed.append(marker)
+            return json.dumps(parsed)
+        if isinstance(parsed, dict):
+            parsed["all_groups"] = True
+            parsed["scope"] = "all"
+            return json.dumps(parsed)
+    except Exception:
+        pass
+    return json.dumps([{"type": "text", "content": raw_desc}, marker]) if raw_desc else json.dumps([marker])
+
+
 def _is_student_allowed_for_assignment(assignment: Assignment, profile: StudentProfile | None) -> bool:
     """
-    Strictly enforces group-scoped (and optional per-student) visibility.
-    Ensures IELTS Writing Mocks and assignments NEVER leak to unrelated groups or untargeted students.
+    Strictly enforces group-scoped (and optional per-student) visibility,
+    while allowing shared all-groups assignments across every active student group.
     """
-    if profile is None or profile.group_id != assignment.group_id:
+    if profile is None:
+        return False
+    if not _is_all_groups_assignment(assignment) and profile.group_id != assignment.group_id:
         return False
     meta = _extract_mock_meta(assignment)
     target_ids = meta.get("target_student_ids") or []
@@ -690,16 +729,18 @@ async def create_assignment(
 
     target_groups: list[Group] = []
     if is_all_groups:
-        target_groups = list(
-            (await db.execute(select(Group).where(Group.is_active.is_(True)).order_by(Group.created_at.asc()))).scalars().all()
-        )
-        if not target_groups:
+        first_group = (
+            await db.execute(select(Group).where(Group.is_active.is_(True)).order_by(Group.created_at.asc()).limit(1))
+        ).scalar_one_or_none()
+        if not first_group:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="No active groups available to publish to.",
             )
-        group_uuid = target_groups[0].id
-        group = target_groups[0]
+        group_uuid = first_group.id
+        group = first_group
+        # Create ONE shared/global assignment instead of spawning N duplicate rows per group
+        target_groups = [first_group]
     else:
         try:
             group_uuid = uuid.UUID(raw_gid)
@@ -726,6 +767,8 @@ async def create_assignment(
         )
 
     clean_description = (description or "").strip() or "[]"
+    if is_all_groups:
+        clean_description = _embed_all_groups_meta_in_description(clean_description)
 
     # Resilient deadline parsing
     parsed_deadline: datetime | None = None
@@ -1323,7 +1366,10 @@ async def list_my_assignments(
                 select(Assignment)
                 .options(selectinload(Assignment.images), selectinload(Assignment.comments))
                 .where(
-                    Assignment.group_id == profile.group_id,
+                    or_(
+                        Assignment.group_id == profile.group_id,
+                        Assignment.description.ilike('%"all_groups": true%'),
+                    ),
                     Assignment.status == AssignmentStatus.PUBLISHED,
                     Assignment.deadline >= now,
                 )
@@ -1374,7 +1420,10 @@ async def list_past_deadline_assignments(
                 select(Assignment)
                 .options(selectinload(Assignment.images), selectinload(Assignment.comments))
                 .where(
-                    Assignment.group_id == profile.group_id,
+                    or_(
+                        Assignment.group_id == profile.group_id,
+                        Assignment.description.ilike('%"all_groups": true%'),
+                    ),
                     Assignment.status == AssignmentStatus.PUBLISHED,
                     Assignment.deadline < now,
                 )

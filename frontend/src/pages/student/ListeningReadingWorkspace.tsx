@@ -54,6 +54,26 @@ interface ParsedLRContent {
   instructions: string;
   questions: StructuredQuestion[];
   externalLink: string | null;
+  embeddedAudioUrl?: string | null;
+}
+
+function extractAudioSrcFromHtml(html: string | null | undefined): string | null {
+  if (!html || typeof html !== "string") return null;
+  // 1. <audio ... src="...">
+  const directAudio = html.match(/<audio\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
+  if (directAudio?.[1]?.trim()) return directAudio[1].trim();
+  // 2. <audio>...<source ... src="...">
+  const audioBlocks = html.match(/<audio\b[\s\S]*?<\/audio>/gi) || [];
+  for (const blk of audioBlocks) {
+    const srcMatch = blk.match(/<source\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
+    if (srcMatch?.[1]?.trim()) return srcMatch[1].trim();
+  }
+  // 3. Any embedded data:audio/...;base64,... URI (e.g. JS-assigned audio)
+  const dataUriMatch = html.match(/data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/i);
+  if (dataUriMatch?.[0]) {
+    return dataUriMatch[0].replace(/\s+/g, "");
+  }
+  return null;
 }
 
 function normalizeApiPath(rawUrl: string): string {
@@ -78,6 +98,7 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
   let instructions = "";
   let questions: StructuredQuestion[] = [];
   let externalLink: string | null = null;
+  let embeddedAudioUrl: string | null = null;
 
   const raw = (a.description || "").trim();
   if (raw.startsWith("[") || raw.startsWith("{")) {
@@ -95,6 +116,10 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
         }
         if (blk.instructions && typeof blk.instructions === "string" && !instructions) {
           instructions = blk.instructions.trim();
+        }
+        if (!embeddedAudioUrl && typeof (blk.audio_url || blk.embedded_audio_url || blk.audio_stream_url) === "string") {
+          const candidate = String(blk.audio_url || blk.embedded_audio_url || blk.audio_stream_url).trim();
+          if (candidate) embeddedAudioUrl = candidate;
         }
         if (blk.subType === "link" && (blk.content || blk.bookLink)) {
           externalLink = String(blk.content || blk.bookLink).trim();
@@ -130,7 +155,7 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
     instructions = "";
   }
 
-  return { skill, passage, instructions, questions, externalLink };
+  return { skill, passage, instructions, questions, externalLink, embeddedAudioUrl };
 }
 
 function formatTimer(sec: number): string {
@@ -719,12 +744,21 @@ function StudentListeningReadingWorkspaceInner() {
     }
   };
 
+  // Extract untouched embedded audio from HTML material (base64 data URI, <audio>, or <source>)
+  // Declared BEFORE any early returns (strict React Rules of Hooks!)
+  const extractedHtmlAudioSrc = useMemo(
+    () => extractAudioSrcFromHtml(htmlPassageContent || embeddedHtmlFallback),
+    [htmlPassageContent, embeddedHtmlFallback]
+  );
+
   // Compute responsive HTML doc BEFORE any early returns (strict React Rules of Hooks!)
   // Preserves embedded .html audio untouched while enforcing IELTS one-shot playback lock on Listening tasks.
   const isListeningSkill = parsed?.skill === "listening";
   const responsiveHtmlDoc = useMemo(() => {
     if (!htmlPassageContent) return null;
-    const styleTag = `<style data-lms-responsive-html="true">html,body{max-width:100%!important;overflow-x:auto!important;box-sizing:border-box!important;}img,svg,canvas,video,audio,table{max-width:100%!important;}</style>`;
+    const styleTag = `<style data-lms-responsive-html="true">html,body{max-width:100%!important;overflow-x:auto!important;box-sizing:border-box!important;}img,svg,canvas,video,audio,table{max-width:100%!important;}${
+      isListeningSkill && extractedHtmlAudioSrc ? "audio{display:none!important;}" : ""
+    }</style>`;
     const listeningAudioLockScript = isListeningSkill
       ? `<script data-lms-ielts-audio-lock="true">(function(){function lockAudio(el){if(!el||el.dataset.lmsLocked)return;el.dataset.lmsLocked="1";el.controls=false;el.removeAttribute("controls");el.style.display="none";var bar=document.createElement("div");bar.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;margin:8px 0;border-radius:12px;border:1px solid #E5DEC9;background:#FAF7F2;font-family:system-ui,-apple-system,sans-serif;font-size:13px;color:#1F242B;";var btn=document.createElement("button");btn.type="button";btn.textContent="▶ Play Audio (One-Shot)";btn.style.cssText="padding:8px 14px;border-radius:9px;border:none;background:#D97736;color:#fff;font-weight:700;cursor:pointer;";var status=document.createElement("span");status.textContent="IELTS Lock: No pause, seek, or replay";status.style.cssText="font-size:12px;color:#5A626A;flex:1;min-width:160px;";var volWrap=document.createElement("div");volWrap.style.cssText="display:inline-flex;align-items:center;gap:6px;";var muteBtn=document.createElement("button");muteBtn.type="button";muteBtn.textContent="Volume";muteBtn.style.cssText="padding:4px 8px;border-radius:7px;border:1px solid #E5DEC9;background:#fff;color:#1F242B;font-size:11px;font-weight:600;cursor:pointer;";var vol=document.createElement("input");vol.type="range";vol.min="0";vol.max="1";vol.step="0.05";vol.value="1";vol.style.cssText="width:72px;accent-color:#D97736;cursor:pointer;";volWrap.appendChild(muteBtn);volWrap.appendChild(vol);bar.appendChild(btn);bar.appendChild(status);bar.appendChild(volWrap);el.parentNode&&el.parentNode.insertBefore(bar,el);var started=false,ended=false,maxT=0;function fmt(s){if(!isFinite(s)||s<0)return"00:00";var m=Math.floor(s/60),r=Math.floor(s%60);return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");}btn.addEventListener("click",function(){if(started||ended)return;started=true;el.playbackRate=1;el.play().then(function(){btn.disabled=true;btn.style.opacity="0.6";btn.style.cursor="not-allowed";btn.textContent="Playing (1.0x)";}).catch(function(){started=false;});});muteBtn.addEventListener("click",function(){el.muted=!el.muted;muteBtn.textContent=el.muted?"Muted":"Volume";});vol.addEventListener("input",function(){var v=parseFloat(vol.value);el.volume=v;el.muted=(v===0);muteBtn.textContent=el.muted?"Muted":"Volume";});el.addEventListener("timeupdate",function(){if(started&&Math.abs(el.currentTime-maxT)>2){el.currentTime=maxT;return;}if(el.currentTime>maxT)maxT=el.currentTime;if(el.playbackRate!==1)el.playbackRate=1;status.textContent=fmt(el.currentTime)+" / "+(isFinite(el.duration)?fmt(el.duration):"--:--")+" · Exam Lock Active";});el.addEventListener("seeking",function(){if(started&&Math.abs(el.currentTime-maxT)>1.2){el.currentTime=maxT;}});el.addEventListener("ratechange",function(){if(el.playbackRate!==1)el.playbackRate=1;});el.addEventListener("pause",function(){if(started&&!ended&&!el.ended){setTimeout(function(){if(!ended&&!el.ended&&el.paused){el.play().catch(function(){});}},50);}});el.addEventListener("ended",function(){ended=true;btn.disabled=true;btn.textContent="Audio Finished";status.textContent="Completed (Single-play rule — replay disabled)";});}function init(){document.querySelectorAll("audio").forEach(lockAudio);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}setTimeout(init,800);})();<\/script>`
       : "";
@@ -737,7 +771,7 @@ function StudentListeningReadingWorkspaceInner() {
         : `${doc}\n${listeningAudioLockScript}`;
     }
     return doc;
-  }, [htmlPassageContent, isListeningSkill]);
+  }, [htmlPassageContent, isListeningSkill, extractedHtmlAudioSrc]);
 
   if (loading) {
     return (
@@ -1046,17 +1080,83 @@ function StudentListeningReadingWorkspaceInner() {
         </div>
       ) : (
         <>
-          {/* LISTENING AUDIO BAR — Strict IELTS One-Shot Playback */}
-          {isAudioAttachment && assignment.file_url && (
-            <div>
-              <ListeningExamPlayer
-                assignmentId={assignment.id}
-                audioUrl={assignment.file_url}
-                fileName={assignment.file_original_name}
-                isAlreadySubmitted={false}
-              />
-            </div>
-          )}
+          {/* LISTENING AUDIO BAR — Always render IELTS One-Shot Lock Player for Listening tasks */}
+          {(() => {
+            const listeningAudioUrl =
+              (isAudioAttachment && assignment.file_url) ||
+              parsed.embeddedAudioUrl ||
+              extractedHtmlAudioSrc ||
+              null;
+
+            if (listeningAudioUrl) {
+              return (
+                <div>
+                  <ListeningExamPlayer
+                    assignmentId={assignment.id}
+                    audioUrl={listeningAudioUrl}
+                    fileName={
+                      assignment.file_original_name
+                        ? `${assignment.file_original_name} (Embedded IELTS Audio)`
+                        : "IELTS Listening Audio Track"
+                    }
+                    isAlreadySubmitted={false}
+                  />
+                </div>
+              );
+            }
+
+            if (parsed.skill === "listening") {
+              const rawHtmlFallbackUrl = assignment.file_url
+                ? getAuthenticatedImageUrl(assignment.file_url)
+                : null;
+              return (
+                <div className="rounded-2xl border border-[#E5DEC9] bg-[#FDF1E8] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Headphones className="w-5 h-5 text-[#D97736] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5 text-xs sm:text-sm">
+                      <p className="font-bold text-[#1F242B]">
+                        {loadingHtml
+                          ? "Loading embedded Listening audio..."
+                          : "Listening audio track unavailable"}
+                      </p>
+                      <p className="text-[#5A626A] text-xs">
+                        {loadingHtml
+                          ? "Extracting the IELTS audio track from the attached test file."
+                          : isHtmlAttachment
+                            ? "The attached HTML file returned 404 or did not contain a readable <audio> track. Your structured Answer Sheet is still ready below."
+                            : "No audio file is attached to this Listening task yet. Ask your teacher to attach the audio or re-upload the HTML file."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {isHtmlAttachment && !loadingHtml && (
+                      <button
+                        type="button"
+                        onClick={() => setHtmlRetryTick((n) => n + 1)}
+                        className="min-h-[38px] px-3.5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Retry Audio</span>
+                      </button>
+                    )}
+                    {rawHtmlFallbackUrl && !loadingHtml && (
+                      <a
+                        href={rawHtmlFallbackUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="min-h-[38px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-[#1F242B] text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[#D97736]" />
+                        <span>Raw HTML Fallback</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
+            return null;
+          })()}
 
           {/* Mobile Material & Proofs / Answer Sheet Toggle */}
       {hasPassageMaterial && showRightAnswerSheet && (

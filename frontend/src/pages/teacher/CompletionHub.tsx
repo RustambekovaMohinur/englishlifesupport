@@ -103,6 +103,7 @@ export default function TeacherCompletionHubPage({
   const [loadingGroups, setLoadingGroups] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const detailRequestIdRef = useRef(0);
+  const groupedAssignmentIdsRef = useRef<Map<string, string[]>>(new Map());
 
   const [lrFilter, setLrFilter] = useState<LRFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -325,17 +326,49 @@ export default function TeacherCompletionHubPage({
             setGroupDetail(null);
             return;
           }
-          const assignmentMap = new Map<string, GroupAssignmentHeader>();
+          const assignmentBySig = new Map<string, GroupAssignmentHeader>();
+          const duplicateIdToPrimary = new Map<string, string>();
+          const groupedIds = new Map<string, string[]>();
           const studentMap = new Map<string, any>();
+
           for (const d of valid) {
             for (const a of d.assignments || []) {
-              if (!assignmentMap.has(a.id)) {
-                assignmentMap.set(a.id, a);
+              const sig = `${(a.title || "").trim().toLowerCase()}|${a.lr_module_type || ""}|${Boolean(
+                a.is_challenge
+              )}|${Boolean(a.is_mock)}|${(a.deadline || "").slice(0, 16)}`;
+              const existing = assignmentBySig.get(sig);
+              if (!existing) {
+                assignmentBySig.set(sig, a);
+                duplicateIdToPrimary.set(a.id, a.id);
+                groupedIds.set(a.id, [a.id]);
+              } else {
+                duplicateIdToPrimary.set(a.id, existing.id);
+                const list = groupedIds.get(existing.id) || [existing.id];
+                if (!list.includes(a.id)) list.push(a.id);
+                groupedIds.set(existing.id, list);
               }
             }
+          }
+
+          groupedAssignmentIdsRef.current = groupedIds;
+
+          for (const d of valid) {
             for (const st of d.students || []) {
+              const remapped = new Map<string, any>();
+              for (const rec of st.assignments || []) {
+                const pid = duplicateIdToPrimary.get(rec.assignment_id) || rec.assignment_id;
+                const prev = remapped.get(pid);
+                const recDone = COMPLETED_STATUSES.has((rec.status || "").toLowerCase());
+                const prevDone = COMPLETED_STATUSES.has((prev?.status || "").toLowerCase());
+                if (!prev || (recDone && !prevDone)) {
+                  remapped.set(pid, { ...rec, assignment_id: pid });
+                }
+              }
               if (!studentMap.has(st.student_id)) {
-                studentMap.set(st.student_id, st);
+                studentMap.set(st.student_id, {
+                  ...st,
+                  assignments: Array.from(remapped.values()),
+                });
               }
             }
           }
@@ -344,7 +377,7 @@ export default function TeacherCompletionHubPage({
             ...base,
             id: "__all__",
             name: "All Students (All Groups)",
-            assignments: Array.from(assignmentMap.values()),
+            assignments: Array.from(assignmentBySig.values()),
             students: Array.from(studentMap.values()),
           });
         })
@@ -421,7 +454,13 @@ export default function TeacherCompletionHubPage({
         student_id: studentId,
         page_size: 50,
       });
-      const allowedIds = new Set(trackedAssignments.map((a) => a.id));
+      const allowedIds = new Set<string>();
+      for (const a of trackedAssignments) {
+        allowedIds.add(a.id);
+        for (const gidItem of groupedAssignmentIdsRef.current.get(a.id) || []) {
+          allowedIds.add(gidItem);
+        }
+      }
       const items = (res?.items || []).filter((sub) => allowedIds.has(sub.assignment_id));
       setInspectSubmissions(items);
     } catch {
@@ -634,8 +673,13 @@ export default function TeacherCompletionHubPage({
       );
     };
 
+    const idsToDelete =
+      selectedGroupId === "__all__"
+        ? groupedAssignmentIdsRef.current.get(header.id) || [header.id]
+        : [header.id];
+
     try {
-      await deleteAssignment(header.id);
+      await Promise.allSettled(idsToDelete.map((id) => deleteAssignment(id)));
       removeFromLocalState();
       toast.success(`${label} deleted.`);
       if (selectedGroupId) loadDetail(selectedGroupId, true);
