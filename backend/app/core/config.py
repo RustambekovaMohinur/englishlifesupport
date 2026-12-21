@@ -158,7 +158,7 @@ class Settings(BaseSettings):
 
     # Uploads & Storage
     UPLOAD_DIR: str = "uploads"
-    MAX_UPLOAD_SIZE_MB: int = 10
+    MAX_UPLOAD_SIZE_MB: int = 100
     AUDIO_MAX_SIZE_MB: int = 20
 
     # Storage Backend (b2, database, or local)

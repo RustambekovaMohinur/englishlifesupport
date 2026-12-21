@@ -701,7 +701,7 @@ async def save_assignment_image(
     safe_filename = f"{uuid.uuid4().hex}{extension}"
     destination = img_dir / safe_filename
 
-    max_bytes = 10 * 1024 * 1024  # 10MB
+    max_bytes = 50 * 1024 * 1024  # 50MB (auto-compressed before persistence)
     total_size = 0
     chunk_size = 512 * 1024
 
@@ -713,7 +713,7 @@ async def save_assignment_image(
                 destination.unlink(missing_ok=True)
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="Image exceeds the 10MB limit",
+                    detail="Image exceeds the 50MB limit",
                 )
             out_file.write(chunk)
 
@@ -754,7 +754,7 @@ async def save_submission_image(
     safe_filename = f"{uuid.uuid4().hex}{extension}"
     destination = img_dir / safe_filename
 
-    max_bytes = 10 * 1024 * 1024  # 10MB
+    max_bytes = 50 * 1024 * 1024  # 50MB (auto-compressed before persistence)
     total_size = 0
     chunk_size = 512 * 1024
 
@@ -766,7 +766,7 @@ async def save_submission_image(
                 destination.unlink(missing_ok=True)
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="Image exceeds the 10MB limit",
+                    detail="Image exceeds the 50MB limit",
                 )
             out_file.write(chunk)
 
@@ -933,7 +933,7 @@ async def process_submission_image_concurrent(
     safe_filename = f"{uuid.uuid4().hex}{extension}"
     destination = img_dir / safe_filename
 
-    max_bytes = 10 * 1024 * 1024  # 10MB
+    max_bytes = 50 * 1024 * 1024  # 50MB (auto-compressed before persistence)
     total_size = 0
     chunk_size = 512 * 1024
 
@@ -945,7 +945,7 @@ async def process_submission_image_concurrent(
                 destination.unlink(missing_ok=True)
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="Image exceeds the 10MB limit",
+                    detail="Image exceeds the 50MB limit",
                 )
             out_file.write(chunk)
 
