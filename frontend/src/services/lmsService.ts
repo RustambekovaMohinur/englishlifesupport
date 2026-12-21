@@ -1175,3 +1175,51 @@ export const redeemCheckmark = () =>
     apiCache.invalidate("/dashboard");
     return r.data;
   });
+
+// --- Assignment Auto-Grade & Competitive Leaderboard ---
+export interface AssignmentLeaderboardEntry {
+  rank: number;
+  student_name: string;
+  score: number | null;
+  correct_count: number | null;
+  total_questions: number;
+  accuracy_percent: number | null;
+  submitted_at: string | null;
+  is_current_user: boolean;
+}
+
+export interface AssignmentAutoGradeItem {
+  number: number;
+  question_id: string;
+  prompt: string;
+  student_answer: string;
+  expected_answer: string | null;
+  is_correct: boolean | null;
+}
+
+export interface AssignmentAutoGradeResult {
+  has_answer_key: boolean;
+  correct_count: number;
+  incorrect_count: number;
+  total_questions: number;
+  graded_questions: number;
+  score_percent: number | null;
+  items: AssignmentAutoGradeItem[];
+  teacher_score?: number | null;
+  teacher_feedback?: string | null;
+  pending_grading?: boolean;
+}
+
+export interface AssignmentLeaderboardOut {
+  assignment_id: string;
+  assignment_title: string;
+  has_answer_key: boolean;
+  total_participants: number;
+  entries: AssignmentLeaderboardEntry[];
+  my_result: AssignmentAutoGradeResult | null;
+}
+
+export const getAssignmentLeaderboard = (assignmentId: string) =>
+  api
+    .get<AssignmentLeaderboardOut>(`/assignments/${assignmentId}/leaderboard`)
+    .then((r) => r.data);

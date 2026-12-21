@@ -2844,3 +2844,272 @@ async def notify_parents_missing_homework(
         "notified_count": notified_total,
         "details": result,
     }
+
+
+def _extract_structured_questions_for_grading(raw_desc: str | None) -> list[dict]:
+    """Extracts structured questions + expected answers from assignment description JSON."""
+    if not raw_desc:
+        return []
+    try:
+        parsed = json.loads(raw_desc)
+    except Exception:
+        return []
+    blocks = parsed if isinstance(parsed, list) else ([parsed] if isinstance(parsed, dict) else [])
+    questions: list[dict] = []
+    answer_key_map: dict[str, str] = {}
+
+    for blk in blocks:
+        if not isinstance(blk, dict):
+            continue
+        ak = blk.get("answer_key") or blk.get("correct_answers")
+        if isinstance(ak, dict):
+            for k, v in ak.items():
+                if v is not None and str(v).strip():
+                    answer_key_map[str(k).strip().lower()] = str(v).strip()
+        elif isinstance(ak, list):
+            for idx, v in enumerate(ak, start=1):
+                if v is not None and str(v).strip():
+                    answer_key_map[f"q_{idx}"] = str(v).strip()
+                    answer_key_map[str(idx)] = str(v).strip()
+
+        raw_qs = blk.get("questions")
+        if isinstance(raw_qs, list) and raw_qs:
+            for idx, q in enumerate(raw_qs, start=1):
+                if not isinstance(q, dict):
+                    continue
+                qid = str(q.get("id") or f"q_{idx}")
+                prompt = str(q.get("prompt") or q.get("question") or f"Question {idx}").strip()
+                expected = str(
+                    q.get("answer")
+                    or q.get("correct_answer")
+                    or q.get("expected_answer")
+                    or answer_key_map.get(qid.lower())
+                    or answer_key_map.get(str(idx))
+                    or ""
+                ).strip()
+                questions.append(
+                    {
+                        "number": idx,
+                        "question_id": qid,
+                        "prompt": prompt,
+                        "expected_answer": expected,
+                    }
+                )
+    return questions
+
+
+def _normalize_grade_token(val: str) -> str:
+    return re.sub(r"\s+", " ", (val or "").strip().lower()).strip(".,;:!?\"'")
+
+
+def _answer_matches_key(student_answer: str, expected_answer: str) -> bool:
+    s_norm = _normalize_grade_token(student_answer)
+    if not s_norm:
+        return False
+    # Support multi-accepted answers separated by "/" or "|"
+    accepted = [_normalize_grade_token(part) for part in re.split(r"\s*[|/]\s*", expected_answer) if part.strip()]
+    return s_norm in accepted
+
+
+def _auto_grade_submission_text(text_answer: str | None, questions: list[dict]) -> dict:
+    """Computes deterministic right/wrong breakdown from student's submitted text_answer."""
+    total_q = len(questions)
+    if total_q == 0:
+        return {
+            "has_answer_key": False,
+            "correct_count": 0,
+            "incorrect_count": 0,
+            "total_questions": 0,
+            "graded_questions": 0,
+            "score_percent": None,
+            "items": [],
+        }
+
+    answers_by_num: dict[int, str] = {}
+    if text_answer:
+        for ln in text_answer.splitlines():
+            clean_ln = ln.strip()
+            if not clean_ln or clean_ln.startswith("---"):
+                continue
+            m = re.match(r"^Q(\d+)(?:\.[^:]*)?:\s*(.*)$", clean_ln, flags=re.IGNORECASE)
+            if m:
+                q_num = int(m.group(1))
+                val = m.group(2).strip()
+                if val.lower() == "(no answer)":
+                    val = ""
+                answers_by_num[q_num] = val
+
+    items: list[dict] = []
+    graded_questions = 0
+    correct_count = 0
+    incorrect_count = 0
+
+    for q in questions:
+        num = q["number"]
+        student_val = answers_by_num.get(num, "")
+        expected = q["expected_answer"]
+        is_correct: bool | None = None
+        if expected:
+            graded_questions += 1
+            if _answer_matches_key(student_val, expected):
+                is_correct = True
+                correct_count += 1
+            else:
+                is_correct = False
+                incorrect_count += 1
+        items.append(
+            {
+                "number": num,
+                "question_id": q["question_id"],
+                "prompt": q["prompt"],
+                "student_answer": student_val,
+                "expected_answer": expected or None,
+                "is_correct": is_correct,
+            }
+        )
+
+    score_percent = (
+        round((correct_count / graded_questions) * 100.0, 1)
+        if graded_questions > 0
+        else None
+    )
+    return {
+        "has_answer_key": graded_questions > 0,
+        "correct_count": correct_count,
+        "incorrect_count": incorrect_count,
+        "total_questions": total_q,
+        "graded_questions": graded_questions,
+        "score_percent": score_percent,
+        "items": items,
+    }
+
+
+def _format_privacy_safe_name(full_name: str | None) -> str:
+    parts = [p for p in (full_name or "").strip().split() if p]
+    if not parts:
+        return "Student"
+    if len(parts) == 1:
+        return parts[0]
+    return f"{parts[0]} {parts[-1][0].upper()}."
+
+
+@router.get("/{assignment_id}/leaderboard")
+@router.get("/{assignment_id}/leaderboard/", include_in_schema=False)
+async def get_assignment_leaderboard(
+    assignment_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Returns ranked assignment leaderboard + current student's authoritative auto-grade breakdown.
+    Respects single-group isolation and shared all_groups / scope='all' assignments.
+    """
+    from app.models.grade import Grade
+
+    assignment = (
+        await db.execute(select(Assignment).where(Assignment.id == assignment_id))
+    ).scalar_one_or_none()
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+
+    current_student_profile: StudentProfile | None = None
+    if current_user.role == UserRole.STUDENT:
+        current_student_profile = (
+            await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+        ).scalar_one_or_none()
+        if not _is_student_allowed_for_assignment(assignment, current_student_profile):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    questions = _extract_structured_questions_for_grading(assignment.description)
+    is_global = _is_all_groups_assignment(assignment)
+
+    # Fetch submissions for this assignment joined with StudentProfile & optional Grade
+    rows = (
+        await db.execute(
+            select(Submission, StudentProfile, Grade)
+            .join(StudentProfile, Submission.student_id == StudentProfile.id)
+            .outerjoin(Grade, Grade.submission_id == Submission.id)
+            .where(Submission.assignment_id == assignment_id)
+            .order_by(Submission.submitted_at.desc())
+        )
+    ).all()
+
+    # Keep latest submission per student
+    latest_by_student: dict[uuid.UUID, tuple[Submission, StudentProfile, Grade | None]] = {}
+    for sub, sp, gr in rows:
+        if not is_global and sp.group_id != assignment.group_id:
+            continue
+        if sp.id not in latest_by_student:
+            latest_by_student[sp.id] = (sub, sp, gr)
+
+    entries: list[dict] = []
+    my_result: dict | None = None
+
+    for sp_id, (sub, sp, gr) in latest_by_student.items():
+        auto = _auto_grade_submission_text(sub.text_answer, questions)
+        is_me = bool(current_student_profile and sp_id == current_student_profile.id)
+
+        if auto["has_answer_key"]:
+            correct_count = auto["correct_count"]
+            total_q = auto["graded_questions"]
+            accuracy_percent = auto["score_percent"] or 0.0
+            score_display = float(correct_count)
+        elif gr is not None and gr.score is not None:
+            correct_count = None
+            total_q = len(questions) if questions else 10
+            score_display = float(gr.score)
+            accuracy_percent = round(min(100.0, max(0.0, (float(gr.score) / 10.0) * 100.0)), 1)
+        else:
+            correct_count = None
+            total_q = len(questions)
+            score_display = None
+            accuracy_percent = None
+
+        if is_me:
+            my_result = {
+                **auto,
+                "teacher_score": float(gr.score) if (gr is not None and gr.score is not None) else None,
+                "teacher_feedback": gr.feedback if gr is not None else None,
+                "pending_grading": (not auto["has_answer_key"]) and (gr is None or gr.score is None),
+            }
+
+        entries.append(
+            {
+                "student_id": str(sp_id),
+                "student_name": _format_privacy_safe_name(sp.full_name),
+                "score": score_display,
+                "correct_count": correct_count,
+                "total_questions": total_q,
+                "accuracy_percent": accuracy_percent,
+                "submitted_at": sub.submitted_at.isoformat() if sub.submitted_at else None,
+                "is_current_user": is_me,
+                "_sort_acc": accuracy_percent if accuracy_percent is not None else -1.0,
+                "_sort_correct": correct_count if correct_count is not None else -1,
+                "_sort_ts": sub.submitted_at.timestamp() if sub.submitted_at else float("inf"),
+            }
+        )
+
+    entries.sort(key=lambda e: (-e["_sort_acc"], -e["_sort_correct"], e["_sort_ts"]))
+    ranked_entries: list[dict] = []
+    for idx, e in enumerate(entries, start=1):
+        ranked_entries.append(
+            {
+                "rank": idx,
+                "student_name": e["student_name"],
+                "score": e["score"],
+                "correct_count": e["correct_count"],
+                "total_questions": e["total_questions"],
+                "accuracy_percent": e["accuracy_percent"],
+                "submitted_at": e["submitted_at"],
+                "is_current_user": e["is_current_user"],
+            }
+        )
+
+    return {
+        "assignment_id": str(assignment.id),
+        "assignment_title": assignment.title,
+        "has_answer_key": any(bool(q["expected_answer"]) for q in questions),
+        "total_participants": len(ranked_entries),
+        "entries": ranked_entries,
+        "my_result": my_result,
+    }
