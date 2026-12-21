@@ -414,8 +414,10 @@ async def submit_homework(
     assignment = (await db.execute(select(Assignment).where(Assignment.id == assignment_uuid))).scalar_one_or_none()
     if assignment is None or assignment.status != AssignmentStatus.PUBLISHED:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
-    if assignment.group_id != profile.group_id:
-        # A student may only submit to assignments for their own group.
+    from app.api.routes.assignments import _is_student_allowed_for_assignment
+
+    if not _is_student_allowed_for_assignment(assignment, profile):
+        # A student may only submit to assignments for their own group (or shared all-groups assignments).
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This assignment is not for your group")
 
     # Enforce strict payment verification gate (Click & Payme)
