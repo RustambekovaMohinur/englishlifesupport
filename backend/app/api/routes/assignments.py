@@ -482,6 +482,50 @@ def _embed_all_groups_meta_in_description(raw_desc: str) -> str:
     return json.dumps([{"type": "text", "content": raw_desc}, marker]) if raw_desc else json.dumps([marker])
 
 
+def _embed_audio_meta_in_description(
+    raw_desc: str,
+    audio_path: str | None = None,
+    audio_mime: str | None = None,
+    external_url: str | None = None,
+) -> str:
+    """Appends extracted embedded audio metadata into assignment description JSON."""
+    meta: dict = {"type": "audio_meta"}
+    if audio_path:
+        meta["embedded_audio_path"] = audio_path
+    if audio_mime:
+        meta["embedded_audio_mime"] = audio_mime
+    if external_url:
+        meta["embedded_audio_url"] = external_url
+    try:
+        parsed = json.loads(raw_desc) if raw_desc else []
+        if isinstance(parsed, list):
+            parsed = [b for b in parsed if not (isinstance(b, dict) and b.get("type") == "audio_meta")]
+            parsed.append(meta)
+            return json.dumps(parsed)
+        if isinstance(parsed, dict):
+            parsed.update({k: v for k, v in meta.items() if k != "type"})
+            return json.dumps(parsed)
+    except Exception:
+        pass
+    return json.dumps([{"type": "text", "content": raw_desc}, meta]) if raw_desc else json.dumps([meta])
+
+
+def _extract_audio_meta_from_description(raw_desc: str | None) -> dict:
+    if not raw_desc or "embedded_audio_" not in raw_desc:
+        return {}
+    try:
+        parsed = json.loads(raw_desc)
+        blocks = parsed if isinstance(parsed, list) else ([parsed] if isinstance(parsed, dict) else [])
+        for blk in blocks:
+            if isinstance(blk, dict) and (
+                blk.get("embedded_audio_path") or blk.get("embedded_audio_url")
+            ):
+                return blk
+    except Exception:
+        pass
+    return {}
+
+
 def _is_student_allowed_for_assignment(assignment: Assignment, profile: StudentProfile | None) -> bool:
     """
     Strictly enforces group-scoped (and optional per-student) visibility,
@@ -816,6 +860,23 @@ async def create_assignment(
             detail="Maximum 10 images allowed per assignment",
         )
 
+    # Guard: if a teacher uploaded an .html/.htm/.pdf/audio file into the worksheet images slot,
+    # promote it automatically to the primary `file` slot so it never renders as a broken <img>.
+    _non_image_exts = (".html", ".htm", ".pdf", ".mp3", ".wav", ".m4a", ".ogg", ".aac", ".webm", ".opus")
+    filtered_images = []
+    for img in valid_images:
+        iname = (img.filename or "").lower()
+        ict = (img.content_type or "").lower()
+        is_non_image = (
+            iname.endswith(_non_image_exts)
+            or ict.startswith(("text/html", "audio/", "application/pdf"))
+        )
+        if is_non_image and (file is None or not file.filename):
+            file = img
+        elif not is_non_image:
+            filtered_images.append(img)
+    valid_images = filtered_images
+
     assign_status = AssignmentStatus.DRAFT if status_val.lower() == "draft" else AssignmentStatus.PUBLISHED
 
     file_path = None
@@ -830,6 +891,50 @@ async def create_assignment(
                 saved_disk_path = await resolve_submission_file_async(file_path, db=db, fallback_name=file_orig_name)
                 html_text = saved_disk_path.read_text(encoding="utf-8", errors="replace")
                 clean_description = _embed_html_in_description(clean_description, html_text, file_orig_name)
+                # Extract untouched embedded audio track from .html into a dedicated persistent audio asset
+                try:
+                    from app.services.practice_test_ai import extract_embedded_audio_from_html
+                    from app.utils.files import get_upload_root, save_file_blob
+
+                    audio_bytes, audio_mime, ext_audio_url = extract_embedded_audio_from_html(html_text)
+                    if audio_bytes and len(audio_bytes) >= 64:
+                        ext_map = {
+                            "audio/mpeg": ".mp3",
+                            "audio/mp3": ".mp3",
+                            "audio/wav": ".wav",
+                            "audio/x-wav": ".wav",
+                            "audio/ogg": ".ogg",
+                            "audio/webm": ".webm",
+                            "audio/mp4": ".m4a",
+                            "audio/x-m4a": ".m4a",
+                            "audio/aac": ".aac",
+                        }
+                        a_ext = ext_map.get((audio_mime or "").lower(), ".mp3")
+                        a_dir = get_upload_root() / "assignments" / str(group_uuid)
+                        a_dir.mkdir(parents=True, exist_ok=True)
+                        a_filename = f"{uuid.uuid4().hex}_extracted{a_ext}"
+                        a_dest = a_dir / a_filename
+                        a_dest.write_bytes(audio_bytes)
+                        a_rel_path = str(a_dest.relative_to(get_upload_root())).replace("\\", "/")
+                        await save_file_blob(
+                            db,
+                            a_rel_path,
+                            audio_bytes,
+                            audio_mime or "audio/mpeg",
+                            f"extracted_audio{a_ext}",
+                        )
+                        clean_description = _embed_audio_meta_in_description(
+                            clean_description,
+                            audio_path=a_rel_path,
+                            audio_mime=audio_mime or "audio/mpeg",
+                        )
+                    elif ext_audio_url:
+                        clean_description = _embed_audio_meta_in_description(
+                            clean_description,
+                            external_url=ext_audio_url,
+                        )
+                except Exception as a_exc:
+                    logger.warning("Embedded HTML audio extraction skipped for assignment: %s", a_exc)
             except Exception as exc:
                 logger.warning("Could not embed HTML task content in description: %s", exc)
 
@@ -1637,6 +1742,86 @@ async def download_assignment_file(
             "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
             "Access-Control-Allow-Headers": "*",
         },
+    )
+
+
+@router.get("/{assignment_id}/audio")
+@router.get("/{assignment_id}/audio/", include_in_schema=False)
+async def stream_assignment_extracted_audio(
+    assignment_id: uuid.UUID,
+    redirect: bool = Query(False),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Streams the extracted embedded audio track for an assignment (from B2/local disk,
+    or extracted on-the-fly from an attached .html file if not yet materialized).
+    """
+    assignment = (
+        await db.execute(
+            select(Assignment)
+            .options(selectinload(Assignment.images))
+            .where(Assignment.id == assignment_id)
+        )
+    ).scalar_one_or_none()
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+
+    if current_user.role == UserRole.STUDENT:
+        student_profile = (
+            await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
+        ).scalar_one_or_none()
+        if not _is_student_allowed_for_assignment(assignment, student_profile):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    audio_meta = _extract_audio_meta_from_description(assignment.description)
+    audio_path = audio_meta.get("embedded_audio_path")
+    audio_mime = audio_meta.get("embedded_audio_mime") or "audio/mpeg"
+
+    if audio_path:
+        path = await resolve_submission_file_async(audio_path, db=db, fallback_name="listening_audio.mp3")
+        return FileResponse(
+            path=path,
+            media_type=audio_mime,
+            filename="listening_audio.mp3",
+            content_disposition_type="inline",
+            headers={
+                "Accept-Ranges": "bytes",
+                "Cross-Origin-Resource-Policy": "cross-origin",
+                "Access-Control-Allow-Origin": "*",
+            },
+        )
+
+    # Fallback: extract untouched audio bytes directly from attached .html (file_path or legacy assignment_images)
+    html_candidates: list[tuple[str, str | None]] = []
+    if assignment.file_path and (assignment.file_original_name or "").lower().endswith((".html", ".htm")):
+        html_candidates.append((assignment.file_path, assignment.file_original_name))
+    for im in assignment.images or []:
+        if im.file_path and (im.file_original_name or "").lower().endswith((".html", ".htm")):
+            html_candidates.append((im.file_path, im.file_original_name))
+
+    from app.services.practice_test_ai import extract_embedded_audio_from_html
+    for rel_p, orig_n in html_candidates:
+        try:
+            p = await resolve_submission_file_async(rel_p, db=db, fallback_name=orig_n)
+            raw_html = p.read_text(encoding="utf-8", errors="replace")
+            a_bytes, a_mime, _ext_url = extract_embedded_audio_from_html(raw_html)
+            if a_bytes and len(a_bytes) >= 64:
+                return Response(
+                    content=a_bytes,
+                    media_type=a_mime or "audio/mpeg",
+                    headers={
+                        "Accept-Ranges": "bytes",
+                        "Cross-Origin-Resource-Policy": "cross-origin",
+                        "Access-Control-Allow-Origin": "*",
+                    },
+                )
+        except Exception:
+            continue
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="No embedded listening audio track found for this assignment.",
     )
 
 

@@ -55,6 +55,7 @@ interface ParsedLRContent {
   questions: StructuredQuestion[];
   externalLink: string | null;
   embeddedAudioUrl?: string | null;
+  hasExtractedBackendAudio?: boolean;
 }
 
 function extractAudioSrcFromHtml(html: string | null | undefined): string | null {
@@ -99,6 +100,7 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
   let questions: StructuredQuestion[] = [];
   let externalLink: string | null = null;
   let embeddedAudioUrl: string | null = null;
+  let hasExtractedBackendAudio = false;
 
   const raw = (a.description || "").trim();
   if (raw.startsWith("[") || raw.startsWith("{")) {
@@ -120,6 +122,9 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
         if (!embeddedAudioUrl && typeof (blk.audio_url || blk.embedded_audio_url || blk.audio_stream_url) === "string") {
           const candidate = String(blk.audio_url || blk.embedded_audio_url || blk.audio_stream_url).trim();
           if (candidate) embeddedAudioUrl = candidate;
+        }
+        if (blk.embedded_audio_path && typeof blk.embedded_audio_path === "string" && blk.embedded_audio_path.trim()) {
+          hasExtractedBackendAudio = true;
         }
         if (blk.subType === "link" && (blk.content || blk.bookLink)) {
           externalLink = String(blk.content || blk.bookLink).trim();
@@ -155,7 +160,7 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
     instructions = "";
   }
 
-  return { skill, passage, instructions, questions, externalLink, embeddedAudioUrl };
+  return { skill, passage, instructions, questions, externalLink, embeddedAudioUrl, hasExtractedBackendAudio };
 }
 
 function formatTimer(sec: number): string {
@@ -192,6 +197,7 @@ function StudentListeningReadingWorkspaceInner() {
   const [htmlPassageContent, setHtmlPassageContent] = useState<string | null>(null);
   const [loadingHtml, setLoadingHtml] = useState(false);
   const [htmlRetryTick, setHtmlRetryTick] = useState(0);
+  const [htmlFetchError, setHtmlFetchError] = useState<string | null>(null);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [loadingPdf, setLoadingPdf] = useState(false);
   const [pdfRetryTick, setPdfRetryTick] = useState(0);
@@ -292,16 +298,30 @@ function StudentListeningReadingWorkspaceInner() {
     parsed?.passage && /^\s*(<!doctype\s+html|<html[\s>])/i.test(parsed.passage)
   );
 
-  const isHtmlAttachment = Boolean(
-    embeddedHtmlFallback ||
-      htmlPassageContent ||
-      rawPassageIsHtml ||
-      (assignment?.file_original_name && /\.html?$/i.test(assignment.file_original_name.trim())) ||
+  // Detect legacy/misrouted .html files stored inside assignment.images (e.g. Part1.html uploaded into Worksheet Images)
+  const htmlImageEntry = (assignment?.images || []).find((im) =>
+    /\.html?(\?|#|$)/i.test((im.original_name || "").trim())
+  );
+  const isDirectHtmlFile = Boolean(
+    (assignment?.file_original_name && /\.html?$/i.test(assignment.file_original_name.trim())) ||
       (assignment?.file_url && /\.html?(\?|#|$)/i.test(assignment.file_url.trim())) ||
       ((assignment as any)?.file_content_type &&
         /text\/html|application\/xhtml/i.test(String((assignment as any).file_content_type))) ||
       ((assignment as any)?.content_type &&
         /text\/html|application\/xhtml/i.test(String((assignment as any).content_type)))
+  );
+  const effectiveHtmlUrl = isDirectHtmlFile && assignment?.file_url
+    ? assignment.file_url
+    : htmlImageEntry && assignment?.id
+      ? `/api/v1/assignments/${assignment.id}/images/${htmlImageEntry.id}`
+      : null;
+
+  const isHtmlAttachment = Boolean(
+    embeddedHtmlFallback ||
+      htmlPassageContent ||
+      rawPassageIsHtml ||
+      isDirectHtmlFile ||
+      Boolean(htmlImageEntry)
   );
   const isPdfAttachment = Boolean(
     assignment?.file_url &&
@@ -327,14 +347,16 @@ function StudentListeningReadingWorkspaceInner() {
       )
   );
 
-  // Load attached HTML passage directly inside the Reading pane with retry + fallback (never a Writing Task 1 box!)
+  // Load attached HTML passage directly inside the Reading/Listening pane with retry + fallback
   useEffect(() => {
     const inlineHtml = embeddedHtmlFallback || (rawPassageIsHtml ? parsed?.passage || null : null);
-    if (!assignment?.file_url || !isHtmlAttachment) {
+    if (!effectiveHtmlUrl || !isHtmlAttachment) {
       setHtmlPassageContent(inlineHtml);
+      setHtmlFetchError(null);
       return;
     }
     let active = true;
+    setHtmlFetchError(null);
     if (inlineHtml) {
       setHtmlPassageContent(inlineHtml);
       setLoadingHtml(false);
@@ -343,7 +365,8 @@ function StudentListeningReadingWorkspaceInner() {
     }
 
     const loadHtml = async () => {
-      const path = normalizeApiPath(assignment.file_url!);
+      const path = normalizeApiPath(effectiveHtmlUrl);
+      let lastErr: string | null = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const res = await api.get<string>(path, {
@@ -355,30 +378,43 @@ function StudentListeningReadingWorkspaceInner() {
           const text = typeof res.data === "string" ? res.data : "";
           if (text.trim() && !text.trim().startsWith("English Life LMS Attachment")) {
             setHtmlPassageContent(text);
+            setHtmlFetchError(null);
             setLoadingHtml(false);
             return;
           }
+          lastErr = "Empty or placeholder HTML response";
           break;
-        } catch {
+        } catch (err: any) {
+          const status = err?.response?.status;
+          const detail = err?.response?.data?.detail;
+          lastErr = status
+            ? `HTTP ${status}${detail ? ` (${detail})` : ""}`
+            : err?.message || "Network error";
           if (attempt === 0) await new Promise((r) => window.setTimeout(r, 650));
         }
       }
       try {
-        const directUrl = getAuthenticatedImageUrl(assignment.file_url!);
+        const directUrl = getAuthenticatedImageUrl(effectiveHtmlUrl);
         if (directUrl) {
           const resp = await fetch(directUrl);
           if (resp.ok) {
             const text = await resp.text();
             if (active && text.trim() && !text.trim().startsWith("English Life LMS Attachment")) {
               setHtmlPassageContent(text);
+              setHtmlFetchError(null);
               setLoadingHtml(false);
               return;
             }
+          } else {
+            lastErr = `HTTP ${resp.status}`;
           }
         }
       } catch {}
       if (active) {
-        if (!embeddedHtmlFallback) setHtmlPassageContent(null);
+        if (!embeddedHtmlFallback) {
+          setHtmlPassageContent(null);
+          setHtmlFetchError(lastErr || "Could not load HTML file");
+        }
         setLoadingHtml(false);
       }
     };
@@ -387,7 +423,7 @@ function StudentListeningReadingWorkspaceInner() {
     return () => {
       active = false;
     };
-  }, [assignment?.file_url, isHtmlAttachment, embeddedHtmlFallback, htmlRetryTick]);
+  }, [effectiveHtmlUrl, isHtmlAttachment, embeddedHtmlFallback, htmlRetryTick]);
 
   // Load attached PDF inline via authenticated blob URL with automatic retry
   useEffect(() => {
@@ -801,10 +837,12 @@ function StudentListeningReadingWorkspaceInner() {
     ...(isImageAttachment && assignment.file_url
       ? [{ url: assignment.file_url, name: assignment.file_original_name || "Worksheet" }]
       : []),
-    ...(assignment.images || []).map((im) => ({
-      url: `/api/v1/assignments/${assignment.id}/images/${im.id}`,
-      name: im.original_name,
-    })),
+    ...(assignment.images || [])
+      .filter((im) => !/\.(html?|pdf|mp3|wav|m4a|ogg|aac|webm|opus)(\?|#|$)/i.test((im.original_name || "").trim()))
+      .map((im) => ({
+        url: `/api/v1/assignments/${assignment.id}/images/${im.id}`,
+        name: im.original_name,
+      })),
   ];
 
   const proseSizeClass =
@@ -1082,23 +1120,27 @@ function StudentListeningReadingWorkspaceInner() {
         <>
           {/* LISTENING AUDIO BAR — Always render IELTS One-Shot Lock Player for Listening tasks */}
           {(() => {
+            const backendExtractedAudioUrl = parsed.hasExtractedBackendAudio
+              ? `/api/v1/assignments/${assignment.id}/audio`
+              : null;
             const listeningAudioUrl =
               (isAudioAttachment && assignment.file_url) ||
               parsed.embeddedAudioUrl ||
+              backendExtractedAudioUrl ||
               extractedHtmlAudioSrc ||
               null;
 
             if (listeningAudioUrl) {
+              const sourceLabel =
+                assignment.file_original_name ||
+                htmlImageEntry?.original_name ||
+                "IELTS Listening Audio Track";
               return (
                 <div>
                   <ListeningExamPlayer
                     assignmentId={assignment.id}
                     audioUrl={listeningAudioUrl}
-                    fileName={
-                      assignment.file_original_name
-                        ? `${assignment.file_original_name} (Embedded IELTS Audio)`
-                        : "IELTS Listening Audio Track"
-                    }
+                    fileName={`${sourceLabel} (IELTS One-Shot Audio)`}
                     isAlreadySubmitted={false}
                   />
                 </div>
@@ -1106,9 +1148,11 @@ function StudentListeningReadingWorkspaceInner() {
             }
 
             if (parsed.skill === "listening") {
-              const rawHtmlFallbackUrl = assignment.file_url
-                ? getAuthenticatedImageUrl(assignment.file_url)
-                : null;
+              const rawHtmlFallbackUrl = effectiveHtmlUrl
+                ? getAuthenticatedImageUrl(effectiveHtmlUrl)
+                : assignment.file_url
+                  ? getAuthenticatedImageUrl(assignment.file_url)
+                  : null;
               return (
                 <div className="rounded-2xl border border-[#E5DEC9] bg-[#FDF1E8] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0">
@@ -1123,7 +1167,7 @@ function StudentListeningReadingWorkspaceInner() {
                         {loadingHtml
                           ? "Extracting the IELTS audio track from the attached test file."
                           : isHtmlAttachment
-                            ? "The attached HTML file returned 404 or did not contain a readable <audio> track. Your structured Answer Sheet is still ready below."
+                            ? `Could not extract embedded audio (${htmlFetchError || "no <audio> track found in HTML"}). Your structured Answer Sheet is still ready below.`
                             : "No audio file is attached to this Listening task yet. Ask your teacher to attach the audio or re-upload the HTML file."}
                       </p>
                     </div>
