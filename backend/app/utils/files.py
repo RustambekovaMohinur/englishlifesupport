@@ -173,13 +173,18 @@ MAX_DB_BLOB_FALLBACK_BYTES = 512 * 1024  # 512KB strict cap for DB image fallbac
 
 
 def _is_db_blob_allowed(content_type: str | None, file_name: str | None) -> bool:
-    """Strictly disallow storing audio, video, or HTML binaries in PostgreSQL file_blobs.data."""
+    """Strictly disallow storing audio or video binaries in PostgreSQL file_blobs.data.
+    Allow compact images and compact HTML worksheets (<= MAX_DB_BLOB_FALLBACK_BYTES)
+    as a durable fallback only when Backblaze B2 is unavailable.
+    """
     ct = (content_type or "").lower().split(";")[0].strip()
     name = (file_name or "").lower()
-    if ct.startswith(("audio/", "video/", "text/html", "application/xhtml")):
+    if ct.startswith(("audio/", "video/")):
         return False
-    if any(name.endswith(ext) for ext in (".mp3", ".wav", ".m4a", ".ogg", ".webm", ".aac", ".flac", ".opus", ".mp4", ".mov", ".mkv", ".html", ".htm")):
+    if any(name.endswith(ext) for ext in (".mp3", ".wav", ".m4a", ".ogg", ".webm", ".aac", ".flac", ".opus", ".mp4", ".mov", ".mkv")):
         return False
+    if ct.startswith(("text/html", "application/xhtml")) or name.endswith((".html", ".htm")):
+        return True
     return ct.startswith("image/") or any(name.endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp", ".gif"))
 
 

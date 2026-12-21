@@ -31,7 +31,7 @@ import {
 } from "@/services/lmsService";
 import { api, fetchAuthenticatedBlobUrl, getAuthenticatedImageUrl } from "@/services/api";
 import { AssignmentForStudent, SubmissionOut } from "@/types";
-import { AuthenticatedAudio, AuthenticatedImage, ImageLightbox } from "@/components/ui";
+import { AuthenticatedImage, ImageLightbox } from "@/components/ui";
 import { ListeningExamPlayer } from "@/components/ListeningExamPlayer";
 import { ExplanationVideoCard } from "@/components/ExplanationVideoCard";
 import { InteractiveWorksheetCanvas } from "@/components/InteractiveWorksheetCanvas";
@@ -624,7 +624,10 @@ function StudentListeningReadingWorkspaceInner() {
     } catch {}
 
     const trimmedProofs = proofNotes.trim();
-    if (isHtmlAttachment && !trimmedProofs && finalAnnotatedFiles.length === 0) {
+    const htmlIsLoaded = Boolean(isHtmlAttachment && htmlPassageContent);
+    const hasStructuredQuestions = parsed.questions.length > 0;
+
+    if (htmlIsLoaded && !hasStructuredQuestions && !trimmedProofs && finalAnnotatedFiles.length === 0) {
       toast.error("Please write your Proofs & Evidence Notes explaining why you chose each answer before submitting.");
       proofNotesRef.current?.focus();
       proofNotesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -632,19 +635,17 @@ function StudentListeningReadingWorkspaceInner() {
     }
 
     let compiledText = "";
-    if (isHtmlAttachment) {
-      const iframeAnswers = extractHtmlIframeAnswers(htmlIframeRef.current);
-      const parts: string[] = [];
-      parts.push(iframeAnswers || "Completed interactive HTML test");
-      if (trimmedProofs) {
-        parts.push(`--- Proofs & Evidence Notes ---\n${trimmedProofs}`);
-      }
-      compiledText = parts.join("\n\n");
-    } else if (parsed.questions.length > 0) {
+    if (hasStructuredQuestions) {
       const lines = parsed.questions.map((q, idx) => {
         const val = (answersMap[q.id] || "").trim();
         return `Q${idx + 1}. ${q.prompt}: ${val || "(no answer)"}`;
       });
+      if (htmlIsLoaded) {
+        const iframeAnswers = extractHtmlIframeAnswers(htmlIframeRef.current);
+        if (iframeAnswers) {
+          lines.push("", iframeAnswers);
+        }
+      }
       if (freeResponse.trim()) {
         lines.push("", `Additional Notes: ${freeResponse.trim()}`);
       }
@@ -652,6 +653,14 @@ function StudentListeningReadingWorkspaceInner() {
         lines.push("", "--- Proofs & Evidence Notes ---", trimmedProofs);
       }
       compiledText = lines.join("\n");
+    } else if (htmlIsLoaded) {
+      const iframeAnswers = extractHtmlIframeAnswers(htmlIframeRef.current);
+      const parts: string[] = [];
+      parts.push(iframeAnswers || "Completed interactive HTML test");
+      if (trimmedProofs) {
+        parts.push(`--- Proofs & Evidence Notes ---\n${trimmedProofs}`);
+      }
+      compiledText = parts.join("\n\n");
     } else {
       const parts: string[] = [];
       if (freeResponse.trim()) parts.push(freeResponse.trim());
@@ -711,14 +720,24 @@ function StudentListeningReadingWorkspaceInner() {
   };
 
   // Compute responsive HTML doc BEFORE any early returns (strict React Rules of Hooks!)
+  // Preserves embedded .html audio untouched while enforcing IELTS one-shot playback lock on Listening tasks.
+  const isListeningSkill = parsed?.skill === "listening";
   const responsiveHtmlDoc = useMemo(() => {
     if (!htmlPassageContent) return null;
     const styleTag = `<style data-lms-responsive-html="true">html,body{max-width:100%!important;overflow-x:auto!important;box-sizing:border-box!important;}img,svg,canvas,video,audio,table{max-width:100%!important;}</style>`;
-    if (/<head[^>]*>/i.test(htmlPassageContent)) {
-      return htmlPassageContent.replace(/<head[^>]*>/i, (m) => `${m}\n${styleTag}`);
+    const listeningAudioLockScript = isListeningSkill
+      ? `<script data-lms-ielts-audio-lock="true">(function(){function lockAudio(el){if(!el||el.dataset.lmsLocked)return;el.dataset.lmsLocked="1";el.controls=false;el.removeAttribute("controls");el.style.display="none";var bar=document.createElement("div");bar.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;margin:8px 0;border-radius:12px;border:1px solid #E5DEC9;background:#FAF7F2;font-family:system-ui,-apple-system,sans-serif;font-size:13px;color:#1F242B;";var btn=document.createElement("button");btn.type="button";btn.textContent="▶ Play Audio (One-Shot)";btn.style.cssText="padding:8px 14px;border-radius:9px;border:none;background:#D97736;color:#fff;font-weight:700;cursor:pointer;";var status=document.createElement("span");status.textContent="IELTS Lock: No pause, seek, or replay";status.style.cssText="font-size:12px;color:#5A626A;flex:1;min-width:160px;";var volWrap=document.createElement("div");volWrap.style.cssText="display:inline-flex;align-items:center;gap:6px;";var muteBtn=document.createElement("button");muteBtn.type="button";muteBtn.textContent="Volume";muteBtn.style.cssText="padding:4px 8px;border-radius:7px;border:1px solid #E5DEC9;background:#fff;color:#1F242B;font-size:11px;font-weight:600;cursor:pointer;";var vol=document.createElement("input");vol.type="range";vol.min="0";vol.max="1";vol.step="0.05";vol.value="1";vol.style.cssText="width:72px;accent-color:#D97736;cursor:pointer;";volWrap.appendChild(muteBtn);volWrap.appendChild(vol);bar.appendChild(btn);bar.appendChild(status);bar.appendChild(volWrap);el.parentNode&&el.parentNode.insertBefore(bar,el);var started=false,ended=false,maxT=0;function fmt(s){if(!isFinite(s)||s<0)return"00:00";var m=Math.floor(s/60),r=Math.floor(s%60);return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");}btn.addEventListener("click",function(){if(started||ended)return;started=true;el.playbackRate=1;el.play().then(function(){btn.disabled=true;btn.style.opacity="0.6";btn.style.cursor="not-allowed";btn.textContent="Playing (1.0x)";}).catch(function(){started=false;});});muteBtn.addEventListener("click",function(){el.muted=!el.muted;muteBtn.textContent=el.muted?"Muted":"Volume";});vol.addEventListener("input",function(){var v=parseFloat(vol.value);el.volume=v;el.muted=(v===0);muteBtn.textContent=el.muted?"Muted":"Volume";});el.addEventListener("timeupdate",function(){if(started&&Math.abs(el.currentTime-maxT)>2){el.currentTime=maxT;return;}if(el.currentTime>maxT)maxT=el.currentTime;if(el.playbackRate!==1)el.playbackRate=1;status.textContent=fmt(el.currentTime)+" / "+(isFinite(el.duration)?fmt(el.duration):"--:--")+" · Exam Lock Active";});el.addEventListener("seeking",function(){if(started&&Math.abs(el.currentTime-maxT)>1.2){el.currentTime=maxT;}});el.addEventListener("ratechange",function(){if(el.playbackRate!==1)el.playbackRate=1;});el.addEventListener("pause",function(){if(started&&!ended&&!el.ended){setTimeout(function(){if(!ended&&!el.ended&&el.paused){el.play().catch(function(){});}},50);}});el.addEventListener("ended",function(){ended=true;btn.disabled=true;btn.textContent="Audio Finished";status.textContent="Completed (Single-play rule — replay disabled)";});}function init(){document.querySelectorAll("audio").forEach(lockAudio);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}setTimeout(init,800);})();<\/script>`
+      : "";
+    let doc = /<head[^>]*>/i.test(htmlPassageContent)
+      ? htmlPassageContent.replace(/<head[^>]*>/i, (m) => `${m}\n${styleTag}`)
+      : `${styleTag}\n${htmlPassageContent}`;
+    if (listeningAudioLockScript) {
+      doc = /<\/body>/i.test(doc)
+        ? doc.replace(/<\/body>/i, `${listeningAudioLockScript}\n</body>`)
+        : `${doc}\n${listeningAudioLockScript}`;
     }
-    return `${styleTag}\n${htmlPassageContent}`;
-  }, [htmlPassageContent]);
+    return doc;
+  }, [htmlPassageContent, isListeningSkill]);
 
   if (loading) {
     return (
@@ -771,9 +790,14 @@ function StudentListeningReadingWorkspaceInner() {
       parsed.externalLink
   );
 
-  // Embedded .html Listening/Reading tests already include their own interactive inputs & check/submit UI,
-  // so always hide the redundant right-hand Answer Sheet on desktop and mobile to give the iframe full clean width.
-  const showRightAnswerSheet = !isHtmlAttachment;
+  // Always render the structured Answer Sheet whenever:
+  // 1. It is not an HTML attachment, OR
+  // 2. The HTML attachment failed to load / returned 404, OR
+  // 3. Teacher/AI structured questions exist for this task (notes/table blanks, TFNG, MCQ, etc.).
+  const showRightAnswerSheet =
+    !isHtmlAttachment ||
+    (!loadingHtml && !responsiveHtmlDoc) ||
+    parsed.questions.length > 0;
 
   return (
     <div className={`${isHtmlAttachment ? "max-w-7xl" : "max-w-6xl"} mx-auto space-y-5 pb-10`}>
@@ -1022,32 +1046,15 @@ function StudentListeningReadingWorkspaceInner() {
         </div>
       ) : (
         <>
-          {/* LISTENING AUDIO BAR */}
+          {/* LISTENING AUDIO BAR — Strict IELTS One-Shot Playback */}
           {isAudioAttachment && assignment.file_url && (
             <div>
-              {isTimedExam ? (
-                <ListeningExamPlayer
-                  assignmentId={assignment.id}
-                  audioUrl={assignment.file_url}
-                  fileName={assignment.file_original_name}
-                  isAlreadySubmitted={false}
-                />
-              ) : (
-                <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 space-y-2.5 shadow-xs">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <Headphones className="w-4 h-4 text-[#D97736]" />
-                      <span className="text-xs sm:text-sm font-bold text-[#1F242B]">
-                        Listening Practice Audio
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-[#5A626A]">
-                      {assignment.file_original_name || "Audio track"}
-                    </span>
-                  </div>
-                  <AuthenticatedAudio url={assignment.file_url} className="w-full" />
-                </div>
-              )}
+              <ListeningExamPlayer
+                assignmentId={assignment.id}
+                audioUrl={assignment.file_url}
+                fileName={assignment.file_original_name}
+                isAlreadySubmitted={false}
+              />
             </div>
           )}
 
@@ -1177,8 +1184,12 @@ function StudentListeningReadingWorkspaceInner() {
                     } rounded-xl border border-[#E5DEC9] bg-white`}
                   />
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#F7F4EE] border border-[#E5DEC9] text-xs text-[#5A626A]">
-                    <span>Could not load attached HTML material.</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#FDF1E8] border border-[#E5DEC9] text-xs text-[#5A626A]">
+                    <span>
+                      {parsed.questions.length > 0
+                        ? "Attached HTML sheet is temporarily unavailable on storage — your structured questions and answer inputs are ready in the Answer Sheet."
+                        : "Could not load attached HTML material. Please ask your teacher to re-upload it or tap Retry."}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setHtmlRetryTick((n) => n + 1)}
