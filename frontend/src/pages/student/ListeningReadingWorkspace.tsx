@@ -20,6 +20,8 @@ import {
   FileText,
   RefreshCw,
   StickyNote,
+  Trophy,
+  Users,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -28,6 +30,8 @@ import {
   submitHomework,
   createStudentMistake,
   listMyAssignments,
+  getAssignmentLeaderboard,
+  AssignmentLeaderboardOut,
 } from "@/services/lmsService";
 import { api, fetchAuthenticatedBlobUrl, getAuthenticatedImageUrl } from "@/services/api";
 import { AssignmentForStudent, SubmissionOut } from "@/types";
@@ -248,6 +252,8 @@ function StudentListeningReadingWorkspaceInner() {
   const [savedMistakeIds, setSavedMistakeIds] = useState<Record<string, boolean>>({});
   const [savingMistakeId, setSavingMistakeId] = useState<string | null>(null);
   const [savingAllMistakes, setSavingAllMistakes] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<AssignmentLeaderboardOut | null>(null);
+  const [loadingLeaderboard, setLoadingLeaderboard] = useState(false);
   const [nextTask, setNextTask] = useState<AssignmentForStudent | null>(null);
 
   // Timer state (elapsed or countdown when timed exam)
@@ -489,6 +495,26 @@ function StudentListeningReadingWorkspaceInner() {
   }, [assignment?.id, parsed?.skill, existingSub?.id]);
 
   const isSubmitted = Boolean(existingSub || assignment?.submission_id || assignment?.submission_status);
+
+  // Fetch authoritative auto-grade result + competitive leaderboard once submitted
+  useEffect(() => {
+    if (!assignment?.id || !isSubmitted) return;
+    let active = true;
+    setLoadingLeaderboard(true);
+    getAssignmentLeaderboard(assignment.id)
+      .then((data) => {
+        if (active) setLeaderboard(data);
+      })
+      .catch(() => {
+        // non-blocking
+      })
+      .finally(() => {
+        if (active) setLoadingLeaderboard(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [assignment?.id, isSubmitted, existingSub?.id]);
   const isTimedExam = Boolean(assignment?.is_mock && assignment?.mock_timed !== false);
   const totalExamSeconds = (assignment?.mock_duration_minutes || 30) * 60;
 
@@ -551,9 +577,14 @@ function StudentListeningReadingWorkspaceInner() {
     const items = parsed.questions.map((q, idx) => {
       const studentVal = (effectiveAnswers[q.id] || "").trim();
       const expected = (q.answer || "").trim();
-      const isCorrect = expected
-        ? studentVal.toLowerCase() === expected.toLowerCase()
-        : null;
+      const accepted = expected
+        ? expected
+            .split(/\s*[|/]\s*/)
+            .map((p) => p.trim().toLowerCase().replace(/^[.,;:!?"']+|[.,;:!?"']+$/g, ""))
+            .filter(Boolean)
+        : [];
+      const normStudent = studentVal.toLowerCase().replace(/^[.,;:!?"']+|[.,;:!?"']+$/g, "");
+      const isCorrect = expected ? accepted.includes(normStudent) : null;
       return { index: idx + 1, q, studentVal, expected, isCorrect };
     });
     const correctCount = items.filter((i) => i.isCorrect === true).length;
@@ -944,22 +975,53 @@ function StudentListeningReadingWorkspaceInner() {
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#3F7A5E]">
                     Final Result · Submitted
                   </p>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#1F242B]">
-                    {gradedResults && gradedResults.totalWithKey > 0
-                      ? `${gradedResults.correctCount} / ${gradedResults.totalWithKey} Correct`
-                      : existingSub?.grade
-                        ? `Teacher Score: ${existingSub.grade.score} / 10`
-                        : "Answers Submitted & Recorded"}
-                  </h2>
+                  {(() => {
+                    const srv = leaderboard?.my_result;
+                    const hasKey = Boolean(srv?.has_answer_key || (gradedResults && gradedResults.totalWithKey > 0));
+                    const correctCnt = srv?.has_answer_key ? srv.correct_count : gradedResults?.correctCount ?? 0;
+                    const totalCnt = srv?.has_answer_key ? srv.graded_questions : gradedResults?.totalWithKey ?? 0;
+                    const wrongCnt = Math.max(0, totalCnt - correctCnt);
+                    return (
+                      <h2 className="text-lg sm:text-xl font-bold text-[#1F242B]">
+                        {hasKey
+                          ? `${correctCnt} / ${totalCnt} Correct · ${wrongCnt} Incorrect`
+                          : existingSub?.grade
+                            ? `Teacher Score: ${existingSub.grade.score} / 10`
+                            : "Pending teacher grading"}
+                      </h2>
+                    );
+                  })()}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {gradedResults && gradedResults.totalWithKey > 0 && (
-                  <span className="px-3.5 py-1.5 rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] text-sm font-mono font-bold text-[#3F7A5E]">
-                    {Math.round((gradedResults.correctCount / gradedResults.totalWithKey) * 100)}% Accuracy
-                  </span>
-                )}
+                {(() => {
+                  const srv = leaderboard?.my_result;
+                  const hasKey = Boolean(srv?.has_answer_key || (gradedResults && gradedResults.totalWithKey > 0));
+                  const correctCnt = srv?.has_answer_key ? srv.correct_count : gradedResults?.correctCount ?? 0;
+                  const totalCnt = srv?.has_answer_key ? srv.graded_questions : gradedResults?.totalWithKey ?? 0;
+                  const pct =
+                    srv?.has_answer_key && srv.score_percent != null
+                      ? Math.round(srv.score_percent)
+                      : totalCnt > 0
+                        ? Math.round((correctCnt / totalCnt) * 100)
+                        : null;
+                  if (hasKey && pct !== null) {
+                    return (
+                      <span className="px-3.5 py-1.5 rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] text-sm font-mono font-bold text-[#3F7A5E]">
+                        {pct}% Accuracy
+                      </span>
+                    );
+                  }
+                  if (!existingSub?.grade) {
+                    return (
+                      <span className="px-3.5 py-1.5 rounded-xl bg-[#FDF1E8] border border-[#E5DEC9] text-xs font-bold text-[#BF6326]">
+                        Pending teacher grading
+                      </span>
+                    );
+                  }
+                  return null;
+                })()}
                 {existingSub?.grade && (
                   <span className="px-3 py-1.5 rounded-xl bg-[#FDF1E8] border border-[#E5DEC9] text-xs font-bold text-[#D97736]">
                     +{existingSub.grade.stars} ★ · {existingSub.grade.score}/10
@@ -1017,6 +1079,103 @@ function StudentListeningReadingWorkspaceInner() {
                 </Link>
               )}
             </div>
+          </div>
+
+          {/* COMPETITIVE ASSIGNMENT / GROUP LEADERBOARD */}
+          <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E5DEC9] flex-wrap">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-[#D97736]" />
+                <h3 className="text-sm sm:text-base font-bold text-[#1F242B]">
+                  Class Leaderboard
+                </h3>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A626A]">
+                <Users className="w-3.5 h-3.5 text-[#D97736]" />
+                {leaderboard ? `${leaderboard.total_participants} submitted` : "Loading..."}
+              </span>
+            </div>
+
+            {loadingLeaderboard ? (
+              <div className="flex items-center justify-center gap-2 py-6 text-xs text-[#5A626A]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
+                <span>Loading leaderboard...</span>
+              </div>
+            ) : !leaderboard || leaderboard.entries.length === 0 ? (
+              <p className="text-xs text-[#5A626A] py-3">
+                No ranked submissions yet — check back as classmates finish this task.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {leaderboard.entries.slice(0, 15).map((entry) => {
+                  const isTop3 = entry.rank <= 3;
+                  const rankBadgeClass =
+                    entry.rank === 1
+                      ? "bg-[#D97736] text-white border-[#D97736]"
+                      : entry.rank === 2
+                        ? "bg-[#EFEAE0] text-[#1F242B] border-[#D97736]/40"
+                        : entry.rank === 3
+                          ? "bg-[#FDF1E8] text-[#BF6326] border-[#E5DEC9]"
+                          : "bg-[#F7F4EE] text-[#5A626A] border-[#E5DEC9]";
+                  return (
+                    <div
+                      key={`${entry.rank}-${entry.student_name}-${entry.submitted_at}`}
+                      className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                        entry.is_current_user
+                          ? "border-[#D97736] bg-[#FDF1E8]"
+                          : "border-[#E5DEC9] bg-[#F7F4EE]/55"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-lg border text-xs font-mono font-extrabold inline-flex items-center justify-center shrink-0 ${rankBadgeClass}`}
+                        >
+                          {isTop3 ? `#${entry.rank}` : entry.rank}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs sm:text-sm font-bold text-[#1F242B] truncate">
+                              {entry.student_name}
+                            </span>
+                            {entry.is_current_user && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#D97736] text-white text-[10px] font-bold">
+                                You
+                              </span>
+                            )}
+                          </div>
+                          {entry.submitted_at && (
+                            <p className="text-[11px] text-[#5A626A]">
+                              Submitted {new Date(entry.submitted_at).toLocaleDateString()}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0 text-right">
+                        {entry.correct_count !== null && entry.total_questions > 0 ? (
+                          <span className="text-xs font-mono font-bold text-[#1F242B]">
+                            {entry.correct_count}/{entry.total_questions}
+                          </span>
+                        ) : entry.score !== null ? (
+                          <span className="text-xs font-mono font-bold text-[#1F242B]">
+                            {entry.score}/10
+                          </span>
+                        ) : null}
+                        {entry.accuracy_percent !== null ? (
+                          <span className="px-2.5 py-1 rounded-lg bg-[#EEF5F0] border border-[#C5DBCC] text-xs font-mono font-bold text-[#3F7A5E]">
+                            {Math.round(entry.accuracy_percent)}%
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-lg bg-[#EFEAE0] text-[11px] font-semibold text-[#5A626A]">
+                            Pending
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Per-Question Answer Review */}
