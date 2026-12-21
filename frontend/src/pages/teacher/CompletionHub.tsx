@@ -636,7 +636,17 @@ export default function TeacherCompletionHubPage({
                         instructions: editInstructions.trim() || editTitle.trim(),
                       },
                     ]
-                  : []),
+                  : detectLRSubSkill(editingHeader)
+                    ? [
+                        {
+                          type: detectLRSubSkill(editingHeader) === "listening" ? "listening_module" : "reading_module",
+                          is_lr_module: true,
+                          lr_skill: detectLRSubSkill(editingHeader),
+                          passage: editInstructions.trim() || "",
+                          mock_timed: false,
+                        },
+                      ]
+                    : []),
             ];
 
       const formData = new FormData();

@@ -2542,7 +2542,7 @@ async def _verify_assignment_access(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Student profile not found",
             )
-        if assignment.group_id is not None and sp.group_id != assignment.group_id:
+        if not _is_student_allowed_for_assignment(assignment, sp):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied. You are not enrolled in this cohort.",
