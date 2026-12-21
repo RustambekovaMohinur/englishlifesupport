@@ -781,12 +781,27 @@ export default function TeacherCompletionHubPage({
       formData.append("description", JSON.stringify(blocks));
       formData.append("deadline", new Date(newDeadline).toISOString());
       formData.append("status", "published");
-      if (attachedFile) {
-        formData.append("file", attachedFile);
+      const isNonImageFile = (f: File) =>
+        /\.(html?|pdf|mp3|wav|m4a|ogg|aac|webm|opus)$/i.test(f.name) ||
+        /^(text\/html|audio\/|application\/pdf)/i.test(f.type || "");
+
+      let primaryFile: File | null = attachedFile;
+      const realImages: File[] = [];
+      for (const img of worksheetImages) {
+        if (!img || img.size <= 0) continue;
+        if (isNonImageFile(img)) {
+          if (!primaryFile) primaryFile = img;
+        } else {
+          realImages.push(img);
+        }
       }
-      if (worksheetImages.length > 0) {
-        worksheetImages.forEach((img) => {
-          if (img && img.size > 0) formData.append("images", img);
+
+      if (primaryFile) {
+        formData.append("file", primaryFile);
+      }
+      if (realImages.length > 0) {
+        realImages.forEach((img) => {
+          formData.append("images", img);
         });
       }
 
@@ -1462,8 +1477,17 @@ export default function TeacherCompletionHubPage({
                     multiple
                     className="hidden"
                     onChange={(e) => {
-                      const list = Array.from(e.target.files || []).slice(0, 6);
-                      setWorksheetImages(list);
+                      const rawList = Array.from(e.target.files || []).slice(0, 6);
+                      const validImgs: File[] = [];
+                      for (const f of rawList) {
+                        if (/\.(html?|pdf|mp3|wav|m4a|ogg|aac|webm|opus)$/i.test(f.name)) {
+                          setAttachedFile(f);
+                          toast.success(`Moved "${f.name}" to the Test File / Material slot.`);
+                        } else {
+                          validImgs.push(f);
+                        }
+                      }
+                      setWorksheetImages(validImgs);
                     }}
                   />
                 </label>
