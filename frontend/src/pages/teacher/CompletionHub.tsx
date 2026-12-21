@@ -253,9 +253,22 @@ export default function TeacherCompletionHubPage({
     setBuilderRows(parsed);
   };
 
-  // Local audio preview URL when teacher selects an audio file
+  const handleSwitchTaskCategory = (nextCat: "writing" | "reading" | "listening" | "speaking") => {
+    if (nextCat === taskCategory) return;
+    setTaskCategory(nextCat);
+    // Clear any stale Listening audio / attached file so Reading never inherits Listening audio
+    setAttachedFile(null);
+    setAudioPreviewUrl(null);
+    setWorksheetImages([]);
+  };
+
+  // Local audio preview URL when teacher selects an audio file (strictly Listening mode only)
   useEffect(() => {
-    if (!attachedFile || !/\.(mp3|wav|m4a|ogg|webm|aac|opus)$/i.test(attachedFile.name)) {
+    if (
+      taskCategory !== "listening" ||
+      !attachedFile ||
+      !/\.(mp3|wav|m4a|ogg|webm|aac|opus)$/i.test(attachedFile.name)
+    ) {
       setAudioPreviewUrl(null);
       return;
     }
@@ -266,7 +279,7 @@ export default function TeacherCompletionHubPage({
         URL.revokeObjectURL(objUrl);
       } catch {}
     };
-  }, [attachedFile]);
+  }, [attachedFile, taskCategory]);
 
   // Edit & Delete state
   const [editingHeader, setEditingHeader] = useState<GroupAssignmentHeader | null>(null);
@@ -998,7 +1011,7 @@ export default function TeacherCompletionHubPage({
                     <button
                       key={cat.key}
                       type="button"
-                      onClick={() => setTaskCategory(cat.key)}
+                      onClick={() => handleSwitchTaskCategory(cat.key)}
                       className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                         taskCategory === cat.key
                           ? "bg-[#1F242B] text-white border-[#1F242B]"
@@ -1026,7 +1039,7 @@ export default function TeacherCompletionHubPage({
                     <button
                       key={cat.key}
                       type="button"
-                      onClick={() => setTaskCategory(cat.key)}
+                      onClick={() => handleSwitchTaskCategory(cat.key)}
                       className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                         taskCategory === cat.key
                           ? "bg-[#1F242B] text-white border-[#1F242B]"
@@ -1530,8 +1543,10 @@ export default function TeacherCompletionHubPage({
                   <h3 className="text-base font-bold text-[#1F242B]">
                     {newTitle.trim() || `Untitled ${taskCategory === "listening" ? "Listening" : "Reading"} Module`}
                   </h3>
-                  {audioPreviewUrl && <audio controls src={audioPreviewUrl} className="w-full h-10" />}
-                  {attachedFile && !audioPreviewUrl && (
+                  {taskCategory === "listening" && audioPreviewUrl && (
+                    <audio controls src={audioPreviewUrl} className="w-full h-10" />
+                  )}
+                  {attachedFile && !(taskCategory === "listening" && audioPreviewUrl) && (
                     <div className="text-xs font-semibold text-[#3F7A5E] bg-[#EEF5F0] border border-[#C5DBCC] rounded-lg px-3 py-2">
                       Attached Material: {attachedFile.name}
                     </div>
