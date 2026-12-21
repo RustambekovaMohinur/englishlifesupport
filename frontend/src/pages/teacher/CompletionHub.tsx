@@ -258,6 +258,7 @@ export default function TeacherCompletionHubPage({
     setTaskCategory(nextCat);
     // Clear any stale Listening audio / attached file so Reading never inherits Listening audio
     setAttachedFile(null);
+    setAiSourceFile(null);
     setAudioPreviewUrl(null);
     setWorksheetImages([]);
   };
@@ -808,7 +809,7 @@ export default function TeacherCompletionHubPage({
         /\.(html?|pdf|mp3|wav|m4a|ogg|aac|webm|opus)$/i.test(f.name) ||
         /^(text\/html|audio\/|application\/pdf)/i.test(f.type || "");
 
-      let primaryFile: File | null = attachedFile;
+      let primaryFile: File | null = attachedFile || aiSourceFile;
       const realImages: File[] = [];
       for (const img of worksheetImages) {
         if (!img || img.size <= 0) continue;
@@ -861,6 +862,7 @@ export default function TeacherCompletionHubPage({
       setLrVideoLink("");
       setLrVideoFile(null);
       setAttachedFile(null);
+      setAiSourceFile(null);
       setWorksheetImages([]);
       setShowCreateForm(false);
       loadDetail(selectedGroupId, true);
