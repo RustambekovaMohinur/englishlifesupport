@@ -19,9 +19,12 @@ import {
   PenTool,
   FileText,
   RefreshCw,
-  StickyNote,
   Trophy,
   Users,
+  Moon,
+  Sun,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -50,6 +53,64 @@ interface StructuredQuestion {
   id: string;
   prompt: string;
   answer?: string;
+  question_type?: string;
+  options?: string[];
+  part?: string;
+}
+
+function stripBoilerplateText(text: string): string {
+  if (!text) return "";
+  const lines = text.split(/\r?\n/);
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const rawLine of lines) {
+    const t = rawLine.trim();
+    const low = t.toLowerCase();
+    if (
+      /^(listen carefully and complete all parts|listen carefully and answer|read the passage carefully and answer|complete the (notes|table|form|sentences) below\.?\s*write (one|no more than))/i.test(
+        low
+      ) &&
+      seen.has(low)
+    ) {
+      continue;
+    }
+    if (t) seen.add(low);
+    cleaned.push(rawLine);
+  }
+  return cleaned.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function detectQuestionWidget(q: StructuredQuestion): {
+  kind: "tfng" | "ynng" | "mcq" | "blank" | "text";
+  options: string[];
+} {
+  const qt = (q.question_type || "").toLowerCase();
+  const promptLower = (q.prompt || "").toLowerCase();
+  const ansLower = (q.answer || "").trim().toLowerCase();
+
+  if (
+    qt.includes("tfng") ||
+    qt.includes("true_false") ||
+    /true\s*\/\s*false\s*\/\s*not\s*given/i.test(promptLower) ||
+    ["true", "false", "not given"].includes(ansLower)
+  ) {
+    return { kind: "tfng", options: ["TRUE", "FALSE", "NOT GIVEN"] };
+  }
+  if (
+    qt.includes("ynng") ||
+    qt.includes("yes_no") ||
+    /yes\s*\/\s*no\s*\/\s*not\s*given/i.test(promptLower) ||
+    ["yes", "no", "not given"].includes(ansLower)
+  ) {
+    return { kind: "ynng", options: ["YES", "NO", "NOT GIVEN"] };
+  }
+  if (Array.isArray(q.options) && q.options.length >= 2) {
+    return { kind: "mcq", options: q.options };
+  }
+  if (/_{2,}|\.{3,}|\[\s*\]/.test(q.prompt || "")) {
+    return { kind: "blank", options: [] };
+  }
+  return { kind: "text", options: [] };
 }
 
 interface ParsedLRContent {
@@ -142,6 +203,11 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
               id: String(q.id || `q_${idx + 1}`),
               prompt: String(q.prompt || q.question).trim(),
               answer: q.answer ? String(q.answer).trim() : undefined,
+              question_type: q.question_type ? String(q.question_type) : undefined,
+              options: Array.isArray(q.options)
+                ? q.options.map((o: any) => String(o).trim()).filter(Boolean)
+                : undefined,
+              part: q.part ? String(q.part).trim() : undefined,
             }));
         }
       }
@@ -155,8 +221,10 @@ function parseLRDescription(a: AssignmentForStudent): ParsedLRContent {
     passage = raw;
   }
 
-  // Avoid displaying a redundant title echo as passage text when teacher uploaded a file instead
+  // Avoid displaying a redundant title echo or repeated boilerplate headers
   const cleanTitle = (a.title || "").trim().toLowerCase();
+  passage = stripBoilerplateText(passage);
+  instructions = stripBoilerplateText(instructions);
   if (passage.trim().toLowerCase() === cleanTitle) {
     passage = "";
   }
@@ -191,9 +259,11 @@ function StudentListeningReadingWorkspaceInner() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Mobile pane toggle for Reading ("passage" | "questions")
+  // Mobile pane toggle for Reading ("passage" | "questions") + IELTS Night mode + Part navigation
   const [mobilePane, setMobilePane] = useState<"passage" | "questions">("passage");
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
+  const [nightMode, setNightMode] = useState(false);
+  const [activePartIdx, setActivePartIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState(0);
 
@@ -719,13 +789,6 @@ function StudentListeningReadingWorkspaceInner() {
     const htmlIsLoaded = Boolean(isHtmlAttachment && htmlPassageContent);
     const hasStructuredQuestions = parsed.questions.length > 0;
 
-    if (htmlIsLoaded && !hasStructuredQuestions && !trimmedProofs && finalAnnotatedFiles.length === 0) {
-      toast.error("Please write your Proofs & Evidence Notes explaining why you chose each answer before submitting.");
-      proofNotesRef.current?.focus();
-      proofNotesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-
     let compiledText = "";
     if (hasStructuredQuestions) {
       const lines = parsed.questions.map((q, idx) => {
@@ -811,6 +874,35 @@ function StudentListeningReadingWorkspaceInner() {
     }
   };
 
+  // Group structured questions into IELTS Parts (PART 1..4) BEFORE early returns
+  const examParts = useMemo(() => {
+    const qs = parsed?.questions || [];
+    if (qs.length === 0) return [] as Array<{ label: string; items: Array<{ q: StructuredQuestion; globalIndex: number }> }>;
+
+    const hasExplicitParts = qs.some((q) => Boolean(q.part));
+    if (hasExplicitParts) {
+      const grouped = new Map<string, Array<{ q: StructuredQuestion; globalIndex: number }>>();
+      qs.forEach((q, idx) => {
+        const key = q.part || "PART 1";
+        const arr = grouped.get(key) || [];
+        arr.push({ q, globalIndex: idx });
+        grouped.set(key, arr);
+      });
+      return Array.from(grouped.entries()).map(([label, items]) => ({ label, items }));
+    }
+
+    const chunkSize = parsed?.skill === "listening" ? 10 : qs.length > 26 ? 14 : qs.length > 13 ? 13 : qs.length;
+    const parts: Array<{ label: string; items: Array<{ q: StructuredQuestion; globalIndex: number }> }> = [];
+    for (let start = 0; start < qs.length; start += chunkSize) {
+      const partNum = parts.length + 1;
+      parts.push({
+        label: `PART ${partNum}`,
+        items: qs.slice(start, start + chunkSize).map((q, offset) => ({ q, globalIndex: start + offset })),
+      });
+    }
+    return parts;
+  }, [parsed?.questions, parsed?.skill]);
+
   // Extract untouched embedded audio from HTML material (base64 data URI, <audio>, or <source>)
   // Declared BEFORE any early returns (strict React Rules of Hooks!)
   const extractedHtmlAudioSrc = useMemo(
@@ -883,41 +975,59 @@ function StudentListeningReadingWorkspaceInner() {
         ? "text-lg leading-loose"
         : "text-base leading-relaxed";
 
+  const hasStructuredPaper = parsed.questions.length > 0;
+  // For Reading: always show split-screen passage on the left when passage/HTML/PDF/images exist.
+  // For Listening: when structured questions exist and there are no worksheet images/PDF, render a clean
+  // full-width IELTS Listening paper without dumping boilerplate text into a redundant left column.
   const hasPassageMaterial = Boolean(
-    parsed.skill === "reading" ||
-      parsed.passage ||
-      parsed.instructions ||
-      isHtmlAttachment ||
-      isPdfAttachment ||
-      galleryImages.length > 0 ||
-      parsed.externalLink
+    parsed.skill === "reading"
+      ? parsed.passage ||
+          parsed.instructions ||
+          (isHtmlAttachment && Boolean(responsiveHtmlDoc)) ||
+          isPdfAttachment ||
+          galleryImages.length > 0
+      : !hasStructuredPaper &&
+          (Boolean(responsiveHtmlDoc) || isPdfAttachment || galleryImages.length > 0 || parsed.passage)
   );
 
   // Always render the structured Answer Sheet whenever:
-  // 1. It is not an HTML attachment, OR
-  // 2. The HTML attachment failed to load / returned 404, OR
-  // 3. Teacher/AI structured questions exist for this task (notes/table blanks, TFNG, MCQ, etc.).
+  // 1. Structured questions exist, OR
+  // 2. It is not an HTML attachment, OR
+  // 3. The HTML attachment failed to load / returned 404.
   const showRightAnswerSheet =
-    !isHtmlAttachment ||
-    (!loadingHtml && !responsiveHtmlDoc) ||
-    parsed.questions.length > 0;
+    hasStructuredPaper || !isHtmlAttachment || (!loadingHtml && !responsiveHtmlDoc);
+
+  // Warm Light vs High-Contrast Night Mode tokens
+  const surfaceCard = nightMode
+    ? "bg-[#18202A] border-[#293240] text-[#E6EDF3]"
+    : "bg-[#FFFFFF] border-[#E5DEC9] text-[#1F242B]";
+  const surfaceSubtle = nightMode
+    ? "bg-[#111720] border-[#293240] text-[#E6EDF3]"
+    : "bg-[#F7F4EE] border-[#E5DEC9] text-[#1F242B]";
+  const textMutedCls = nightMode ? "text-[#9AA5B4]" : "text-[#5A626A]";
+  const safePartIdx = examParts.length > 0 ? Math.min(activePartIdx, examParts.length - 1) : 0;
+  const currentPart = examParts[safePartIdx] || null;
 
   return (
-    <div className={`${isHtmlAttachment ? "max-w-7xl" : "max-w-6xl"} mx-auto space-y-5 pb-10`}>
-      {/* Top Sticky Bar */}
-      <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+    <div
+      className={`${
+        hasPassageMaterial && showRightAnswerSheet ? "max-w-7xl" : "max-w-5xl"
+      } mx-auto space-y-4 pb-12 ${nightMode ? "text-[#E6EDF3]" : ""}`}
+    >
+      {/* Top Sticky Bar — Compact IELTS Exam Header */}
+      <div className={`rounded-2xl border p-3.5 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 ${surfaceCard}`}>
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => navigate("/student/listening-reading")}
-            className="min-h-[40px] min-w-[40px] rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] flex items-center justify-center text-[#1F242B] shrink-0"
+            className={`min-h-[38px] min-w-[38px] rounded-xl border flex items-center justify-center shrink-0 transition ${surfaceSubtle}`}
             title="Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FDF1E8] text-[#BF6326] border border-[#E5DEC9] uppercase">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D97736] text-white uppercase">
                 {parsed.skill === "listening" ? (
                   <Headphones className="w-3 h-3" />
                 ) : (
@@ -932,30 +1042,67 @@ function StudentListeningReadingWorkspaceInner() {
                 </span>
               )}
             </div>
-            <h1 className="text-base sm:text-xl font-bold text-[#1F242B] truncate mt-0.5">
+            <h1 className="text-sm sm:text-lg font-bold truncate mt-0.5">
               {assignment.title}
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           {!isSubmitted && (
-            <div
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold ${
-                isTimedExam
-                  ? "bg-[#FDF1E8] border-[#D97736]/40 text-[#BF6326]"
-                  : "bg-[#F7F4EE] border-[#E5DEC9] text-[#1F242B]"
-              }`}
-              title={isTimedExam ? "Locked Exam Timer" : "Practice Elapsed Time"}
-            >
-              <Clock className="w-3.5 h-3.5 text-[#D97736]" />
-              <span>{formatTimer(timerSeconds)}</span>
-            </div>
+            <>
+              {/* Font Scale A- / A / A+ */}
+              <div className={`inline-flex items-center rounded-xl border overflow-hidden ${surfaceSubtle}`}>
+                {(["sm", "base", "lg"] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setFontSize(sz)}
+                    className={`min-h-[34px] px-2.5 text-xs font-bold transition ${
+                      fontSize === sz
+                        ? "bg-[#D97736] text-white"
+                        : "hover:bg-[#D97736]/10"
+                    }`}
+                    title={`Text size ${sz}`}
+                  >
+                    {sz === "sm" ? "A-" : sz === "base" ? "A" : "A+"}
+                  </button>
+                ))}
+              </div>
+
+              {/* Night Mode Toggle */}
+              <button
+                type="button"
+                onClick={() => setNightMode((v) => !v)}
+                className={`min-h-[34px] px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition ${surfaceSubtle}`}
+                title="Toggle Night Mode"
+              >
+                {nightMode ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 text-[#5A626A]" />
+                )}
+                <span className="hidden sm:inline">{nightMode ? "Light" : "Night"}</span>
+              </button>
+
+              {/* Timer */}
+              <div
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold ${
+                  isTimedExam
+                    ? "bg-[#FDF1E8] border-[#D97736]/40 text-[#BF6326]"
+                    : surfaceSubtle
+                }`}
+                title={isTimedExam ? "Locked Exam Timer" : "Practice Elapsed Time"}
+              >
+                <Clock className="w-3.5 h-3.5 text-[#D97736]" />
+                <span>{formatTimer(timerSeconds)}</span>
+              </div>
+            </>
           )}
 
           {lastSavedAt && !isSubmitted && (
-            <span className="text-[11px] text-[#5A626A] hidden sm:inline">
-              Autosaved {lastSavedAt}
+            <span className={`text-[11px] hidden md:inline ${textMutedCls}`}>
+              Saved {lastSavedAt}
             </span>
           )}
         </div>
@@ -1307,53 +1454,33 @@ function StudentListeningReadingWorkspaceInner() {
             }
 
             if (parsed.skill === "listening") {
-              const rawHtmlFallbackUrl = effectiveHtmlUrl
-                ? getAuthenticatedImageUrl(effectiveHtmlUrl)
-                : assignment.file_url
-                  ? getAuthenticatedImageUrl(assignment.file_url)
-                  : null;
               return (
-                <div className="rounded-2xl border border-[#E5DEC9] bg-[#FDF1E8] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${surfaceCard}`}>
                   <div className="flex items-start gap-2.5 min-w-0">
                     <Headphones className="w-5 h-5 text-[#D97736] shrink-0 mt-0.5" />
                     <div className="space-y-0.5 text-xs sm:text-sm">
-                      <p className="font-bold text-[#1F242B]">
+                      <p className="font-bold">
                         {loadingHtml
                           ? "Loading embedded Listening audio..."
                           : "Listening audio track unavailable"}
                       </p>
-                      <p className="text-[#5A626A] text-xs">
+                      <p className={`text-xs ${textMutedCls}`}>
                         {loadingHtml
                           ? "Extracting the IELTS audio track from the attached test file."
-                          : isHtmlAttachment
-                            ? `Could not extract embedded audio (${htmlFetchError || "no <audio> track found in HTML"}). Your structured Answer Sheet is still ready below.`
-                            : "No audio file is attached to this Listening task yet. Ask your teacher to attach the audio or re-upload the HTML file."}
+                          : "No playable audio track was found for this task yet. Ask your teacher to re-upload the Listening file."}
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {isHtmlAttachment && !loadingHtml && (
-                      <button
-                        type="button"
-                        onClick={() => setHtmlRetryTick((n) => n + 1)}
-                        className="min-h-[38px] px-3.5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Retry Audio</span>
-                      </button>
-                    )}
-                    {rawHtmlFallbackUrl && !loadingHtml && (
-                      <a
-                        href={rawHtmlFallbackUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="min-h-[38px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-[#1F242B] text-xs font-bold inline-flex items-center gap-1.5"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 text-[#D97736]" />
-                        <span>Raw HTML Fallback</span>
-                      </a>
-                    )}
-                  </div>
+                  {isHtmlAttachment && !loadingHtml && (
+                    <button
+                      type="button"
+                      onClick={() => setHtmlRetryTick((n) => n + 1)}
+                      className="min-h-[36px] px-3.5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Retry Audio</span>
+                    </button>
+                  )}
                 </div>
               );
             }
@@ -1361,90 +1488,71 @@ function StudentListeningReadingWorkspaceInner() {
             return null;
           })()}
 
-          {/* Mobile Material & Proofs / Answer Sheet Toggle */}
+          {/* Mobile Passage / Questions Toggle (Split-Screen Reading on mobile) */}
       {hasPassageMaterial && showRightAnswerSheet && (
-        <div className="grid grid-cols-2 gap-2 lg:hidden sticky top-2 z-20 bg-[#F7F4EE]/95 py-1">
+        <div className="grid grid-cols-2 gap-2 lg:hidden sticky top-2 z-20 py-1">
           <button
             type="button"
             onClick={() => setMobilePane("passage")}
-            className={`min-h-[44px] rounded-xl text-xs font-bold border transition ${
+            className={`min-h-[42px] rounded-xl text-xs font-bold border transition ${
               mobilePane === "passage"
                 ? "bg-[#D97736] text-white border-[#D97736]"
-                : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                : surfaceCard
             }`}
           >
-            Material &amp; Proofs
+            Reading Passage
           </button>
           <button
             type="button"
             onClick={() => setMobilePane("questions")}
-            className={`min-h-[44px] rounded-xl text-xs font-bold border transition ${
+            className={`min-h-[42px] rounded-xl text-xs font-bold border transition ${
               mobilePane === "questions"
                 ? "bg-[#D97736] text-white border-[#D97736]"
-                : "bg-[#FFFFFF] text-[#1F242B] border-[#E5DEC9]"
+                : surfaceCard
             }`}
           >
-            Answer Sheet {parsed.questions.length > 0 ? `(${parsed.questions.length})` : ""}
+            Questions {parsed.questions.length > 0 ? `(${parsed.questions.length})` : ""}
           </button>
         </div>
       )}
 
-      {/* MAIN SPLIT-SCREEN WORKSPACE (Left: Material & Proofs | Right: Dedicated Answer Sheet) */}
+      {/* MAIN WORKSPACE: Native Split-Screen for Reading | Full-Width IELTS Paper for Listening */}
       <div
         className={`grid grid-cols-1 ${
           hasPassageMaterial && showRightAnswerSheet ? "lg:grid-cols-12" : "lg:grid-cols-1"
-        } gap-5 items-start`}
+        } gap-4 items-start`}
       >
-        {/* LEFT PANE: Reading Passage / Attached HTML / PDF / Worksheet Images + Proofs */}
+        {/* LEFT PANE: Scrollable Reading Passage (with A-/A+ & Night Mode) */}
         {hasPassageMaterial && (
           <div
             className={`${
-              hasPassageMaterial && showRightAnswerSheet ? "lg:col-span-7" : ""
+              hasPassageMaterial && showRightAnswerSheet
+                ? "lg:col-span-6 lg:max-h-[72vh] lg:overflow-y-auto"
+                : ""
             } ${
               hasPassageMaterial && showRightAnswerSheet && mobilePane !== "passage"
                 ? "hidden lg:block"
                 : "block"
-            } rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
+            } rounded-2xl border p-4 sm:p-6 shadow-xs space-y-4 min-w-0 ${surfaceCard}`}
           >
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9] flex-wrap">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#5A626A]">
-                {parsed.skill === "reading" ? "Reading Material & Proofs" : "Task Material & Proofs"}
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-inherit flex-wrap">
+              <span className={`text-xs font-bold uppercase tracking-wider ${textMutedCls}`}>
+                {parsed.skill === "reading" ? "Reading Passage" : "Exam Material"}
               </span>
-              <div className="flex items-center gap-2 flex-wrap">
-                {!isSubmitted && (
-                  <button
-                    type="button"
-                    onClick={() => setProofDrawActive((v) => !v)}
-                    className={`min-h-[34px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition ${
-                      proofDrawActive
-                        ? "bg-[#D97736] text-white border-[#D97736]"
-                        : "bg-[#FDF1E8] text-[#BF6326] border-[#E5DEC9] hover:border-[#D97736]"
-                    }`}
-                  >
-                    <PenTool className="w-3.5 h-3.5" />
-                    <span>{proofDrawActive ? "Done Marking" : "Mark Proofs"}</span>
-                  </button>
-                )}
-                {parsed.passage && (
-                  <div className="flex items-center gap-1">
-                    <Type className="w-3.5 h-3.5 text-[#5A626A] mr-1" />
-                    {(["sm", "base", "lg"] as const).map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => setFontSize(sz)}
-                        className={`min-h-[32px] px-2 rounded-lg text-[11px] font-bold border transition ${
-                          fontSize === sz
-                            ? "bg-[#D97736] text-white border-[#D97736]"
-                            : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9]"
-                        }`}
-                      >
-                        {sz === "sm" ? "A-" : sz === "base" ? "A" : "A+"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {!isSubmitted && (
+                <button
+                  type="button"
+                  onClick={() => setProofDrawActive((v) => !v)}
+                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition ${
+                    proofDrawActive
+                      ? "bg-[#D97736] text-white border-[#D97736]"
+                      : surfaceSubtle
+                  }`}
+                >
+                  <PenTool className="w-3.5 h-3.5" />
+                  <span>{proofDrawActive ? "Done Highlighting" : "Highlight"}</span>
+                </button>
+              )}
             </div>
 
             <MaterialProofOverlayCanvas
@@ -1461,42 +1569,46 @@ function StudentListeningReadingWorkspaceInner() {
             )}
 
             {parsed.passage && !rawPassageIsHtml && (
-              <div className={`text-[#1F242B] whitespace-pre-wrap font-serif sm:font-sans ${proseSizeClass}`}>
-                {parsed.passage}
+              <div className={`space-y-3.5 font-serif sm:font-sans ${proseSizeClass}`}>
+                {parsed.passage
+                  .split(/\n{2,}/)
+                  .map((p) => p.trim())
+                  .filter(Boolean)
+                  .map((para, pIdx) => (
+                    <p key={pIdx} className="leading-relaxed whitespace-pre-wrap">
+                      {para}
+                    </p>
+                  ))}
               </div>
             )}
 
-            {/* Attached HTML Reading Material (rendered cleanly without Writing Task 1 box) */}
-            {isHtmlAttachment && (
+            {/* Attached HTML Material (only show iframe when loaded; never show noisy 404 boxes when structured paper exists) */}
+            {isHtmlAttachment && (loadingHtml || responsiveHtmlDoc || !hasStructuredPaper) && (
               <div className="space-y-2">
                 {loadingHtml ? (
-                  <div className="flex items-center justify-center gap-2 py-10 rounded-xl bg-[#F7F4EE] text-xs text-[#5A626A]">
+                  <div className={`flex items-center justify-center gap-2 py-10 rounded-xl text-xs ${surfaceSubtle}`}>
                     <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
-                    <span>Loading reading passage...</span>
+                    <span>Loading exam material...</span>
                   </div>
                 ) : responsiveHtmlDoc ? (
                   <iframe
                     ref={htmlIframeRef}
                     srcDoc={responsiveHtmlDoc}
-                    title={assignment.file_original_name || "Reading Passage"}
+                    title={assignment.file_original_name || "Exam Material"}
                     sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
                     className={`w-full ${
                       showRightAnswerSheet
-                        ? "h-[65vh] min-h-[420px]"
-                        : "h-[78vh] min-h-[540px]"
-                    } rounded-xl border border-[#E5DEC9] bg-white`}
+                        ? "h-[64vh] min-h-[420px]"
+                        : "h-[76vh] min-h-[540px]"
+                    } rounded-xl border border-inherit bg-white`}
                   />
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl bg-[#FDF1E8] border border-[#E5DEC9] text-xs text-[#5A626A]">
-                    <span>
-                      {parsed.questions.length > 0
-                        ? `Attached HTML worksheet is missing from storage (${htmlFetchError || "HTTP 404"}) — please ask your teacher to re-upload the HTML file. Your structured Answer Sheet (Q1–Q${parsed.questions.length}) is ready.`
-                        : `Attached HTML material could not be loaded (${htmlFetchError || "HTTP 404"}). Please ask your teacher to re-upload the HTML file or tap Retry.`}
-                    </span>
+                  <div className={`flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl border text-xs ${surfaceSubtle}`}>
+                    <span>Could not load attached HTML material. Tap Retry or ask your teacher to re-upload.</span>
                     <button
                       type="button"
                       onClick={() => setHtmlRetryTick((n) => n + 1)}
-                      className="min-h-[36px] px-3 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white font-bold inline-flex items-center gap-1.5"
+                      className="min-h-[34px] px-3 rounded-lg bg-[#D97736] hover:bg-[#BF6326] text-white font-bold inline-flex items-center gap-1.5"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Retry
@@ -1622,163 +1734,69 @@ function StudentListeningReadingWorkspaceInner() {
               </div>
             )}
 
-            {parsed.externalLink && (
-              <a
-                href={parsed.externalLink}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D97736] hover:underline"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Open Attached Resource Link
-              </a>
-            )}
             </MaterialProofOverlayCanvas>
 
-            {/* Proofs & Evidence Notes Pad (always visible; required for embedded HTML tests so teacher sees why each answer was chosen) */}
-            {!isSubmitted && (
-              <div className="pt-3 border-t border-[#E5DEC9] space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <label
-                    htmlFor="lr-proofs-notes"
-                    className="text-xs sm:text-sm font-bold text-[#1F242B] inline-flex items-center gap-1.5"
-                  >
-                    <StickyNote className="w-4 h-4 text-[#D97736]" />
-                    <span>
-                      Proofs &amp; Evidence Notes{" "}
-                      {isHtmlAttachment ? (
-                        <span className="text-[#D97736]">(Required)</span>
-                      ) : (
-                        <span className="text-[#5A626A] font-semibold">(Optional)</span>
-                      )}
-                    </span>
-                  </label>
-                  {proofNotes.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => setProofNotes("")}
-                      className="text-[11px] font-semibold text-[#5A626A] hover:text-[#1F242B]"
-                    >
-                      Clear Proofs
-                    </button>
-                  )}
-                </div>
-                {isHtmlAttachment && (
-                  <p className="text-xs text-[#5A626A]">
-                    Explain why you chose each answer in the test above (keywords, line numbers, paraphrases, or audio cues). Both your test answers and your proofs will be sent to your teacher.
-                  </p>
-                )}
-                <textarea
-                  id="lr-proofs-notes"
-                  ref={proofNotesRef}
-                  rows={isHtmlAttachment ? 4 : 3}
-                  value={proofNotes}
-                  onChange={(e) => setProofNotes(e.target.value)}
-                  placeholder={
-                    isHtmlAttachment
-                      ? "Explain why you chose each answer (e.g. 'Q1: Para B, line 4 — rising costs; Q2: speaker corrected Tuesday to Thursday')..."
-                      : "Write line numbers, keyword proofs, or paraphrases here (e.g. 'Q1: Para B, line 4 — rising costs') while keeping your final answers in the Answer Sheet..."
-                  }
-                  className="w-full p-3 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] text-xs sm:text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736]"
-                />
-              </div>
-            )}
-
             {/* Compact Completion Bar for Full-Width Embedded HTML Tests (when right Answer Sheet is hidden) */}
-            {isHtmlAttachment && !showRightAnswerSheet && (
-              <div className="pt-3 border-t border-[#E5DEC9] flex flex-wrap items-center justify-between gap-3">
-                {!isSubmitted ? (
-                  <>
-                    <p className="text-xs text-[#5A626A]">
-                      Complete your answers inside the test above and write your Proofs &amp; Evidence Notes, then submit to your teacher.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={handleSubmit}
-                      className="min-h-[44px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition"
-                    >
-                      {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                      <span>{submitting ? "Submitting..." : "Submit Test & Proofs"}</span>
-                    </button>
-                  </>
-                ) : (
-                  <div className="w-full rounded-2xl bg-[#EEF5F0] border border-[#C5DBCC] p-4 flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs sm:text-sm font-bold text-[#3F7A5E]">
-                      Submitted successfully!
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {assignment.has_explanation_video && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            document
-                              .getElementById("lr-explanation-video")
-                              ?.scrollIntoView({ behavior: "smooth", block: "center" })
-                          }
-                          className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1.5 hover:bg-[#F7F4EE]"
-                        >
-                          <PlayCircle className="w-4 h-4" />
-                          <span>Watch Explanation Video</span>
-                        </button>
-                      )}
-                      {nextTask ? (
-                        <Link
-                          to={`/student/listening-reading/${nextTask.id}`}
-                          className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                        >
-                          <span>
-                            Next: {nextTask.title.slice(0, 26)}
-                            {nextTask.title.length > 26 ? "…" : ""}
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      ) : (
-                        <Link
-                          to="/student/results"
-                          className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                        >
-                          <span>My Results</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                )}
+            {isHtmlAttachment && !showRightAnswerSheet && !isSubmitted && (
+              <div className="pt-3 border-t border-inherit flex flex-wrap items-center justify-between gap-3">
+                <p className={`text-xs ${textMutedCls}`}>
+                  Complete your answers inside the test above, then click Submit test.
+                </p>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleSubmit}
+                  className="min-h-[42px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition"
+                >
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  <span>{submitting ? "Submitting..." : "Submit test"}</span>
+                </button>
               </div>
             )}
           </div>
         )}
 
-        {/* RIGHT PANE: Dedicated Separate Answer Sheet (hidden by default for embedded HTML tests) */}
+        {/* RIGHT / MAIN PANE: Native IELTS Questions (Split-Screen Reading | Full-Width Listening Paper) */}
         {showRightAnswerSheet && (
         <div
           className={`${
-            hasPassageMaterial ? "lg:col-span-5 lg:sticky lg:top-4" : ""
-          } ${hasPassageMaterial && mobilePane !== "questions" ? "hidden lg:block" : "block"} rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-4 sm:p-6 shadow-xs space-y-4 min-w-0`}
+            hasPassageMaterial
+              ? "lg:col-span-6 lg:max-h-[72vh] lg:overflow-y-auto"
+              : "max-w-4xl mx-auto w-full"
+          } ${hasPassageMaterial && mobilePane !== "questions" ? "hidden lg:block" : "block"} rounded-2xl border p-4 sm:p-6 shadow-xs space-y-4 min-w-0 ${surfaceCard}`}
         >
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
-            <h2 className="text-sm sm:text-base font-bold text-[#1F242B]">
-              {parsed.questions.length > 0
-                ? `Answer Sheet (${parsed.questions.length} Questions)`
-                : "Answer Sheet"}
-            </h2>
-            {!isSubmitted && (
-              <button
-                type="button"
-                onClick={() => {
-                  setAnswersMap({});
-                  setFreeResponse("");
-                }}
-                className="text-[11px] font-semibold text-[#5A626A] hover:text-[#1F242B] inline-flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Clear
-              </button>
-            )}
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-inherit flex-wrap">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold">
+                {currentPart && examParts.length > 1
+                  ? `${currentPart.label} · Questions ${currentPart.items[0].globalIndex + 1}–${
+                      currentPart.items[currentPart.items.length - 1].globalIndex + 1
+                    }`
+                  : parsed.questions.length > 0
+                    ? `Questions (1–${parsed.questions.length})`
+                    : "Answer Sheet"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAnswersMap({});
+                setFreeResponse("");
+              }}
+              className={`text-[11px] font-semibold inline-flex items-center gap-1 hover:text-[#D97736] ${textMutedCls}`}
+            >
+              <RotateCcw className="w-3 h-3" />
+              Clear
+            </button>
           </div>
 
-          {annotatedFiles.length > 0 && !isSubmitted && (
+          {parsed.skill === "listening" && !hasPassageMaterial && parsed.instructions && (
+            <div className={`rounded-xl border p-3.5 text-xs sm:text-sm leading-relaxed ${surfaceSubtle}`}>
+              {parsed.instructions}
+            </div>
+          )}
+
+          {annotatedFiles.length > 0 && (
             <div className="rounded-xl bg-[#EEF5F0] border border-[#C5DBCC] px-3.5 py-2.5 text-xs font-semibold text-[#3F7A5E] flex items-center justify-between gap-2">
               <span>{annotatedFiles.length} annotated worksheet sheet(s) ready to submit</span>
               <button
@@ -1791,134 +1809,89 @@ function StudentListeningReadingWorkspaceInner() {
             </div>
           )}
 
-          {/* Auto-Graded Summary Banner after Submission */}
-          {isSubmitted && gradedResults && gradedResults.totalWithKey > 0 && (
-            <div className="rounded-xl border border-[#C5DBCC] bg-[#EEF5F0] p-4 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase text-[#3F7A5E]">Auto-Check Result</p>
-                <p className="text-lg font-bold text-[#1F242B]">
-                  {gradedResults.correctCount} / {gradedResults.totalWithKey} correct
-                </p>
-              </div>
-              <span className="px-3 py-1 rounded-full bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E]">
-                {Math.round((gradedResults.correctCount / gradedResults.totalWithKey) * 100)}%
-              </span>
-            </div>
-          )}
-
-          {/* Live Answered Progress & Question Navigator Pills */}
-          {parsed.questions.length > 0 && (
-            <div className="space-y-2.5">
-              {(() => {
-                const answeredCount = parsed.questions.filter((q) => Boolean((answersMap[q.id] || "").trim())).length;
-                const pct = Math.round((answeredCount / parsed.questions.length) * 100);
-                return !isSubmitted ? (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5A626A]">
-                      <span>Progress: {answeredCount} / {parsed.questions.length} answered</span>
-                      <span className="font-mono text-[#1F242B]">{pct}%</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-[#EFEAE0] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#3F7A5E] transition-all duration-300"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                ) : null;
-              })()}
-
-              <div className="flex flex-wrap gap-1.5">
-                {parsed.questions.map((q, idx) => {
-                  const gradedItem = gradedResults?.items[idx];
-                  const isFilled = Boolean((answersMap[q.id] || "").trim());
-                  const pillClass = isSubmitted
-                    ? gradedItem?.isCorrect === true
-                      ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
-                      : gradedItem?.isCorrect === false
-                        ? "bg-rose-600 text-white border-rose-600"
-                        : "bg-[#EFEAE0] text-[#1F242B] border-[#E5DEC9]"
-                    : isFilled
-                      ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
-                      : "bg-[#F7F4EE] text-[#1F242B] border-[#E5DEC9] hover:border-[#D97736]";
-                  return (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => {
-                        document.getElementById(`lr-q-${idx + 1}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      }}
-                      className={`min-w-[34px] h-[34px] px-2 rounded-lg text-xs font-mono font-bold border transition ${pillClass}`}
-                      title={`Jump to Question ${idx + 1}`}
-                    >
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Structured Questions List */}
-          {parsed.questions.length > 0 ? (
+          {/* Structured IELTS Questions List (Active Part) */}
+          {parsed.questions.length > 0 && currentPart ? (
             <div className="space-y-3">
-              {parsed.questions.map((q, idx) => {
-                const gradedItem = gradedResults?.items[idx];
-                const isWrong = gradedItem?.isCorrect === false;
-                const isRight = gradedItem?.isCorrect === true;
+              {currentPart.items.map(({ q, globalIndex }) => {
+                const qNum = globalIndex + 1;
+                const widget = detectQuestionWidget(q);
+                const val = answersMap[q.id] || "";
+                const inputCls = nightMode
+                  ? "border-[#293240] bg-[#0F141B] text-[#E6EDF3] focus:ring-[#D97736]"
+                  : "border-[#E5DEC9] bg-[#FFFFFF] text-[#1F242B] focus:ring-[#D97736]";
 
                 return (
                   <div
                     key={q.id}
-                    id={`lr-q-${idx + 1}`}
-                    className={`rounded-xl border p-3.5 space-y-2 ${
-                      isRight
-                        ? "border-[#C5DBCC] bg-[#EEF5F0]/50"
-                        : isWrong
-                          ? "border-rose-300 bg-rose-50/50"
-                          : "border-[#E5DEC9] bg-[#F7F4EE]/60"
-                    }`}
+                    id={`lr-q-${qNum}`}
+                    className={`rounded-xl border p-3.5 sm:p-4 space-y-2.5 ${surfaceSubtle}`}
                   >
-                    <p className="text-xs sm:text-sm font-semibold text-[#1F242B] leading-snug">
-                      <span className="font-mono text-[#D97736] mr-1.5">Q{idx + 1}.</span>
-                      {q.prompt}
-                    </p>
-                    <input
-                      type="text"
-                      disabled={isSubmitted}
-                      value={isSubmitted && gradedItem ? gradedItem.studentVal : answersMap[q.id] || ""}
-                      onChange={(e) =>
-                        setAnswersMap((prev) => ({ ...prev, [q.id]: e.target.value }))
-                      }
-                      placeholder="Type your answer..."
-                      className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736] disabled:bg-[#F7F4EE]"
-                    />
-
-                    {isSubmitted && isRight && (
-                      <p className="text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Correct!
-                      </p>
-                    )}
-
-                    {isSubmitted && isWrong && gradedItem?.expected && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <p className="text-xs font-bold text-rose-700 inline-flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Correct answer: {gradedItem.expected}</span>
-                        </p>
-                        <button
-                          type="button"
-                          disabled={Boolean(savedMistakeIds[q.id]) || savingMistakeId === q.id}
-                          onClick={() =>
-                            handleSaveMistake(q.id, q.prompt, gradedItem.studentVal, gradedItem.expected)
-                          }
-                          className="min-h-[34px] px-2.5 rounded-lg bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-[11px] font-bold text-[#1F242B] inline-flex items-center gap-1 disabled:opacity-60"
-                        >
-                          <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
-                          <span>{savedMistakeIds[q.id] ? "Saved ✓" : "Save to Mistake Bank"}</span>
-                        </button>
+                    {widget.kind === "blank" ? (
+                      <div className={`leading-relaxed font-medium flex flex-wrap items-center gap-1.5 ${proseSizeClass}`}>
+                        <span className="inline-flex items-center justify-center min-w-[26px] h-[24px] px-1.5 rounded-md bg-[#D97736]/15 text-[#D97736] font-mono text-xs font-extrabold mr-1">
+                          {qNum}
+                        </span>
+                        {q.prompt.split(/(_{2,}|\.{3,}|\[\s*\])/).map((seg, sIdx) =>
+                          /^(_{2,}|\.{3,}|\[\s*\])$/.test(seg) ? (
+                            <input
+                              key={sIdx}
+                              type="text"
+                              value={val}
+                              onChange={(e) =>
+                                setAnswersMap((prev) => ({ ...prev, [q.id]: e.target.value }))
+                              }
+                              placeholder={`Answer ${qNum}`}
+                              aria-label={`Question ${qNum}`}
+                              className={`inline-block min-w-[140px] sm:min-w-[175px] max-w-full min-h-[38px] px-3 rounded-lg border text-sm font-semibold focus:outline-none focus:ring-2 ${inputCls}`}
+                            />
+                          ) : (
+                            <span key={sIdx}>{seg}</span>
+                          )
+                        )}
                       </div>
+                    ) : (
+                      <>
+                        <p className={`font-semibold leading-snug ${proseSizeClass}`}>
+                          <span className="inline-flex items-center justify-center min-w-[26px] h-[24px] px-1.5 rounded-md bg-[#D97736]/15 text-[#D97736] font-mono text-xs font-extrabold mr-2">
+                            {qNum}
+                          </span>
+                          {q.prompt}
+                        </p>
+
+                        {widget.kind === "tfng" || widget.kind === "ynng" || widget.kind === "mcq" ? (
+                          <div className="flex flex-wrap gap-2 pt-0.5">
+                            {widget.options.map((opt) => {
+                              const selected = val.trim().toLowerCase() === opt.trim().toLowerCase();
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() =>
+                                    setAnswersMap((prev) => ({ ...prev, [q.id]: opt }))
+                                  }
+                                  className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-bold transition ${
+                                    selected
+                                      ? "bg-[#D97736] text-white border-[#D97736] shadow-xs"
+                                      : `${surfaceCard} hover:border-[#D97736]`
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            value={val}
+                            onChange={(e) =>
+                              setAnswersMap((prev) => ({ ...prev, [q.id]: e.target.value }))
+                            }
+                            placeholder={`Type answer for Q${qNum}...`}
+                            className={`w-full min-h-[42px] px-3.5 rounded-xl border text-sm focus:outline-none focus:ring-2 ${inputCls}`}
+                          />
+                        )}
+                      </>
                     )}
                   </div>
                 );
@@ -1926,92 +1899,128 @@ function StudentListeningReadingWorkspaceInner() {
             </div>
           ) : (
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-[#5A626A] block">
+              <label className={`text-xs font-semibold block ${textMutedCls}`}>
                 Enter your numbered answers below (e.g., 1. True, 2. False, 3. ...):
               </label>
               <textarea
                 rows={10}
-                disabled={isSubmitted}
-                value={isSubmitted && existingSub?.text_answer ? existingSub.text_answer : freeResponse}
+                value={freeResponse}
                 onChange={(e) => setFreeResponse(e.target.value)}
                 placeholder={"1. ...\n2. ...\n3. ..."}
-                className="w-full p-3.5 rounded-xl border border-[#E5DEC9] bg-[#FFFFFF] text-sm text-[#1F242B] focus:outline-none focus:ring-2 focus:ring-[#D97736] leading-relaxed disabled:bg-[#F7F4EE]"
+                className={`w-full p-3.5 rounded-xl border text-sm focus:outline-none focus:ring-2 leading-relaxed ${
+                  nightMode
+                    ? "border-[#293240] bg-[#0F141B] text-[#E6EDF3] focus:ring-[#D97736]"
+                    : "border-[#E5DEC9] bg-[#FFFFFF] text-[#1F242B] focus:ring-[#D97736]"
+                }`}
               />
-            </div>
-          )}
-
-          {!isSubmitted ? (
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleSubmit}
-              className="w-full min-h-[48px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition"
-            >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{submitting ? "Submitting..." : "Submit Answers"}</span>
-            </button>
-          ) : (
-            <div className="rounded-2xl bg-[#EEF5F0] border border-[#C5DBCC] p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs sm:text-sm font-bold text-[#3F7A5E]">
-                  Submitted successfully! Next steps:
-                </span>
-                {gradedResults && gradedResults.items.some((i) => i.isCorrect === false && i.expected && !savedMistakeIds[i.q.id]) && (
-                  <button
-                    type="button"
-                    disabled={savingAllMistakes}
-                    onClick={handleSaveAllMissed}
-                    className="min-h-[36px] px-3 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] hover:border-[#D97736] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5 disabled:opacity-60"
-                  >
-                    <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
-                    <span>{savingAllMistakes ? "Saving..." : "Save All Missed to Mistake Bank"}</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {assignment.has_explanation_video && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document.getElementById("lr-explanation-video")?.scrollIntoView({ behavior: "smooth", block: "center" })
-                    }
-                    className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#C5DBCC] text-xs font-bold text-[#3F7A5E] inline-flex items-center gap-1.5 hover:bg-[#F7F4EE]"
-                  >
-                    <PlayCircle className="w-4 h-4" />
-                    <span>Watch Explanation Video</span>
-                  </button>
-                )}
-                <Link
-                  to="/student/mistakes"
-                  className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E5DEC9] text-xs font-bold text-[#1F242B] inline-flex items-center gap-1.5 hover:border-[#D97736]"
-                >
-                  <BookMarked className="w-3.5 h-3.5 text-[#D97736]" />
-                  <span>Mistake Bank</span>
-                </Link>
-                {nextTask ? (
-                  <Link
-                    to={`/student/listening-reading/${nextTask.id}`}
-                    className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <span>Next: {nextTask.title.slice(0, 26)}{nextTask.title.length > 26 ? "…" : ""}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                ) : (
-                  <Link
-                    to="/student/results"
-                    className="min-h-[40px] px-4 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <span>My Results</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-              </div>
             </div>
           )}
         </div>
         )}
       </div>
+
+      {/* BOTTOM IELTS PART & QUESTION NAVIGATOR STRIP + SUBMIT TEST */}
+      {showRightAnswerSheet && (
+        <div className={`rounded-2xl border p-3.5 sm:p-4 shadow-sm space-y-3 ${surfaceCard}`}>
+          {examParts.length > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-inherit">
+              <button
+                type="button"
+                disabled={safePartIdx <= 0}
+                onClick={() => setActivePartIdx((i) => Math.max(0, i - 1))}
+                className={`min-h-[36px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 transition ${surfaceSubtle}`}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Previous Part</span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {examParts.map((part, pIdx) => {
+                  const answeredInPart = part.items.filter((it) =>
+                    Boolean((answersMap[it.q.id] || "").trim())
+                  ).length;
+                  return (
+                    <button
+                      key={part.label}
+                      type="button"
+                      onClick={() => setActivePartIdx(pIdx)}
+                      className={`min-h-[34px] px-3 rounded-xl border text-xs font-bold transition ${
+                        safePartIdx === pIdx
+                          ? "bg-[#D97736] text-white border-[#D97736]"
+                          : `${surfaceSubtle} hover:border-[#D97736]`
+                      }`}
+                    >
+                      {part.label} ({answeredInPart}/{part.items.length})
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                disabled={safePartIdx >= examParts.length - 1}
+                onClick={() => setActivePartIdx((i) => Math.min(examParts.length - 1, i + 1))}
+                className={`min-h-[36px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 transition ${surfaceSubtle}`}
+              >
+                <span>Next Part</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Numbered Question Strip (1..N) */}
+            {parsed.questions.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+                {parsed.questions.map((q, idx) => {
+                  const isFilled = Boolean((answersMap[q.id] || "").trim());
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => {
+                        const targetPartIdx = examParts.findIndex((p) =>
+                          p.items.some((it) => it.globalIndex === idx)
+                        );
+                        if (targetPartIdx >= 0 && targetPartIdx !== safePartIdx) {
+                          setActivePartIdx(targetPartIdx);
+                        }
+                        window.setTimeout(() => {
+                          document
+                            .getElementById(`lr-q-${idx + 1}`)
+                            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }, 40);
+                      }}
+                      className={`min-w-[32px] h-[32px] px-1.5 rounded-lg text-xs font-mono font-bold border transition ${
+                        isFilled
+                          ? "bg-[#3F7A5E] text-white border-[#3F7A5E]"
+                          : `${surfaceSubtle} hover:border-[#D97736]`
+                      }`}
+                      title={`Question ${idx + 1}`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className={`text-xs ${textMutedCls}`}>
+                Ready when you are — submit your completed answers.
+              </span>
+            )}
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleSubmit}
+              className="min-h-[42px] px-5 rounded-xl bg-[#D97736] hover:bg-[#BF6326] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 transition shrink-0"
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>{submitting ? "Submitting..." : "Submit test"}</span>
+            </button>
+          </div>
+        </div>
+      )}
         </>
       )}
 
