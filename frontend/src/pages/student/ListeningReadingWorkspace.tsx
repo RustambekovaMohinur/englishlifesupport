@@ -1426,14 +1426,16 @@ function StudentListeningReadingWorkspaceInner() {
         <>
           {/* LISTENING AUDIO BAR — Always render IELTS One-Shot Lock Player for Listening tasks */}
           {(() => {
-            const backendExtractedAudioUrl = parsed.hasExtractedBackendAudio
-              ? `/api/v1/assignments/${assignment.id}/audio`
-              : null;
+            const backendExtractedAudioUrl =
+              parsed.hasExtractedBackendAudio ||
+              (parsed.skill === "listening" && isHtmlAttachment && !extractedHtmlAudioSrc && !loadingHtml)
+                ? `/api/v1/assignments/${assignment.id}/audio`
+                : null;
             const listeningAudioUrl =
               (isAudioAttachment && assignment.file_url) ||
               parsed.embeddedAudioUrl ||
-              backendExtractedAudioUrl ||
               extractedHtmlAudioSrc ||
+              backendExtractedAudioUrl ||
               null;
 
             if (listeningAudioUrl) {
