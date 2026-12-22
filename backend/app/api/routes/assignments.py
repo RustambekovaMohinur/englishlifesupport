@@ -2113,15 +2113,44 @@ async def edit_assignment_in_place(
         .values(is_archived=True)
     )
 
+    was_all_groups = _is_all_groups_assignment(assignment)
+    prev_audio_meta = _extract_audio_meta_from_description(assignment.description)
+
     assignment.updated_at = now
     assignment.title = clean_title
     assignment.description = clean_description
+    if was_all_groups and not _is_all_groups_assignment(assignment):
+        assignment.description = _embed_all_groups_meta_in_description(assignment.description)
+    if prev_audio_meta and not _extract_audio_meta_from_description(assignment.description):
+        assignment.description = _embed_audio_meta_in_description(
+            assignment.description,
+            audio_path=prev_audio_meta.get("embedded_audio_path"),
+            audio_mime=prev_audio_meta.get("embedded_audio_mime"),
+            external_url=prev_audio_meta.get("embedded_audio_url"),
+        )
     assignment.deadline = parsed_deadline
     if is_hard_deadline is not None:
         assignment.is_hard_deadline = is_hard_deadline
     assignment.status = assign_status
     assignment.order_index = order_index
     assignment.prerequisite_id = prereq_uuid
+
+    # Auto-promote non-image files (.html/.htm/.pdf/audio) if accidentally sent in `images`
+    valid_images = [img for img in (images or []) if img.filename]
+    _non_image_exts = (".html", ".htm", ".pdf", ".mp3", ".wav", ".m4a", ".ogg", ".aac", ".webm", ".opus")
+    filtered_edit_images = []
+    for img in valid_images:
+        iname = (img.filename or "").lower()
+        ict = (img.content_type or "").lower()
+        is_non_image = (
+            iname.endswith(_non_image_exts)
+            or ict.startswith(("text/html", "audio/", "application/pdf"))
+        )
+        if is_non_image and (file is None or not file.filename):
+            file = img
+        elif not is_non_image:
+            filtered_edit_images.append(img)
+    valid_images = filtered_edit_images
 
     # Handle file replacement if a new one is uploaded
     if file is not None and file.filename:
@@ -2135,11 +2164,52 @@ async def edit_assignment_in_place(
                 saved_disk_path = await resolve_submission_file_async(file_path, db=db, fallback_name=file_orig_name)
                 html_text = saved_disk_path.read_text(encoding="utf-8", errors="replace")
                 assignment.description = _embed_html_in_description(assignment.description, html_text, file_orig_name)
+                try:
+                    from app.services.practice_test_ai import extract_embedded_audio_from_html
+                    from app.utils.files import get_upload_root, save_file_blob
+
+                    audio_bytes, audio_mime, ext_audio_url = extract_embedded_audio_from_html(html_text)
+                    if audio_bytes and len(audio_bytes) >= 64:
+                        ext_map = {
+                            "audio/mpeg": ".mp3",
+                            "audio/mp3": ".mp3",
+                            "audio/wav": ".wav",
+                            "audio/x-wav": ".wav",
+                            "audio/ogg": ".ogg",
+                            "audio/webm": ".webm",
+                            "audio/mp4": ".m4a",
+                            "audio/x-m4a": ".m4a",
+                            "audio/aac": ".aac",
+                        }
+                        a_ext = ext_map.get((audio_mime or "").lower(), ".mp3")
+                        a_dir = get_upload_root() / "assignments" / str(assignment.group_id)
+                        a_dir.mkdir(parents=True, exist_ok=True)
+                        a_dest = a_dir / f"{uuid.uuid4().hex}_extracted{a_ext}"
+                        a_dest.write_bytes(audio_bytes)
+                        a_rel_path = str(a_dest.relative_to(get_upload_root())).replace("\\", "/")
+                        await save_file_blob(
+                            db,
+                            a_rel_path,
+                            audio_bytes,
+                            audio_mime or "audio/mpeg",
+                            f"extracted_audio{a_ext}",
+                        )
+                        assignment.description = _embed_audio_meta_in_description(
+                            assignment.description,
+                            audio_path=a_rel_path,
+                            audio_mime=audio_mime or "audio/mpeg",
+                        )
+                    elif ext_audio_url:
+                        assignment.description = _embed_audio_meta_in_description(
+                            assignment.description,
+                            external_url=ext_audio_url,
+                        )
+                except Exception as a_exc:
+                    logger.warning("Embedded HTML audio extraction skipped on edit: %s", a_exc)
             except Exception as exc:
                 logger.warning("Could not embed updated HTML task content in description: %s", exc)
 
     # Handle additional images if provided
-    valid_images = [img for img in (images or []) if img.filename]
     if valid_images:
         from app.models.assignment import AssignmentImage
         from app.utils.files import save_assignment_image
