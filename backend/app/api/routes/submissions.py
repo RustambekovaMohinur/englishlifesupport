@@ -754,22 +754,67 @@ async def submit_homework(
     if primary_sha256:
         submission.file_sha256 = primary_sha256
 
-    # Smart duplicate & anti-cheating cross-check (silent for student, surfaced only to teacher)
+    # Smart duplicate & anti-cheating cross-check:
+    # - 100% identical duplicate (exact normalized text, exact file/image SHA-256 against peer OR student's own older task) -> 409 Conflict
+    # - Near-duplicate photo (dHash) / text similarity -> save teacher warning flag (`possible_duplicate` + similarity)
+    exact_sha_set = {fp[1] for fp in uploaded_fingerprints if fp and fp[1]}
+    if exact_sha_set:
+        old_own_file = (
+            await db.execute(
+                select(Submission.id).where(
+                    Submission.student_id == profile.id,
+                    Submission.assignment_id != assignment_uuid,
+                    Submission.file_sha256.in_(exact_sha_set),
+                ).limit(1)
+            )
+        ).first()
+        old_own_img = None
+        if not old_own_file:
+            from app.models.submission import SubmissionImage as _SubImgCheck
+            old_own_img = (
+                await db.execute(
+                    select(_SubImgCheck.id)
+                    .join(Submission, Submission.id == _SubImgCheck.submission_id)
+                    .where(
+                        Submission.student_id == profile.id,
+                        Submission.assignment_id != assignment_uuid,
+                        _SubImgCheck.file_sha256.in_(exact_sha_set),
+                    )
+                    .limit(1)
+                )
+            ).first()
+        if old_own_file or old_own_img:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="O'zingizning vazifangizni tashlang — eski vazifa tashlangan.",
+            )
+
     if uploaded_fingerprints or (resolved_text and len(resolved_text.strip()) >= 40):
         try:
             is_susp, sim_score, dup_id, flag_rsn = await check_duplicate_submission(
                 db, submission, uploaded_fingerprints, text_answer=resolved_text
             )
             if is_susp and dup_id is not None:
+                sim_val = round(float(sim_score), 4) if sim_score is not None else 1.0
+                if sim_val >= 0.9999:
+                    await db.rollback()
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="O'zingizning vazifangizni tashlang — eski vazifa tashlangan.",
+                    )
                 submission.is_suspicious = True
-                submission.similarity_score = round(float(sim_score), 4) if sim_score is not None else 1.0
+                submission.similarity_score = sim_val
                 submission.duplicate_of_submission_id = dup_id
-                submission.flag_reason = flag_rsn
+                pct = int(round(sim_val * 100))
+                submission.flag_reason = f"possible_duplicate ({pct}%): {flag_rsn}" if flag_rsn else f"possible_duplicate ({pct}%)"
             else:
                 submission.is_suspicious = False
                 submission.similarity_score = None
                 submission.duplicate_of_submission_id = None
                 submission.flag_reason = None
+        except HTTPException:
+            raise
         except Exception as e:
             logger.warning("Error during duplicate submission cross-check: %s", e)
 
