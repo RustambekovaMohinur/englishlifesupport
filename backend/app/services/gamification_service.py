@@ -47,6 +47,53 @@ def calculate_level(total_xp: int) -> tuple[int, str]:
     return 5, "English Master"
 
 
+async def get_authoritative_student_stars(
+    db: AsyncSession,
+    student_id: uuid.UUID,
+    profile: StudentProfile | None = None,
+) -> int:
+    """
+    Single Source of Truth for student Stars across Dashboard, Header, Profile,
+    Submissions, Checkmark Shop, and Leaderboards.
+    Computes strictly from the StarTransaction ledger (never negative) and keeps
+    student_profiles.total_stars synchronized if drifted.
+    """
+    total = (
+        await db.execute(
+            select(func.coalesce(func.sum(StarTransaction.amount), 0)).where(
+                StarTransaction.student_id == student_id
+            )
+        )
+    ).scalar_one()
+    auth_stars = max(0, int(total or 0))
+    if profile is not None and (getattr(profile, "total_stars", 0) or 0) != auth_stars:
+        profile.total_stars = auth_stars
+    return auth_stars
+
+
+async def get_authoritative_stars_map(
+    db: AsyncSession,
+    student_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, int]:
+    """Batch single-source-of-truth Stars lookup for leaderboards & group rosters."""
+    if not student_ids:
+        return {}
+    rows = (
+        await db.execute(
+            select(
+                StarTransaction.student_id,
+                func.coalesce(func.sum(StarTransaction.amount), 0),
+            )
+            .where(StarTransaction.student_id.in_(student_ids))
+            .group_by(StarTransaction.student_id)
+        )
+    ).all()
+    out: dict[uuid.UUID, int] = {sid: 0 for sid in student_ids}
+    for sid, amt in rows:
+        out[sid] = max(0, int(amt or 0))
+    return out
+
+
 async def award_stars(
     db: AsyncSession,
     student_id: uuid.UUID,
@@ -382,12 +429,66 @@ async def is_assignment_locked_for_student(
             if now < calc_unlock:
                 return True, f"Locked: Day {assignment.day_offset} lesson unlocks on {calc_unlock.strftime('%b %d, %Y')}"
 
-    # 4. Strict per-student explicit prerequisite check (NEVER fabricate implicit N-1 chain locks!)
+    # 4. Explicit prerequisite OR sequential homework progression lock
     prereq_id = assignment.prerequisite_id
-    if not prereq_id or prereq_id == assignment.id:
-        return False, None
-
     assign_cycle = getattr(assignment, "cycle_number", 1) or 1
+
+    if not prereq_id or prereq_id == assignment.id:
+        # Never lock Past Deadlines items themselves, nor standalone Challenges/Mocks/L&R/All-Groups modules
+        raw_desc = (assignment.description or "").lower()
+        is_special_module = (
+            '"is_challenge": true' in raw_desc
+            or '"is_challenge":true' in raw_desc
+            or '"is_mock": true' in raw_desc
+            or '"is_mock":true' in raw_desc
+            or '"is_lr_module": true' in raw_desc
+            or '"is_lr_module":true' in raw_desc
+            or '"all_groups": true' in raw_desc
+            or '"all_groups":true' in raw_desc
+        )
+        is_past_deadline = bool(assignment.deadline and ensure_utc(assignment.deadline) < now)
+        if is_special_module or is_past_deadline or assignment.group_id is None:
+            return False, None
+
+        # Find the immediately preceding published standard homework in the same group & cycle
+        prev_candidates = (
+            await db.execute(
+                select(Assignment)
+                .where(
+                    Assignment.group_id == assignment.group_id,
+                    Assignment.status == AssignmentStatus.PUBLISHED,
+                    Assignment.id != assignment.id,
+                    Assignment.created_at < assignment.created_at,
+                )
+                .order_by(Assignment.created_at.desc())
+                .limit(10)
+            )
+        ).scalars().all()
+        prev_hw = None
+        for cand in prev_candidates:
+            if (getattr(cand, "cycle_number", 1) or 1) != assign_cycle:
+                continue
+            cd = (cand.description or "").lower()
+            if any(
+                tag in cd
+                for tag in (
+                    '"is_challenge": true',
+                    '"is_challenge":true',
+                    '"is_mock": true',
+                    '"is_mock":true',
+                    '"is_lr_module": true',
+                    '"is_lr_module":true',
+                    '"all_groups": true',
+                    '"all_groups":true',
+                )
+            ):
+                continue
+            prev_hw = cand
+            break
+
+        if prev_hw is None:
+            return False, None
+        prereq_id = prev_hw.id
 
     # 5. Load prerequisite assignment
     prereq = (

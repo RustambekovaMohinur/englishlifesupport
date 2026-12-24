@@ -148,8 +148,9 @@ async def get_my_gamification_summary(
         except Exception:
             pass
 
+    auth_stars = await _compute_student_stars(db, profile.id)
     return StudentGamificationSummary(
-        total_stars=profile.total_stars,
+        total_stars=auth_stars,
         streak=current_streak,
         longest_streak=longest_streak,
         last_activity_date=last_act,
@@ -840,12 +841,8 @@ async def _ensure_checkmark_table(db: AsyncSession) -> None:
 
 
 async def _compute_student_stars(db: AsyncSession, student_id: uuid.UUID) -> int:
-    total = await db.scalar(
-        select(func.coalesce(func.sum(StarTransaction.amount), 0)).where(
-            StarTransaction.student_id == student_id
-        )
-    )
-    return max(0, int(total or 0))
+    from app.services.gamification_service import get_authoritative_student_stars
+    return await get_authoritative_student_stars(db, student_id)
 
 
 async def _build_checkmark_status(db: AsyncSession, student_id: uuid.UUID) -> CheckmarkStatusOut:
@@ -939,7 +936,7 @@ async def redeem_checkmark(
 
     new_expires = base_time + timedelta(days=CHECKMARK_DURATION_DAYS)
 
-    # Deduct 500 stars via StarTransaction ledger
+    # Deduct 500 stars via StarTransaction ledger and sync student_profiles.total_stars
     tx = StarTransaction(
         student_id=profile.id,
         amount=-CHECKMARK_COST_STARS,
@@ -948,6 +945,8 @@ async def redeem_checkmark(
         description="Redeemed 500 Stars for 7-Day Verified Checkmark",
     )
     db.add(tx)
+    await db.flush()
+    profile.total_stars = await _compute_student_stars(db, profile.id)
 
     if row:
         await db.execute(

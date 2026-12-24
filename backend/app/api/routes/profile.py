@@ -77,8 +77,11 @@ async def _get_student_stats(db: AsyncSession, student_profile: StudentProfile) 
         if scores:
             avg_score = round(sum(scores) / len(scores), 1)
 
+    from app.services.gamification_service import get_authoritative_student_stars
+    auth_stars = await get_authoritative_student_stars(db, student_profile.id, profile=student_profile)
+
     return {
-        "total_stars": student_profile.total_stars,
+        "total_stars": auth_stars,
         "total_submissions": total_submissions,
         "graded_submissions": len(graded_submissions),
         "average_score": avg_score,
@@ -159,7 +162,7 @@ async def get_my_profile(
             teacher_id=teacher_id,
             teacher_name=teacher_name,
             approval_status=current_user.approval_status.value if hasattr(current_user.approval_status, "value") else str(current_user.approval_status),
-            total_stars=getattr(profile, "total_stars", 0),
+            total_stars=stats.get("total_stars", getattr(profile, "total_stars", 0)),
             total_lightning=getattr(profile, "total_lightning", 0),
             parent_phone=profile.parent_phone,
             parent_telegram_id=profile.parent_telegram_chat_id,
@@ -358,7 +361,7 @@ async def update_my_profile(
             teacher_id=teacher_id,
             teacher_name=teacher_name,
             approval_status=current_user.approval_status.value if hasattr(current_user.approval_status, "value") else str(current_user.approval_status),
-            total_stars=getattr(profile, "total_stars", 0),
+            total_stars=stats.get("total_stars", getattr(profile, "total_stars", 0)),
             total_lightning=getattr(profile, "total_lightning", 0),
             parent_phone=profile.parent_phone,
             parent_telegram_id=profile.parent_telegram_chat_id,

@@ -47,6 +47,7 @@ import {
   MaterialProofOverlayHandle,
 } from "@/components/MaterialProofOverlayCanvas";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { SkeletonListRows, SkeletonWorkspace } from "@/components/common/SkeletonLoader";
 import { triggerSubmissionCelebration } from "@/components/SubmissionCelebrationOverlay";
 
 interface StructuredQuestion {
@@ -933,12 +934,7 @@ function StudentListeningReadingWorkspaceInner() {
   }, [htmlPassageContent, isListeningSkill, extractedHtmlAudioSrc]);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center gap-2 py-20 text-sm text-[#5A626A]">
-        <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-        <span>Loading workspace...</span>
-      </div>
-    );
+    return <SkeletonWorkspace />;
   }
 
   if (!assignment || !parsed) {
@@ -1244,10 +1240,7 @@ function StudentListeningReadingWorkspaceInner() {
             </div>
 
             {loadingLeaderboard ? (
-              <div className="flex items-center justify-center gap-2 py-6 text-xs text-[#5A626A]">
-                <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
-                <span>Loading leaderboard...</span>
-              </div>
+              <SkeletonListRows count={3} />
             ) : !leaderboard || leaderboard.entries.length === 0 ? (
               <p className="text-xs text-[#5A626A] py-3">
                 No ranked submissions yet — check back as classmates finish this task.
@@ -1588,9 +1581,11 @@ function StudentListeningReadingWorkspaceInner() {
             {isHtmlAttachment && (loadingHtml || responsiveHtmlDoc || !hasStructuredPaper) && (
               <div className="space-y-2">
                 {loadingHtml ? (
-                  <div className={`flex items-center justify-center gap-2 py-10 rounded-xl text-xs ${surfaceSubtle}`}>
-                    <Loader2 className="w-4 h-4 animate-spin text-[#D97736]" />
-                    <span>Loading exam material...</span>
+                  <div className={`p-5 rounded-xl space-y-3 animate-pulse ${surfaceSubtle}`}>
+                    <div className="h-4 w-1/3 rounded-md bg-[#E8E2D5]" />
+                    <div className="h-3.5 w-full rounded-md bg-[#EFEAE0]" />
+                    <div className="h-3.5 w-5/6 rounded-md bg-[#EFEAE0]" />
+                    <div className="h-3.5 w-4/5 rounded-md bg-[#EFEAE0]" />
                   </div>
                 ) : responsiveHtmlDoc ? (
                   <iframe
