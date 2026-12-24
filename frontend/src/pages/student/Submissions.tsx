@@ -152,8 +152,13 @@ export default function StudentSubmissionsPage() {
               {/* Attached file, image & audio preview */}
               {s.file_url && (() => {
                 const fname = (s.file_original_name || s.file_url || "").toLowerCase();
-                const isPrimaryImg = /\.(jpg|jpeg|jfif|png|webp|gif|bmp|avif|heic|heif)(\?.*)?$/i.test(fname);
-                const isPrimaryAudio = /\.(mp3|wav|ogg|webm|m4a|aac|opus)(\?.*)?$/i.test(fname);
+                const fmime = (s.file_content_type || "").toLowerCase();
+                const isPrimaryImg =
+                  fmime.startsWith("image/") ||
+                  /\.(jpg|jpeg|jfif|png|webp|gif|bmp|avif|heic|heif)(\?.*)?$/i.test(fname);
+                const isPrimaryAudio =
+                  fmime.startsWith("audio/") ||
+                  /\.(mp3|wav|ogg|webm|m4a|aac|opus)(\?.*)?$/i.test(fname);
 
                 if (isPrimaryImg) {
                   return (

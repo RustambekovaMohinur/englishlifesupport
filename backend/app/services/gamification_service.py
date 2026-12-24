@@ -429,66 +429,9 @@ async def is_assignment_locked_for_student(
             if now < calc_unlock:
                 return True, f"Locked: Day {assignment.day_offset} lesson unlocks on {calc_unlock.strftime('%b %d, %Y')}"
 
-    # 4. Explicit prerequisite OR sequential homework progression lock
-    prereq_id = assignment.prerequisite_id
-    assign_cycle = getattr(assignment, "cycle_number", 1) or 1
-
-    if not prereq_id or prereq_id == assignment.id:
-        # Never lock Past Deadlines items themselves, nor standalone Challenges/Mocks/L&R/All-Groups modules
-        raw_desc = (assignment.description or "").lower()
-        is_special_module = (
-            '"is_challenge": true' in raw_desc
-            or '"is_challenge":true' in raw_desc
-            or '"is_mock": true' in raw_desc
-            or '"is_mock":true' in raw_desc
-            or '"is_lr_module": true' in raw_desc
-            or '"is_lr_module":true' in raw_desc
-            or '"all_groups": true' in raw_desc
-            or '"all_groups":true' in raw_desc
-        )
-        is_past_deadline = bool(assignment.deadline and ensure_utc(assignment.deadline) < now)
-        if is_special_module or is_past_deadline or assignment.group_id is None:
-            return False, None
-
-        # Find the immediately preceding published standard homework in the same group & cycle
-        prev_candidates = (
-            await db.execute(
-                select(Assignment)
-                .where(
-                    Assignment.group_id == assignment.group_id,
-                    Assignment.status == AssignmentStatus.PUBLISHED,
-                    Assignment.id != assignment.id,
-                    Assignment.created_at < assignment.created_at,
-                )
-                .order_by(Assignment.created_at.desc())
-                .limit(10)
-            )
-        ).scalars().all()
-        prev_hw = None
-        for cand in prev_candidates:
-            if (getattr(cand, "cycle_number", 1) or 1) != assign_cycle:
-                continue
-            cd = (cand.description or "").lower()
-            if any(
-                tag in cd
-                for tag in (
-                    '"is_challenge": true',
-                    '"is_challenge":true',
-                    '"is_mock": true',
-                    '"is_mock":true',
-                    '"is_lr_module": true',
-                    '"is_lr_module":true',
-                    '"all_groups": true',
-                    '"all_groups":true',
-                )
-            ):
-                continue
-            prev_hw = cand
-            break
-
-        if prev_hw is None:
-            return False, None
-        prereq_id = prev_hw.id
+    # 4. Sequential / prerequisite task locking is disabled so students can submit
+    # any assigned homework, speaking, grammar, article, or past-deadline task freely.
+    return False, None
 
     # 5. Load prerequisite assignment
     prereq = (
