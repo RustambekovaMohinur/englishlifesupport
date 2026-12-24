@@ -39,6 +39,7 @@ import {
 import { Group, GroupAssignmentHeader, GroupDetailOut, SubmissionOut } from "@/types";
 import { CreateWritingMockModal } from "@/components/CreateWritingMockModal";
 import { InAppFileViewerModal } from "@/components/InAppFileViewerModal";
+import { AuthenticatedImage } from "@/components/ui";
 import { API_BASE_URL } from "@/services/api";
 
 function resolveSubmissionMediaUrl(rawPath?: string | null): string {
@@ -1981,10 +1982,18 @@ export default function TeacherCompletionHubPage({
               ) : (
                 inspectSubmissions.map((sub) => {
                   const fileUrl = sub.file_url ? resolveSubmissionMediaUrl(sub.file_url) : "";
+                  const fileMime = (sub.file_content_type || "").toLowerCase();
+                  const fileNameLower = (sub.file_original_name || sub.file_url || "").toLowerCase();
                   const isAudioFile = Boolean(
                     fileUrl &&
-                      ((sub.file_content_type || "").toLowerCase().startsWith("audio/") ||
-                        /\.(mp3|wav|m4a|ogg|webm|aac|opus)$/i.test(sub.file_original_name || ""))
+                      (fileMime.startsWith("audio/") ||
+                        /\.(mp3|wav|m4a|ogg|webm|aac|opus)(\?.*)?$/i.test(fileNameLower))
+                  );
+                  const isImageFile = Boolean(
+                    fileUrl &&
+                      !isAudioFile &&
+                      (fileMime.startsWith("image/") ||
+                        /\.(jpe?g|jfif|png|webp|gif|bmp|heic|heif|avif)(\?.*)?$/i.test(fileNameLower))
                   );
                   return (
                     <div
@@ -2020,10 +2029,32 @@ export default function TeacherCompletionHubPage({
                         <audio controls src={fileUrl} className="w-full h-10" />
                       )}
 
+                      {isImageFile && sub.file_url && (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewerFile({
+                                url: fileUrl,
+                                fileName: sub.file_original_name || "Submitted photo",
+                              })
+                            }
+                            className="rounded-lg overflow-hidden border border-[#E5DEC9] bg-[#FFFFFF] aspect-video hover:border-[#D97736] transition"
+                          >
+                            <AuthenticatedImage
+                              url={sub.file_url}
+                              alt={sub.file_original_name || "Submitted photo"}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        </div>
+                      )}
+
                       {sub.images && sub.images.length > 0 && (
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                           {sub.images.map((img) => {
-                            const imgUrl = resolveSubmissionMediaUrl(`/api/v1/submissions/${sub.id}/images/${img.id}`);
+                            const rawImgUrl = `/api/v1/submissions/${sub.id}/images/${img.id}`;
+                            const imgUrl = resolveSubmissionMediaUrl(rawImgUrl);
                             return (
                               <button
                                 key={img.id}
@@ -2031,8 +2062,8 @@ export default function TeacherCompletionHubPage({
                                 onClick={() => setViewerFile({ url: imgUrl, fileName: img.original_name || "Submission image" })}
                                 className="rounded-lg overflow-hidden border border-[#E5DEC9] bg-[#FFFFFF] aspect-video hover:border-[#D97736] transition"
                               >
-                                <img
-                                  src={imgUrl}
+                                <AuthenticatedImage
+                                  url={rawImgUrl}
                                   alt={img.original_name || "Submitted work"}
                                   className="w-full h-full object-cover"
                                 />
@@ -2042,7 +2073,7 @@ export default function TeacherCompletionHubPage({
                         </div>
                       )}
 
-                      {fileUrl && !isAudioFile && (
+                      {fileUrl && !isAudioFile && !isImageFile && (
                         <button
                           type="button"
                           onClick={() =>
