@@ -499,10 +499,14 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
     current_cycle = getattr(group, "current_cycle", 1) or 1
     now_dt = utcnow()
 
-    # Deduplicate any stale/identical assignment copies per group without deleting teacher-owned tasks
+    # Deduplicate assignments by assignment_id (preserving both direct group_id AND visible all_groups assignments)
     deduped_assignments: list[Assignment] = []
+    seen_assign_ids: set[uuid.UUID] = set()
     seen_assign_keys: set[tuple[str, str, str]] = set()
     for a in assignments:
+        if a.id in seen_assign_ids:
+            continue
+        seen_assign_ids.add(a.id)
         dl_day = a.deadline.strftime("%Y-%m-%d") if a.deadline else ""
         a_key = (
             (a.title or "").strip().lower(),
@@ -516,10 +520,10 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
     assignments = deduped_assignments
 
     # Dynamic Proportional Calculation Engine:
-    # Count published group-owned assignments cleanly (exclude unrelated cross-group practice studio modules)
+    # Include both direct group_id assignments AND visible all_groups / shared assignments
     active_assignments = [
         a for a in assignments
-        if a.status == AssignmentStatus.PUBLISHED and a.group_id == group_id
+        if a.status == AssignmentStatus.PUBLISHED
     ]
     active_assignment_ids = {a.id for a in active_assignments}
     total_active_tasks = len(active_assignments)
@@ -617,16 +621,25 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
             is_active_cohort_task = a.id in active_assignment_ids
             is_exempted = (a.id, st_profile.id) in overrides_exempted_set
 
-            # A submission is valid if non-archived and in any valid submitted/graded/late/reviewed state
+            # A submission is valid if non-archived and in any valid submitted/graded/completed/late/approved/reviewed state
             sub_status_str = (
                 (sub.status.value if hasattr(sub.status, "value") else str(sub.status or "")).lower()
                 if sub is not None
                 else ""
             )
+            valid_sub_statuses = {
+                "submitted",
+                "graded",
+                "completed",
+                "late",
+                "approved",
+                "reviewed",
+                "pending",
+            }
             is_valid_sub = (
                 sub is not None
                 and not getattr(sub, "is_archived", False)
-                and sub_status_str not in ("draft", "rejected")
+                and (sub_status_str in valid_sub_statuses or (sub_status_str != "" and sub_status_str not in ("draft", "rejected")))
             )
 
             if is_valid_sub:
@@ -744,21 +757,28 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
             )
         )
 
-    # Deduplicate student details per cohort: prioritize active student with more stars/submissions, eliminate ghost stubs
-    dedup_map: dict[str, tuple[GroupStudentDetail, int]] = {}
+    # Deduplicate student details per cohort: ALWAYS prioritize the active profile with real submissions
+    # (so an active student account with submitted work is NEVER overwritten by a dormant 0% duplicate with old stars)
+    dedup_map: dict[str, tuple[GroupStudentDetail, tuple[int, int, int, int]]] = {}
     for s in student_details:
         norm_name = " ".join((s.full_name or "").strip().lower().split())
         norm_user = (s.username or "").strip().lower()
         key = norm_name or norm_user or str(s.student_id)
-        has_sub = s.completed_assignments_count > 0 or any(a.has_submission for a in s.assignments)
-        score = (s.total_stars or 0) * 10 + s.completed_assignments_count * 5 + (20 if has_sub else 0)
+        submitted_items_count = sum(1 for a in s.assignments if a.has_submission)
+        has_sub = s.completed_assignments_count > 0 or submitted_items_count > 0
+        rank_tuple = (
+            1 if has_sub else 0,
+            s.completed_assignments_count,
+            submitted_items_count,
+            s.total_stars or 0,
+        )
 
         if key not in dedup_map:
-            dedup_map[key] = (s, score)
+            dedup_map[key] = (s, rank_tuple)
         else:
-            _, existing_score = dedup_map[key]
-            if score > existing_score:
-                dedup_map[key] = (s, score)
+            _, existing_rank = dedup_map[key]
+            if rank_tuple > existing_rank:
+                dedup_map[key] = (s, rank_tuple)
 
     final_students = [s for s, _ in dedup_map.values()]
     final_students.sort(key=lambda x: (x.full_name or "").lower())
