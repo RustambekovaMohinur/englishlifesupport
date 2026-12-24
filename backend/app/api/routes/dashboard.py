@@ -444,12 +444,15 @@ async def student_dashboard(
             except Exception:
                 pass
 
+        from app.services.gamification_service import get_authoritative_student_stars
+        auth_stars = await get_authoritative_student_stars(db, profile.id, profile=profile)
+
         return StudentDashboard(
             full_name=profile.full_name or "Student",
             group_name=group_name or "No Group",
             teacher_name=teacher_name,
             english_level=english_level,
-            total_stars=getattr(profile, "total_stars", 0) or 0,
+            total_stars=auth_stars,
             streak=streak_val,
             total_xp=total_xp,
             level=level,

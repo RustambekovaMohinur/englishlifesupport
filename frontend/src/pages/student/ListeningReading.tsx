@@ -9,12 +9,12 @@ import {
   ArrowRight,
   Clock,
   PlayCircle,
-  Loader2,
   RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { listMyAssignments } from "@/services/lmsService";
 import { AssignmentForStudent } from "@/types";
+import { SkeletonCardGrid } from "@/components/common/SkeletonLoader";
 
 type SkillTab = "all" | "listening" | "reading";
 
@@ -83,14 +83,23 @@ export default function StudentListeningReadingPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={load}
-            className="min-h-[40px] px-3.5 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-xs font-semibold text-[#1F242B] inline-flex items-center gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/student/optional-listening"
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#FDF1E8] border border-[#D97736]/35 hover:bg-[#EFEAE0] text-xs font-bold text-[#BF6326] inline-flex items-center gap-1.5 transition"
+            >
+              <Headphones className="w-3.5 h-3.5 text-[#D97736]" />
+              <span>Listening Bank (Part 1–4)</span>
+            </Link>
+            <button
+              type="button"
+              onClick={load}
+              className="min-h-[40px] px-3.5 rounded-xl border border-[#E5DEC9] bg-[#F7F4EE] hover:bg-[#EFEAE0] text-xs font-semibold text-[#1F242B] inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Clean Skill Tabs */}
@@ -135,10 +144,7 @@ export default function StudentListeningReadingPage() {
 
       {/* Module Cards */}
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#5A626A]">
-          <Loader2 className="w-5 h-5 animate-spin text-[#D97736]" />
-          <span>Loading modules...</span>
-        </div>
+        <SkeletonCardGrid count={4} />
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-[#E5DEC9] bg-[#FFFFFF] p-8 text-center space-y-2">
           <p className="text-sm font-bold text-[#1F242B]">

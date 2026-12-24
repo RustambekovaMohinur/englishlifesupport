@@ -938,6 +938,53 @@ async def create_assignment(
             except Exception as exc:
                 logger.warning("Could not embed HTML task content in description: %s", exc)
 
+    # 100% Identical Duplicate / Stale Assignment Guard
+    import hashlib
+
+    def _norm_assign_text(t: str | None, d: str | None) -> str:
+        t_clean = re.sub(r"\s+", " ", (t or "").strip().lower())
+        d_raw = (d or "").strip()
+        try:
+            parsed_d = json.loads(d_raw) if d_raw else []
+            blocks_d = parsed_d if isinstance(parsed_d, list) else [parsed_d]
+            parts_d: list[str] = []
+            for blk in blocks_d:
+                if not isinstance(blk, dict):
+                    continue
+                if blk.get("type") in ("scope_meta", "audio_meta", "explanation_video"):
+                    continue
+                for fld in ("content", "passage", "instructions"):
+                    v = blk.get(fld)
+                    if isinstance(v, str) and v.strip():
+                        parts_d.append(re.sub(r"\s+", " ", v.strip().lower()))
+                if isinstance(blk.get("questions"), list):
+                    for q in blk["questions"]:
+                        if isinstance(q, dict):
+                            parts_d.append(re.sub(r"\s+", " ", str(q.get("prompt") or q.get("question") or "").strip().lower()))
+            d_clean = "|".join(parts_d)
+        except Exception:
+            d_clean = re.sub(r"\s+", " ", d_raw.lower())
+        return f"{t_clean}::{d_clean}"
+
+    new_fp = hashlib.sha256(_norm_assign_text(clean_title, clean_description).encode("utf-8")).hexdigest()
+    existing_candidates = (
+        await db.execute(
+            select(Assignment).where(
+                Assignment.group_id == group_uuid,
+                Assignment.status == AssignmentStatus.PUBLISHED,
+                func.lower(func.trim(Assignment.title)) == clean_title.lower(),
+            )
+        )
+    ).scalars().all()
+    for ex in existing_candidates:
+        ex_fp = hashlib.sha256(_norm_assign_text(ex.title, ex.description).encode("utf-8")).hexdigest()
+        same_file = (ex.file_original_name or "").strip().lower() == (file_orig_name or "").strip().lower()
+        if ex_fp == new_fp and same_file:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="O'zingizning vazifangizni tashlang — eski vazifa tashlangan (100% bir xil topshiriq allaqachon mavjud).",
+            )
+
     created_assignments: list[Assignment] = []
     for grp in target_groups:
         a_row = Assignment(

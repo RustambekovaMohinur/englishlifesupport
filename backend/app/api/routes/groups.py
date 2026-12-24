@@ -499,11 +499,27 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
     current_cycle = getattr(group, "current_cycle", 1) or 1
     now_dt = utcnow()
 
+    # Deduplicate any stale/identical assignment copies per group without deleting teacher-owned tasks
+    deduped_assignments: list[Assignment] = []
+    seen_assign_keys: set[tuple[str, str, str]] = set()
+    for a in assignments:
+        dl_day = a.deadline.strftime("%Y-%m-%d") if a.deadline else ""
+        a_key = (
+            (a.title or "").strip().lower(),
+            dl_day,
+            str(a.group_id),
+        )
+        if a_key in seen_assign_keys:
+            continue
+        seen_assign_keys.add(a_key)
+        deduped_assignments.append(a)
+    assignments = deduped_assignments
+
     # Dynamic Proportional Calculation Engine:
-    # Count of all active, published assignments for the cohort/group
+    # Count published group-owned assignments cleanly (exclude unrelated cross-group practice studio modules)
     active_assignments = [
         a for a in assignments
-        if a.status == AssignmentStatus.PUBLISHED
+        if a.status == AssignmentStatus.PUBLISHED and a.group_id == group_id
     ]
     active_assignment_ids = {a.id for a in active_assignments}
     total_active_tasks = len(active_assignments)
@@ -511,6 +527,9 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
     # Fetch all submissions for these assignments and students in a single bulk query
     assignment_ids = [a.id for a in assignments]
     student_ids = [s.id for s, _ in student_rows]
+
+    from app.services.gamification_service import get_authoritative_stars_map
+    auth_stars_map = await get_authoritative_stars_map(db, student_ids)
 
     submissions_map: dict[tuple[uuid.UUID, uuid.UUID], Submission] = {}
     overrides_unlocked_set: set[tuple[uuid.UUID, uuid.UUID]] = set()
@@ -705,7 +724,7 @@ async def _build_group_detail_out(db: AsyncSession, group: Group) -> GroupDetail
                 telegram_username=st_profile.phone,
                 avatar_url=st_profile.avatar_url,
                 bio=st_profile.bio,
-                total_stars=st_profile.total_stars,
+                total_stars=auth_stars_map.get(st_profile.id, st_profile.total_stars or 0),
                 total_lightning=getattr(st_profile, "total_lightning", 0),
                 active_nameplate_sticker=_np_sticker,
                 active_nameplate_label=_np_label,
